@@ -93,6 +93,17 @@ class IdentityApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, webhook.deliveries.where(event: "user.created").count
   end
 
+  test "creating a user does not send the user's email to other services" do
+    other = create_test_service.service_webhooks.create!(url: "https://hooks.example.com/other", events: [ "user.created" ])
+
+    post api_v1_identity_users_path,
+         params: { email: "new-#{SecureRandom.hex(4)}@example.com", first_name: "New", last_name: "Person" }.to_json,
+         headers: @headers
+
+    assert_response :created
+    assert_equal 0, other.deliveries.count
+  end
+
   test "updating a user succeeds" do
     user = create_test_user
 
