@@ -1,15 +1,9 @@
 # frozen_string_literal: true
 
 module Admin
-  class PhishPhoneNumbersController < BaseController
-    def index
-      @phone_numbers = Phish::PhoneNumber.includes(:verdict, :carrier)
-                                         .order(created_at: :desc)
-                                         .page(params[:page])
-    end
-
-    def show
-      @phone_number = Phish::PhoneNumber.find_by_public_id!(params[:id])
-    end
+  class PhishPhoneNumbersController < PhishRecordsController
+    manages Phish::PhoneNumber, title: "Phone Numbers", singular: "phone number", plural: "phone numbers",
+            columns: %w[Phone\ Number Classification Confidence Type Carrier Last\ Checked],
+            includes: [ :carrier ]
   end
 end

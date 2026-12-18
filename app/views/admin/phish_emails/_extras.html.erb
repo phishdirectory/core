@@ -1,0 +1,35 @@
+<%= render "shared/card", title: "Email Attributes" do %>
+  <div class="p-5">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <%# Each attribute is true, false or unknown, with a colour for yes and one for no. %>
+      <% [
+           [ "Disposable", record.disposable, "text-warning", "text-success" ],
+           [ "Free Provider", record.free_provider, "text-surface-600", "text-surface-600" ],
+           [ "Deliverable", record.deliverable, "text-success", "text-danger" ],
+           [ "Valid MX", record.valid_mx, "text-success", "text-danger" ]
+         ].each do |label, value, yes_class, no_class| %>
+        <div class="bg-surface-200 rounded-md p-4">
+          <div class="text-xs font-medium text-surface-500 mb-1"><%= label %></div>
+          <div class="text-sm font-medium">
+            <% if value.nil? %>
+              <span class="text-surface-500">Unknown</span>
+            <% else %>
+              <span class="<%= value ? yes_class : no_class %>"><%= value ? "Yes" : "No" %></span>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+    <% if record.reputation_score %>
+      <div class="mt-4 bg-surface-200 rounded-md p-4">
+        <div class="text-xs font-medium text-surface-500 mb-2">Reputation Score</div>
+        <div class="flex items-center gap-3">
+          <div class="flex-1 h-2 bg-surface-300 rounded-full overflow-hidden">
+            <div class="h-full rounded-full <%= record.reputation_score >= 0.7 ? "bg-success" : record.reputation_score >= 0.4 ? "bg-warning" : "bg-danger" %>" style="width: <%= (record.reputation_score * 100).to_i %>%"></div>
+          </div>
+          <span class="text-lg font-semibold font-mono text-surface-800"><%= (record.reputation_score * 100).to_i %>%</span>
+        </div>
+      </div>
+    <% end %>
+  </div>
+<% end %>

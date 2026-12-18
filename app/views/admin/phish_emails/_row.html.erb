@@ -1,0 +1,21 @@
+<td class="px-5 py-3">
+  <code class="text-sm text-surface-800 font-mono"><%= record.email %></code>
+  <div class="text-xs text-surface-500 font-mono mt-0.5"><%= record.public_id %></div>
+</td>
+<%= render "admin/shared/verdict_cells", record: record %>
+<td class="px-5 py-3">
+  <% flags = [] %>
+  <% flags << [ "Disposable", :warning ] if record.disposable %>
+  <% flags << [ "Free", :neutral ] if record.free_provider %>
+  <% flags << [ "Undeliverable", :danger ] if record.deliverable == false %>
+  <% flags << [ "Invalid MX", :danger ] if record.valid_mx == false %>
+  <div class="flex flex-wrap gap-1">
+    <% flags.each do |label, tone| %>
+      <%= render "shared/badge", label: label, tone: tone %>
+    <% end %>
+    <% if flags.empty? %>
+      <span class="text-surface-500">&mdash;</span>
+    <% end %>
+  </div>
+</td>
+<td class="px-5 py-3 text-surface-600 text-sm"><%= last_checked_text(record) %></td>

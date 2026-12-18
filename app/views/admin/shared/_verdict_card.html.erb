@@ -1,0 +1,42 @@
+<%#
+  The verdict of a phish record: classification, confidence, sources, metadata.
+
+  Accepts:
+    record:   a Phish record with a verdict
+    singular: what to call it when it has no verdict yet
+%>
+<%= render "shared/card", title: "Verdict" do %>
+  <div class="p-5">
+    <% if record.verdict %>
+      <div class="flex items-center gap-6 mb-6">
+        <div>
+          <div class="text-xs font-medium text-surface-500 mb-1.5">Classification</div>
+          <%= verdict_badge(record.classification, size: :lg) %>
+        </div>
+        <div>
+          <div class="text-xs font-medium text-surface-500 mb-1.5">Confidence</div>
+          <%= render "shared/confidence", score: record.confidence_score, size: :lg %>
+        </div>
+      </div>
+
+      <% if record.verdict.sources_list.any? %>
+        <div class="border-t border-surface-200/50 pt-5">
+          <div class="text-xs font-medium text-surface-500 mb-3">Detection Sources</div>
+          <%= render "admin/shared/sources_list", sources: record.verdict.sources_list %>
+        </div>
+      <% end %>
+
+      <% if record.verdict.metadata_hash.any? %>
+        <div class="border-t border-surface-200/50 pt-5 mt-5">
+          <div class="text-xs font-medium text-surface-500 mb-3">Additional Metadata</div>
+          <%= render "admin/shared/metadata", metadata: record.verdict.metadata_hash %>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="text-center py-10">
+        <div class="text-sm font-medium text-surface-600 mb-1">No verdict yet</div>
+        <p class="text-xs text-surface-500">This <%= singular %> has not been checked by any detection services</p>
+      </div>
+    <% end %>
+  </div>
+<% end %>

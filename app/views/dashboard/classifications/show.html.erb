@@ -28,7 +28,6 @@
 
 <div class="p-8">
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <%# Main classification form %>
     <div class="lg:col-span-2">
       <div class="bg-surface-100 rounded-lg overflow-hidden">
         <div class="px-5 py-4 border-b border-surface-200/50">
@@ -36,16 +35,15 @@
         </div>
 
         <div class="p-5">
-          <%# Item details %>
           <div class="mb-6">
             <div class="flex items-center gap-3 mb-4">
               <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium <%= type == 'domain' ? 'bg-info/10 text-info' : 'bg-warning/10 text-warning' %>">
                 <%= type.titleize %>
               </span>
               <% if @classifiable.verdict&.phishing? %>
-                <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium bg-danger/10 text-danger">Phishing</span>
+                <%= render "shared/badge", label: "Phishing", tone: :danger %>
               <% elsif @classifiable.verdict&.suspicious? %>
-                <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium bg-warning/10 text-warning">Suspicious</span>
+                <%= render "shared/badge", label: "Suspicious", tone: :warning %>
               <% end %>
               <% if @classifiable.verdict&.confidence_score %>
                 <span class="text-xs text-surface-500">
@@ -59,7 +57,6 @@
             </div>
           </div>
 
-          <%# Mark as clean option for suspicious items %>
           <% if @classifiable.verdict&.suspicious? %>
             <div class="mb-6 p-4 bg-success/5 border border-success/20 rounded-md">
               <div class="flex items-start gap-3">
@@ -84,7 +81,6 @@
             </div>
           <% end %>
 
-          <%# Classification form %>
           <%= form_tag dashboard_create_classification_path(type: type, id: @classifiable.public_id), method: :post, class: "space-y-5" do %>
             <div>
               <label for="scam_category" class="block text-sm font-medium text-surface-700 mb-2">Scam Category *</label>
@@ -141,7 +137,6 @@
       </div>
     </div>
 
-    <%# Sidebar with category reference (clickable for modal) %>
     <div>
       <div class="bg-surface-100 rounded-lg overflow-hidden">
         <div class="px-5 py-4 border-b border-surface-200/50">
@@ -168,7 +163,6 @@
         </div>
       </div>
 
-      <%# Quick tips %>
       <div class="bg-surface-100 rounded-lg overflow-hidden mt-4">
         <div class="px-5 py-4 border-b border-surface-200/50">
           <h2 class="text-sm font-semibold text-surface-900">Quick Tips</h2>
@@ -200,15 +194,11 @@
   </div>
 </div>
 
-<%# Category Documentation Modal %>
 <div data-classification-picker-target="modal" class="fixed inset-0 z-[100] hidden" aria-modal="true" role="dialog" aria-labelledby="modal-title" aria-hidden="true">
-  <%# Backdrop %>
   <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" data-action="click->classification-picker#close"></div>
 
-  <%# Modal %>
   <div class="absolute inset-0 flex items-start justify-center pt-[12vh] px-4">
     <div data-classification-picker-target="modalContainer" class="w-full max-w-lg bg-surface-100 rounded-lg shadow-2xl overflow-hidden transform scale-95 opacity-0 transition-all duration-150 flex flex-col max-h-[75vh]">
-      <%# Header %>
       <div class="px-4 py-3 border-b border-surface-200/50 flex items-center justify-between flex-shrink-0">
         <h3 id="modal-title" data-classification-picker-target="modalTitle" class="text-sm font-semibold text-surface-900">Category Details</h3>
         <button type="button" data-action="classification-picker#close" class="text-surface-400 hover:text-surface-600 transition-colors">
@@ -218,7 +208,6 @@
         </button>
       </div>
 
-      <%# Body %>
       <div class="p-4 overflow-y-auto flex-1">
         <p data-classification-picker-target="modalDescription" class="text-sm text-surface-600 mb-4"></p>
 
@@ -236,7 +225,6 @@
         </div>
       </div>
 
-      <%# Footer %>
       <div class="px-4 py-2.5 border-t border-surface-200/50 flex items-center justify-between text-[10px] text-surface-500 flex-shrink-0">
         <span>Press <kbd class="px-1 py-0.5 bg-surface-200 rounded text-surface-600">esc</kbd> to close</span>
         <button type="button" data-action="classification-picker#close" class="px-3 py-1.5 bg-surface-200 text-surface-700 text-xs font-medium rounded hover:bg-surface-300 transition-colors">

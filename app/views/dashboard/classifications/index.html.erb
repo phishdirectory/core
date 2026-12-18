@@ -14,7 +14,6 @@
 </header>
 
 <div class="p-8">
-  <%# Stats %>
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
     <div class="bg-surface-100 rounded-lg p-5">
       <div class="text-xs font-medium text-surface-500 uppercase tracking-wide mb-1">Domains Pending</div>
@@ -34,7 +33,6 @@
     </div>
   </div>
 
-  <%# Main action card %>
   <div class="bg-surface-100 rounded-lg overflow-hidden">
     <% total_pending = @stats[:total_domains_pending] + @stats[:total_urls_pending] %>
     <% if @next_item && total_pending > 0 %>

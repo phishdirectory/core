@@ -19,7 +19,6 @@ default: &default
       concurrency_maintenance_interval: 30
 
   workers:
-    # Single worker processing all queues in priority order
     - queues:
         - critical
         - webhooks
@@ -41,10 +40,7 @@ test:
       polling_interval: 0.1
 
 production:
-  dispatchers:
-    - polling_interval: 1
-      batch_size: 500
-      concurrency_maintenance_interval: 30
+  <<: *default
 
   workers:
     # Dedicated worker for critical + webhooks + emails (fast response)

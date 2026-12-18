@@ -1,13 +1,12 @@
 <%#
   Previous / next pager.
 
-  The admin views each hand-roll this markup; the dashboard had none at all,
-  so API keys and sessions were unbounded lists that only ever grew.
-
   Accepts:
     collection: a Kaminari-paginated relation
-    page_url:   ->(page_number) { path }
+    page_url:   optional ->(page_number) { path }; defaults to the current
+                path and filters with the page swapped
 %>
+<% page_url = local_assigns[:page_url] || ->(page) { current_path_with(page: page) } %>
 <% if collection.respond_to?(:total_pages) && collection.total_pages > 1 %>
   <nav class="px-5 py-4 border-t border-surface-200/50 flex items-center justify-between gap-4" aria-label="Pagination">
     <div class="w-28">

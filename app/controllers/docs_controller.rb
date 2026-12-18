@@ -4,7 +4,6 @@ class DocsController < ApplicationController
   layout "docs"
 
   def index
-    render :index
   end
 
   def show

@@ -1,0 +1,4 @@
+<%= render "admin/shared/field", label: "Phone Number", value: record.phone_number, code: true %>
+<%= render "admin/shared/field", label: "Phone Type", value: record.phone_type&.capitalize %>
+<%= render "admin/shared/field", label: "Country", value: record.country_code %>
+<%= render "admin/shared/field", label: "Carrier", value: record.carrier&.name %>
