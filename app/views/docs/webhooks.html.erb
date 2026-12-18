@@ -19,6 +19,7 @@
     <code class="text-ink font-medium">401 Unauthorized</code>. Send the key in the
     <code class="text-ink font-medium">Authorization</code> header, as described in
     <%= link_to "Authentication", docs_page_path(page: 'authentication'), class: "link" %>.
+    Write to <%= mail_to SiteIdentity::SUPPORT_EMAIL, class: "link" %> to get a service key.
     A webhook belongs to the service that made it. A service cannot see or delete the
     webhooks of another service.
   </p>
@@ -69,7 +70,7 @@
           <td><code class="text-ink font-medium">events</code></td>
           <td>array</td>
           <td><span class="text-secondary text-xs">optional</span></td>
-          <td>The events to receive. Defaults to every event.</td>
+          <td>The events to receive. Defaults to every event. Ask only for the events that you need: see the note on user events below.</td>
         </tr>
       </table>
 
@@ -122,6 +123,10 @@
 
   <table class="data-table mb-4">
     <tr>
+      <td><code class="text-ink font-medium">400 Bad Request</code></td>
+      <td>The request has no <code class="text-ink font-medium">User-Agent</code> header.</td>
+    </tr>
+    <tr>
       <td><code class="text-ink font-medium">401 Unauthorized</code></td>
       <td>The key is missing, invalid, or not a service key.</td>
     </tr>
@@ -167,11 +172,11 @@
     <tbody>
       <tr>
         <td><code class="text-ink font-medium">domain.verdict</code></td>
-        <td>A domain check ends with a phishing verdict.</td>
+        <td>A domain check ends with a phishing verdict. Each new check of the same domain can send it again.</td>
       </tr>
       <tr>
         <td><code class="text-ink font-medium">url.verdict</code></td>
-        <td>A URL check ends with a phishing verdict.</td>
+        <td>A URL check ends with a phishing verdict. Each new check of the same URL can send it again.</td>
       </tr>
       <tr>
         <td><code class="text-ink font-medium">user.created</code></td>
@@ -183,6 +188,16 @@
       </tr>
     </tbody>
   </table>
+
+  <div class="panel p-4 mb-8">
+    <p class="text-sm">
+      <strong>User events go to every service.</strong> A webhook that subscribes to
+      <code class="text-ink font-medium">user.created</code> or
+      <code class="text-ink font-medium">user.role_changed</code> gets the event for every user,
+      also for users that another service created. <code class="text-ink font-medium">user.created</code>
+      includes the email address of the user. Subscribe to these events only when your service needs them.
+    </p>
+  </div>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Payloads</h2>
 
@@ -214,7 +229,7 @@
   <div class="label-mono mb-2"><code>user.created</code></div>
   <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
 <pre>{
-  "pd_id": "PDU1a2b3c4d",
+  "pd_id": "PDU1A2B3C4D",
   "email": "user@example.com",
   "created_at": "2026-01-15T10:30:00Z"
 }</pre>
@@ -223,7 +238,7 @@
   <div class="label-mono mb-2"><code>user.role_changed</code></div>
   <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-8">
 <pre>{
-  "pd_id": "PDU1a2b3c4d",
+  "pd_id": "PDU1A2B3C4D",
   "new_access_level": "admin",
   "old_access_level": "user",
   "changed_at": "2026-01-15T10:30:00Z"

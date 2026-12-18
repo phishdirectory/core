@@ -8,8 +8,9 @@
 
   <h2 class="text-xl font-medium mt-10 mb-3">Overview</h2>
   <p class="text-secondary mb-8">
-    Every user has one global access level. A service role replaces that level for one service.
-    A user can be an admin of one service and an ordinary user of all the others.
+    Every user has one global access level. An admin can also store a role for one service.
+    Service roles are stored, but no part of phish.directory applies them yet. Every check,
+    the Identity API, OAuth and SAML use the global level.
   </p>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Access levels</h2>
@@ -53,7 +54,8 @@
     owner also manages users of the same level.
   </p>
 
-  <h2 class="text-xl font-medium mt-10 mb-3">How a level is chosen</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">How a level will be chosen</h2>
+  <p class="text-secondary mb-4">When service roles are applied, this is the rule:</p>
   <ol class="space-y-2 mb-8 font-light">
     <li class="flex items-start gap-3">
       <span class="text-ink font-medium">1.</span>
