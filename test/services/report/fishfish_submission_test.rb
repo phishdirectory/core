@@ -68,14 +68,16 @@ class Report::FishfishSubmissionTest < ActiveSupport::TestCase
     assert_operator reason.size, :<=, 1024
   end
 
-  test "the generic handler sends the public case page" do
+  test "the generic handler sends the public case page as it is when sent" do
     contact = create_test_abuse_contact(name: "Example Host", method: :api, email: nil, api_key: "secret",
                                         api_endpoint: "https://abuse.example.test/report")
+    submission = create_test_submission(@case, contact)
+    @case.rotate_public_token!
     request = stub_request(:post, "https://abuse.example.test/report")
       .with { |req| JSON.parse(req.body)["evidence_url"] == @case.public_url }
       .to_return(status: 202)
 
-    Report::ApiSubmissionService.new(create_test_submission(@case, contact)).deliver
+    Report::ApiSubmissionService.new(submission).deliver
 
     assert_requested request
   end
