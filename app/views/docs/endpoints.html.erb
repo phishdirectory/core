@@ -46,11 +46,13 @@
       </div>
 
       <p class="text-secondary text-sm mt-4">
-        <code class="font-mono">active</code> says whether the site was up at its last check: the domain resolved and
-        its site answered. It is <code class="font-mono">false</code> when the DNS records are gone, or when a site on a
-        shared host such as <code class="font-mono">netlify.app</code> or <code class="font-mono">vercel.app</code>
-        was deleted or suspended. It is <code class="font-mono">null</code> until the first check. A site that is down
-        keeps its verdict.
+        <code class="font-mono">active</code> says whether the site was up at its last check:
+        <code class="font-mono">true</code> when the domain resolved and its site answered,
+        <code class="font-mono">false</code> when it did not resolve or did not answer, a timeout included, and
+        <code class="font-mono">null</code> until the first check. On a shared host such as
+        <code class="font-mono">netlify.app</code> or <code class="font-mono">vercel.app</code>, the host's own answer that
+        it has no site at that name also counts as down. Read <code class="font-mono">active_checked_at</code> to see how
+        old the answer is. A site that is down keeps its verdict.
       </p>
     </div>
 

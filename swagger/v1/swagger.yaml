@@ -1853,9 +1853,10 @@ components:
           type: boolean
           nullable: true
           description: >-
-            Whether the site was up at its last availability check. False when the DNS records are
-            gone, or when a site on a shared host (netlify.app, vercel.app) was deleted or suspended.
-            Null until the first check. A site that is down keeps its verdict.
+            Whether the site was up at its last availability check. False when the domain did not
+            resolve or did not answer, a timeout included, or when a shared host (netlify.app,
+            vercel.app) answered that it has no site at that name. Null until the first check.
+            See active_checked_at for its age. A site that is down keeps its verdict.
           example: false
         active_checked_at:
           type: string

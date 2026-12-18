@@ -15,6 +15,9 @@ class DomainAvailabilityCheckJob < ApplicationJob
   # Configuration
   BATCH_SIZE = 100
   CHECK_THRESHOLD = 1.hour
+  # Domains nobody looked up lately are still rechecked, oldest check first,
+  # so a site that went down after its last lookup stops counting as active.
+  LONG_CHECK_THRESHOLD = 1.day
   DNS_TIMEOUT = 5
   HTTP_TIMEOUT = 10
 
@@ -65,13 +68,19 @@ class DomainAvailabilityCheckJob < ApplicationJob
       .limit(BATCH_SIZE)
       .pluck(:id)
 
-    # A domain that is both recently seen and never checked matches both
-    # queries. Deduplicate so it is only enqueued once.
-    domain_ids = (recently_seen + unchecked).uniq
+    long_unchecked = Phish::Domain
+      .where(availability_checked_at: ...LONG_CHECK_THRESHOLD.ago)
+      .order(:availability_checked_at)
+      .limit(BATCH_SIZE)
+      .pluck(:id)
+
+    # A domain can match more than one query. Deduplicate so it is only
+    # enqueued once.
+    domain_ids = (recently_seen + unchecked + long_unchecked).uniq
 
     Rails.logger.info(
-      "[DomainAvailability] Found #{recently_seen.size} recently seen and " \
-      "#{unchecked.size} unchecked domains, #{domain_ids.size} to check"
+      "[DomainAvailability] Found #{recently_seen.size} recently seen, #{unchecked.size} unchecked and " \
+      "#{long_unchecked.size} long unchecked domains, #{domain_ids.size} to check"
     )
 
     domain_ids.each do |domain_id|

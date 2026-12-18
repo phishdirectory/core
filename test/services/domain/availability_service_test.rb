@@ -52,19 +52,63 @@ class Domain::AvailabilityServiceTest < ActiveSupport::TestCase
     assert_not result[:available]
   end
 
-  test "a 404 on a shared host means the site is gone" do
-    stub_request(:head, "https://taken-down.netlify.app/").to_return(status: 404)
+  NETLIFY_NO_SITE = { status: 404, headers: { "Content-Type" => "text/plain; charset=utf-8", "Server" => "Netlify" } }.freeze
+
+  test "netlify's own 404 for a name with no site means the site is gone" do
+    stub_request(:head, "https://taken-down.netlify.app/").to_return(NETLIFY_NO_SITE)
 
     result = with_dns("192.0.2.13") { Domain::AvailabilityService.check("taken-down.netlify.app") }
 
     assert result[:dns][:resolvable]
-    assert_not result[:http][:reachable]
-    assert_equal 404, result[:http][:status]
+    assert_equal({ reachable: false, status: 404, error: "No site at this name on netlify.app" }, result[:http])
     assert_not result[:available]
   end
 
+  test "a live netlify site with no page at the root is up" do
+    stub_request(:head, "https://login-only.netlify.app/")
+      .to_return(status: 404, headers: { "Content-Type" => "text/html; charset=utf-8", "Server" => "Netlify" })
+
+    result = with_dns("192.0.2.16") { Domain::AvailabilityService.check("login-only.netlify.app") }
+
+    assert result[:available]
+  end
+
+  test "a site deeper under a shared host is matched too" do
+    stub_request(:head, "https://preview.taken-down.netlify.app/").to_return(NETLIFY_NO_SITE)
+
+    result = with_dns("192.0.2.17") { Domain::AvailabilityService.check("preview.taken-down.netlify.app") }
+
+    assert_not result[:available]
+  end
+
+  test "a vercel deployment the platform disabled is gone" do
+    stub_request(:head, "https://suspended.vercel.app/")
+      .to_return(status: 402, headers: { "X-Vercel-Error" => "DEPLOYMENT_DISABLED" })
+
+    result = with_dns("192.0.2.18") { Domain::AvailabilityService.check("suspended.vercel.app") }
+
+    assert_equal({ reachable: false, status: 402, error: "No site at this name on vercel.app" }, result[:http])
+  end
+
+  test "a vercel deployment that is not found is gone" do
+    stub_request(:head, "https://deleted.vercel.app/")
+      .to_return(status: 404, headers: { "X-Vercel-Error" => "DEPLOYMENT_NOT_FOUND" })
+
+    result = with_dns("192.0.2.19") { Domain::AvailabilityService.check("deleted.vercel.app") }
+
+    assert_not result[:available]
+  end
+
+  test "a live vercel deployment with no page at the root is up" do
+    stub_request(:head, "https://login-only.vercel.app/").to_return(status: 404, headers: { "Server" => "Vercel" })
+
+    result = with_dns("192.0.2.20") { Domain::AvailabilityService.check("login-only.vercel.app") }
+
+    assert result[:available]
+  end
+
   test "a 404 on an ordinary domain still counts as an answer" do
-    stub_request(:head, "https://kit-in-a-folder.example.test/").to_return(status: 404)
+    stub_request(:head, "https://kit-in-a-folder.example.test/").to_return(NETLIFY_NO_SITE)
 
     result = with_dns("192.0.2.14") { Domain::AvailabilityService.check("kit-in-a-folder.example.test") }
 
@@ -72,9 +116,9 @@ class Domain::AvailabilityServiceTest < ActiveSupport::TestCase
   end
 
   test "the shared host itself is not a site under it" do
-    stub_request(:head, "https://vercel.app/").to_return(status: 404)
+    stub_request(:head, "https://netlify.app/").to_return(NETLIFY_NO_SITE)
 
-    result = with_dns("192.0.2.15") { Domain::AvailabilityService.check("vercel.app") }
+    result = with_dns("192.0.2.15") { Domain::AvailabilityService.check("netlify.app") }
 
     assert result[:available]
   end

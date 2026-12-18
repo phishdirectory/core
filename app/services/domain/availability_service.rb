@@ -5,15 +5,29 @@ require "resolv"
 module Domain
   # Whether a domain still resolves and answers HTTP, for tracking takedowns.
   # HTTPS is tried first, then plain HTTP. Any HTTP answer, a redirect
-  # included, means the site is up, except a 404 from a shared host.
+  # included, means the site is up, except a shared host's own answer that it
+  # has no site at that name.
   class AvailabilityService
     DEFAULT_DNS_TIMEOUT = 5
     DEFAULT_HTTP_TIMEOUT = 10
 
     # Hosts that answer for every name under them, also names with no site.
-    # A site that was deleted or suspended still resolves there and answers
-    # 404, so on these hosts a 404 at the root means the site is gone.
-    SHARED_HOSTS = %w[netlify.app vercel.app].freeze
+    # A site that was deleted or suspended there still resolves and answers,
+    # so the host's own error decides that the site is gone. A live site that
+    # has no page at "/" answers with its own 404, which does not match.
+    #
+    # Netlify: a name with no site gets a plain-text 404. A live site's 404
+    # is HTML. Vercel: the x-vercel-error header names the reason.
+    VERCEL_GONE_ERRORS = %w[
+      DEPLOYMENT_NOT_FOUND DEPLOYMENT_DELETED DEPLOYMENT_DISABLED DEPLOYMENT_BLOCKED DEPLOYMENT_PAUSED
+    ].freeze
+
+    SHARED_HOSTS = {
+      "netlify.app" => ->(response) {
+        response.status == 404 && response.headers["content-type"].to_s.start_with?("text/plain")
+      },
+      "vercel.app" => ->(response) { VERCEL_GONE_ERRORS.include?(response.headers["x-vercel-error"]) }
+    }.freeze
 
     class << self
       def check(domain, dns_timeout: DEFAULT_DNS_TIMEOUT, http_timeout: DEFAULT_HTTP_TIMEOUT)
@@ -70,8 +84,8 @@ module Domain
         conn.head("http://#{@domain}")
       end
 
-      if response.status == 404 && shared_host
-        return { reachable: false, status: 404, error: "No site at this name on #{shared_host}" }
+      if shared_host && SHARED_HOSTS.fetch(shared_host).call(response)
+        return { reachable: false, status: response.status, error: "No site at this name on #{shared_host}" }
       end
 
       {
@@ -88,7 +102,7 @@ module Domain
     end
 
     def shared_host
-      SHARED_HOSTS.find { |host| @domain.end_with?(".#{host}") }
+      SHARED_HOSTS.keys.find { |host| @domain.end_with?(".#{host}") }
     end
   end
 end
