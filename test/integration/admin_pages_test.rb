@@ -138,4 +138,12 @@ class AdminPagesTest < ActionDispatch::IntegrationTest
     assert_select "div", text: "banking"
     assert_select "div", text: "Virustotal"
   end
+
+  test "the slow filter label follows the threshold" do
+    get admin_api_requests_path
+    assert_select "a", text: "Slow (>1s)"
+
+    get admin_api_requests_path(threshold: 500)
+    assert_select "a", text: "Slow (>0.5s)"
+  end
 end

@@ -18,7 +18,7 @@
           options: [ [ "All Time", nil ], [ "Today", "today" ], [ "This Week", "week" ] ] %>
     <%= render "admin/shared/filter_tabs", param: :auth_type,
           options: [ [ "All Keys", nil ], [ "User", "user" ], [ "Service", "service" ] ] %>
-    <%= render "admin/shared/filter_toggle", param: :slow, label: "Slow (>1s)",
+    <%= render "admin/shared/filter_toggle", param: :slow, label: "Slow (>#{number_with_precision(@slow_threshold_ms / 1000.0, strip_insignificant_zeros: true)}s)",
           icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" %>
   </div>
 
