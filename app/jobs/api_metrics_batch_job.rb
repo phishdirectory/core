@@ -4,10 +4,6 @@ class ApiMetricsBatchJob < ApplicationJob
   queue_as QUEUE_MAINTENANCE
 
   def perform
-    # Flush any batched metrics
-    ApiMetricsService.flush
-
-    # Record aggregate stats
     record_daily_stats
     record_service_stats
   end
@@ -17,7 +13,6 @@ class ApiMetricsBatchJob < ApplicationJob
   def record_daily_stats
     today = Date.current
 
-    # API key usage
     api_key_count = UserApiKey.where(active: true).count
     api_keys_used_today = UserApiKey.where("last_used_at > ?", today.beginning_of_day).count
 
@@ -30,7 +25,6 @@ class ApiMetricsBatchJob < ApplicationJob
   end
 
   def record_service_stats
-    # Service key usage
     service_count = Service.where(status: :active).count
     service_key_count = Service::Key.where(status: :active).count
 
