@@ -3,10 +3,8 @@
 module Api
   module V1
     class WebhooksController < BaseController
-      # Require service authentication for webhook management
       before_action :require_service!
 
-      # GET /api/v1/webhooks
       def index
         webhooks = current_service.service_webhooks.order(created_at: :desc)
 
@@ -16,14 +14,13 @@ module Api
         }
       end
 
-      # POST /api/v1/webhooks
       def create
         webhook = current_service.service_webhooks.new(webhook_params)
 
         if webhook.save
           render json: {
             webhook: serialize_webhook(webhook),
-            secret: webhook.secret # Only returned on create
+            secret: webhook.secret # The only response that includes it
           }, status: :created
         else
           render json: {
@@ -33,10 +30,9 @@ module Api
         end
       end
 
-      # DELETE /api/v1/webhooks/:id
       def destroy
         webhook = find_webhook(params[:id])
-        webhook.discard  # Use soft delete
+        webhook.discard
 
         render json: { success: true }
       end
@@ -52,8 +48,7 @@ module Api
       end
 
       def find_webhook(id)
-        # Support both public_id format (swh_xxx) and legacy UUID
-        # Scoped to current service for security
+        # Scoped to the calling service. Accepts a public id (swh_...) or a UUID.
         if id.to_s.start_with?("swh_")
           current_service.service_webhooks.find_by_public_id!(id)
         else

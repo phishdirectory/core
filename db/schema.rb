@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_07_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_120001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -987,11 +987,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_07_160000) do
     t.datetime "last_attempt_at"
     t.text "payload"
     t.jsonb "response"
+    t.uuid "service_webhook_id"
     t.string "status"
     t.datetime "updated_at", null: false
     t.string "url"
     t.index ["created_at"], name: "index_webhook_deliveries_on_created_at"
     t.index ["event"], name: "index_webhook_deliveries_on_event"
+    t.index ["service_webhook_id"], name: "index_webhook_deliveries_on_service_webhook_id"
     t.index ["status"], name: "index_webhook_deliveries_on_status"
   end
 
@@ -1033,4 +1035,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_07_160000) do
   add_foreign_key "user_service_roles", "users", column: "granted_by_id"
   add_foreign_key "user_sessions", "users"
   add_foreign_key "user_sessions", "users", column: "impersonated_by_id"
+  add_foreign_key "webhook_deliveries", "service_webhooks", on_delete: :nullify
 end
