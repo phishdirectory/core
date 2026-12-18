@@ -187,30 +187,25 @@ export default class extends Controller {
     return header
   }
 
+  #badge(label, tone) {
+    const badge = document.createElement("span")
+    badge.className = `px-1.5 py-0.5 text-[10px] rounded font-medium ${this.tones[tone] || this.tones.neutral}`
+    badge.textContent = label
+    return badge
+  }
+
   #itemElement(item, index) {
     const el = document.createElement("div")
     const base = "command-k-item flex items-center gap-3 py-2.5 cursor-pointer transition-colors"
 
-    if (item.role === "admin") {
-      el.className = `${base} pl-3 pr-4 border-l-2 border-purple-500`
-    } else if (item.role === "trusted") {
-      el.className = `${base} pl-3 pr-4 border-l-2 border-cyan-500`
-    } else {
-      el.className = `${base} px-4`
-    }
+    el.className = item.role ? `${base} pl-3 pr-4 border-l-2 border-surface-300` : `${base} px-4`
 
     el.setAttribute("role", "option")
     el.setAttribute("aria-selected", "false")
     el.dataset.index = index
 
-    if (item.role === "admin" || item.role === "trusted") {
-      const badge = document.createElement("span")
-      const admin = item.role === "admin"
-      badge.className = `px-1.5 py-0.5 text-[10px] rounded font-medium ${
-        admin ? "bg-purple-500/20 text-purple-400" : "bg-cyan-500/20 text-cyan-400"
-      }`
-      badge.textContent = admin ? "Admin" : "Trusted"
-      el.appendChild(badge)
+    if (item.role) {
+      el.appendChild(this.#badge(item.role.charAt(0).toUpperCase() + item.role.slice(1), item.role_tone))
     }
 
     const text = document.createElement("div")
@@ -231,12 +226,7 @@ export default class extends Controller {
     el.appendChild(text)
 
     if (item.badge) {
-      const badge = document.createElement("span")
-      badge.className = `px-1.5 py-0.5 text-[10px] rounded font-medium ${
-        this.tones[item.tone] || this.tones.neutral
-      }`
-      badge.textContent = item.badge
-      el.appendChild(badge)
+      el.appendChild(this.#badge(item.badge, item.tone))
     }
 
     el.addEventListener("mouseenter", () => {
