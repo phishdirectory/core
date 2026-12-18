@@ -32,4 +32,17 @@ class Report::TeamNotificationMailerTest < ActionMailer::TestCase
 
     assert_includes mail.html_part.body.decoded, @case.domain_name
   end
+
+  test "an escalation queued for the old ops mailer still delivers" do
+    assert_emails 1 do
+      ActionMailer::MailDeliveryJob.perform_now(
+        "Report::OpsMailer", "case_escalated", "deliver_now",
+        params: { case: @case, reason: "Manual escalation by pd_1" }, args: []
+      )
+    end
+
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal [ Report::Identity.team_email ], mail.to
+    assert_includes mail.text_part.body.decoded, "Manual escalation by pd_1"
+  end
 end
