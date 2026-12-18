@@ -182,7 +182,7 @@ module Iok
           conn.headers["User-Agent"] = PhishDirectory::USER_AGENT
           conn.headers["Accept"] = "text/html,application/xhtml+xml,*/*"
           conn.ssl.verify = true
-          conn.ssl.cert_store = Phish::BaseService.certificate_store
+          conn.ssl.cert_store = HttpClient.certificate_store
           conn.adapter Faraday.default_adapter
         end
       end

@@ -33,6 +33,19 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
     assert_match "duplicate", error.message
   end
 
+  test "urlscan and Google Safe Browsing reports go to the vendor API paths" do
+    urlscan = stub_request(:post, "https://urlscan.io/api/v1/scan/")
+      .to_return(status: 200, body: { uuid: "scan-1" }.to_json, headers: { "Content-Type" => "application/json" })
+    safe_browsing = stub_request(:post, "https://safebrowsing.googleapis.com/v4/threatHits?key=secret")
+      .to_return(status: 200, body: { submissionId: "gsb-1" }.to_json, headers: { "Content-Type" => "application/json" })
+
+    Report::ApiSubmissionService.new(submission_for(name: "urlscan")).deliver
+    Report::ApiSubmissionService.new(submission_for(name: "Google Safe Browsing")).deliver
+
+    assert_requested urlscan
+    assert_requested safe_browsing
+  end
+
   test "the generic handler can send its key as a query parameter" do
     request = stub_request(:post, "https://abuse.example.test/report?token=secret")
       .to_return(status: 200, body: { ticket_id: 7 }.to_json, headers: { "Content-Type" => "application/json" })

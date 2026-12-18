@@ -15,8 +15,6 @@ module Report
       "otx" => [ "otx", "alienvault" ]
     }.freeze
 
-    CLEANDNS_URL = "https://api.cleandns.dev"
-
     def deliver
       handler = abuse_contact.handler_in(HANDLERS) || "generic"
       log_info("Submitting #{handler} report to #{abuse_contact.name}")
@@ -29,12 +27,10 @@ module Report
 
     # The statuses CleanDNS reports for a submission, or nil when there is
     # nothing to ask about yet.
-    #
-    # @return [Array<String>, nil]
     def cleandns_statuses
       return nil if submission.submission_reference.blank?
 
-      conn = connection(base_url: CLEANDNS_URL, headers: { "Authorization" => api_key_for(:cleandns) })
+      conn = connection(base_url: Phish::CleandnsTldService::BASE_URL, headers: { "Authorization" => api_key_for(:cleandns) })
       Array(get(conn, "/v2/abuse/status/#{submission.submission_reference}")&.dig("status"))
     end
 
@@ -64,7 +60,7 @@ module Report
     # to NetBeacon for domains it does not manage. Status is polled by
     # Report::CheckCleandnsStatusJob.
     def submit_cleandns
-      conn = connection(base_url: CLEANDNS_URL, headers: { "Authorization" => api_key_for(:cleandns) })
+      conn = connection(base_url: Phish::CleandnsTldService::BASE_URL, headers: { "Authorization" => api_key_for(:cleandns) })
       response = post(conn, "/v2/abuse/report", Xarf::ReportGenerator.new.generate_cleandns_for_submission(submission))
 
       if response.is_a?(Hash) && response["failure"].to_i.positive?
@@ -79,8 +75,8 @@ module Report
 
     # https://developers.google.com/safe-browsing/v4/submission-api
     def submit_google_safe_browsing
-      conn = connection(base_url: "https://safebrowsing.googleapis.com")
-      response = post(conn, "/v4/threatHits?key=#{api_key_for(:google_safe_browsing)}", { submission: { uri: payload.target_url } })
+      conn = connection(base_url: Phish::GoogleSafeBrowsingService::BASE_URL)
+      response = post(conn, "threatHits?key=#{api_key_for(:google_safe_browsing)}", { submission: { uri: payload.target_url } })
 
       response["submissionId"] if response.is_a?(Hash)
     end
@@ -102,8 +98,8 @@ module Report
 
     # https://urlscan.io/docs/api/
     def submit_urlscan
-      conn = connection(base_url: "https://urlscan.io", headers: { "API-Key" => api_key_for(:urlscan) })
-      response = post(conn, "/api/v1/scan/", {
+      conn = connection(base_url: Phish::UrlscanService::BASE_URL, headers: { "API-Key" => api_key_for(:urlscan) })
+      response = post(conn, "scan/", {
         url: payload.target_url,
         visibility: "unlisted",
         tags: [ "phishing", Report::Identity::ORG, report_case.case_number ]

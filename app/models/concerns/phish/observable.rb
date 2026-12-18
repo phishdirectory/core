@@ -211,7 +211,7 @@ module Phish::Observable
   def schedule_retries(rate_limited)
     rate_limited.each do |info|
       PhishServiceRetryJob
-        .set(wait: [ (info[:retry_after] || 60).to_i, 5 ].max.seconds)
+        .set(wait: HttpClient.retry_wait(info[:retry_after]))
         .perform_later(record_type: self.class.kind, record_id: id, service_name: info[:service])
     end
   end

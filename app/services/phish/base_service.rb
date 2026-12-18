@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "faraday"
-
 module Phish
   # What every vendor integration shares: an HTTP client with sane timeouts and
   # certificate handling, one error vocabulary, rate limiting and credentials.
@@ -24,16 +22,6 @@ module Phish
       end
     end
 
-    DEFAULT_TIMEOUT = 30
-    DEFAULT_OPEN_TIMEOUT = 10
-
-    # Built once. OpenSSL 3 turns on CRL checking by default and the
-    # distribution points are frequently unreachable, which turns a working
-    # certificate into a connection failure. Peer verification stays on.
-    def self.certificate_store
-      @certificate_store ||= OpenSSL::X509::Store.new.tap(&:set_default_paths)
-    end
-
     attr_reader :logger
 
     def initialize(logger: Rails.logger)
@@ -46,43 +34,14 @@ module Phish
 
     protected
 
-    # Most vendors take JSON request bodies. Some (Hybrid Analysis) only accept
-    # application/x-www-form-urlencoded and answer a JSON body with a 400, so
-    # they pass request_encoding: :url_encoded.
-    def connection(base_url: nil, timeout: DEFAULT_TIMEOUT, headers: {}, request_encoding: :json, accept: "application/json")
-      Faraday.new(url: base_url) do |conn|
-        conn.options.timeout = timeout
-        conn.options.open_timeout = DEFAULT_OPEN_TIMEOUT
-
-        conn.headers["User-Agent"] = PhishDirectory::USER_AGENT
-        conn.headers["Accept"] = accept
-        headers.each { |key, value| conn.headers[key] = value }
-
-        conn.request request_encoding
-        conn.response :json, content_type: /\bjson$/
-        conn.response :raise_error
-
-        # Set per connection rather than by patching Net::HTTP for the whole
-        # process, which would also change Postmark and Active Storage.
-        conn.ssl.verify = true
-        conn.ssl.cert_store = self.class.certificate_store
-
-        conn.adapter Faraday.default_adapter
-      end
-    end
+    def connection(base_url: nil, **options) = HttpClient.connection(base_url: base_url, **options)
 
     def get(conn, path, params = {})
-      with_error_handling do
-        response = conn.get(path, params)
-        response.body
-      end
+      with_error_handling { conn.get(path, params).body }
     end
 
     def post(conn, path, body = {})
-      with_error_handling do
-        response = conn.post(path, body)
-        response.body
-      end
+      with_error_handling { conn.post(path, body).body }
     end
 
     def with_error_handling
@@ -95,8 +54,8 @@ module Phish
     rescue Faraday::ServerError => e
       log_error("Server error", e)
       raise ServiceError, "#{service_name} server error: #{e.response[:status]}"
-    rescue StandardError => e
-      log_error("Unexpected error", e)
+    rescue Faraday::Error => e
+      log_error("Request failed", e)
       raise ServiceError, "#{service_name} error: #{e.message}"
     end
 
@@ -110,30 +69,12 @@ module Phish
       when 404
         raise NotFoundError, "#{service_name} has no record"
       when 429
-        retry_after = extract_retry_after(error.response)
+        retry_after = HttpClient.retry_after_seconds(error.response[:headers])
         log_error("Rate limited (retry after #{retry_after}s)", error)
         raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: retry_after)
       else
         log_error("Client error", error)
         raise ServiceError, "#{service_name} client error: #{status}"
-      end
-    end
-
-    # Retry-After is either a number of seconds or an HTTP date.
-    def extract_retry_after(response)
-      headers = response[:headers] || {}
-      retry_after = headers["retry-after"] || headers["Retry-After"]
-
-      return 60 unless retry_after
-
-      if retry_after.match?(/^\d+$/)
-        retry_after.to_i
-      else
-        begin
-          (Time.parse(retry_after) - Time.current).to_i.clamp(1, 3600)
-        rescue ArgumentError
-          60
-        end
       end
     end
 

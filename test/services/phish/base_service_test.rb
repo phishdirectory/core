@@ -71,4 +71,23 @@ class Phish::BaseServiceTest < ActiveSupport::TestCase
       TestableIpqualityscoreService.new.check_email("someone@example.com")
     end
   end
+
+  test "a bug next to a request is raised as itself, not as a vendor failure" do
+    service = Class.new(Phish::BaseService) do
+      def self.name = "Phish::BugTestService"
+      def call = with_error_handling { nil.fetch(:x) }
+    end.new
+
+    assert_raises(NoMethodError) { service.call }
+  end
+
+  test "a connection failure is a vendor failure" do
+    stub_request(:get, "https://vendor.example.test/x").to_raise(Faraday::ConnectionFailed.new("refused"))
+    service = Class.new(Phish::BaseService) do
+      def self.name = "Phish::ConnTestService"
+      def call = get(connection(base_url: "https://vendor.example.test"), "x")
+    end.new
+
+    assert_raises(Phish::BaseService::ServiceError) { service.call }
+  end
 end
