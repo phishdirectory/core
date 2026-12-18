@@ -54,18 +54,18 @@
     </div>
 
     <div class="flex items-center pt-6">
-      <%= f.check_box :trusted_reporter, class: "field w-4" %>
+      <%= f.check_box :trusted_reporter, class: "w-4 h-4" %>
       <%= f.label :trusted_reporter, "Trusted reporter", class: "ml-2 text-sm" %>
     </div>
 
     <div class="flex items-center pt-6">
-      <%= f.check_box :active, class: "field w-4" %>
+      <%= f.check_box :active, class: "w-4 h-4" %>
       <%= f.label :active, "Active", class: "ml-2 text-sm" %>
     </div>
   </div>
 
   <div class="flex items-center">
-    <%= f.check_box :accepts_xarf, class: "field w-4" %>
+    <%= f.check_box :accepts_xarf, class: "w-4 h-4" %>
     <%= f.label :accepts_xarf, "Send X-ARF attachment", class: "ml-2 text-sm" %>
     <span class="ml-2 text-xs text-secondary">For mailboxes processed by automated tooling that requires a machine readable report.</span>
   </div>

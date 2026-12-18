@@ -82,7 +82,7 @@
       <% if impersonating? %>
         <div class="bg-agent-yellow text-ink-solid px-6 py-2 flex items-center justify-between">
           <span>Impersonating <%= current_user.full_name %></span>
-          <%= button_to "Stop", admin_stop_impersonating_path, method: :delete, class: "btn btn-sm bg-card text-ink-solid border border-ink-solid" %>
+          <%= button_to "Stop", admin_stop_impersonating_path, method: :delete, class: "btn btn-sm bg-on-brand text-ink-solid border border-ink-solid" %>
         </div>
       <% end %>
 
