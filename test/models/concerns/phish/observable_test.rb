@@ -163,8 +163,13 @@ class Phish::ObservableTest < ActiveSupport::TestCase
       @result
     end
 
-    def recheck(model, value, service_name, previous_results:)
-      @calls << [ model, value, service_name, previous_results ]
+    def ask(model, value, service_name)
+      @calls << [ :ask, model, value, service_name ]
+      { service: service_name, verdict: @result[:verdict], confidence: @result[:confidence], details: {} }
+    end
+
+    def recheck(model, value, service_name, previous_results:, answer: nil)
+      @calls << [ model, value, service_name, previous_results, answer ]
       @result
     end
   end
@@ -190,6 +195,57 @@ class Phish::ObservableTest < ActiveSupport::TestCase
     end
   end
 
+  test "check! schedules a collection for every pending scan" do
+    result = result_for("unknown", confidence: 0.0)
+    result[:details][:pending_scans] = [ { service: "cloudflare_radar", scan_id: "scan-xyz" } ]
+
+    freeze_time do
+      assert_enqueued_with(
+        job: PhishScanCollectJob,
+        args: [ {
+          record_type: "domain", record_id: @domain.id, service_name: "cloudflare_radar", scan_id: "scan-xyz",
+          checked_at: Time.current
+        } ]
+      ) do
+        @domain.check!(aggregator: FakeAggregator.new(result))
+      end
+    end
+  end
+
+  test "recheck! scores a late answer without asking the vendor again" do
+    aggregator = FakeAggregator.new(result_for("phishing"))
+    answer = { service: "cloudflare_radar", verdict: "phishing", confidence: 0.9, details: {} }
+
+    @domain.recheck!("cloudflare_radar", answer: answer, aggregator: aggregator)
+
+    assert_equal [ [ Phish::Domain, @domain.domain, "cloudflare_radar", [], answer ] ], aggregator.calls
+  end
+
+  # Another worker can write a verdict after this record was loaded. The
+  # recheck must score against what is stored now, not what it loaded.
+  test "recheck! reads the verdict again under the lock" do
+    stale = Phish::Domain.find(@domain.id)
+    stale.verdict
+    Phish::Domain.find(@domain.id).record_trusted_verdict!(classification: "clean", confidence: 1.0, source: "trusted-feed")
+    answer = { service: "cloudflare_radar", verdict: "phishing", confidence: 0.9, details: {} }
+
+    assert_nil stale.recheck!("cloudflare_radar", answer: answer, aggregator: FakeAggregator.new(result_for("phishing")))
+
+    assert_equal "clean", @domain.reload.verdict.classification
+  end
+
+  test "recheck! with a late answer writes nothing for a protected record" do
+    admin = create_test_user(access_level: :admin)
+    Phish::Protection.create!(protectable_type: "Phish::Domain", protectable_value: @domain.domain, protected_by: admin)
+    answer = { service: "cloudflare_radar", verdict: "phishing", confidence: 0.9, details: {} }
+    aggregator = FakeAggregator.new(result_for("phishing"))
+
+    assert_nil @domain.recheck!("cloudflare_radar", answer: answer, aggregator: aggregator)
+
+    assert_empty aggregator.calls
+    assert_nil @domain.reload.verdict
+  end
+
   test "check! tells the record when the outcome is phishing" do
     notified = false
     @domain.define_singleton_method(:after_phishing_verdict) { notified = true }
@@ -205,7 +261,7 @@ class Phish::ObservableTest < ActiveSupport::TestCase
 
     @domain.reload.recheck!("virustotal", aggregator: aggregator)
 
-    _model, _value, service_name, previous = aggregator.calls.first
+    _model, _value, service_name, previous = aggregator.calls.last
     assert_equal "virustotal", service_name
     assert_equal "fake", previous.first[:service]
     assert_equal "phishing", @domain.reload.verdict.classification

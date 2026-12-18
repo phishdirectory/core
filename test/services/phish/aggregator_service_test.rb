@@ -424,6 +424,51 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     assert_equal "virustotal", result[:details][:retried_service]
   end
 
+  # ===========================================
+  # Pending scans
+  # ===========================================
+
+  def pending_scan(name, scan_id)
+    FakeService.new(
+      name,
+      result: { service: name, verdict: "unknown", confidence: 0.0, details: { status: "pending", scan_id: scan_id } }
+    )
+  end
+
+  # A scan that cannot finish inside the check is only reachable through its
+  # id, so the outcome has to carry it to the record.
+  test "a pending scan is listed on the outcome" do
+    result = aggregator(pending_scan("cloudflare_radar", "scan-xyz"), verdict_from("walshy", "clean", 0.8))
+               .check(Phish::Domain, "pending.com")
+
+    assert_equal [ { service: "cloudflare_radar", scan_id: "scan-xyz" } ], result[:details][:pending_scans]
+  end
+
+  test "a pending answer without a scan id is not listed" do
+    result = aggregator(pending_scan("cloudflare_radar", nil)).check(Phish::Domain, "pending.com")
+
+    assert_nil result[:details][:pending_scans]
+  end
+
+  test "an answer that is not pending is not listed" do
+    result = aggregator(verdict_from("walshy", "clean", 0.8)).check(Phish::Domain, "answered.com")
+
+    assert_nil result[:details][:pending_scans]
+  end
+
+  test "a recheck with an answer does not ask the vendor again" do
+    service = FakeService.new("cloudflare_radar")
+    service.define_singleton_method(:check_domain) { |_value| flunk "the vendor was asked again" }
+    answer = { service: "cloudflare_radar", verdict: "phishing", confidence: 0.9, details: {} }
+
+    result = Phish::ServiceFactory.stub(:build, service) do
+      aggregator.recheck(Phish::Domain, "later.com", "cloudflare_radar", previous_results: [], answer: answer)
+    end
+
+    assert_equal "phishing", result[:verdict]
+    assert_equal "cloudflare_radar", result[:details][:retried_service]
+  end
+
   test "a recheck with nothing new to say changes nothing" do
     service = FakeService.new("virustotal", result: nil)
 

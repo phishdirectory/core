@@ -22,6 +22,10 @@ module Phish
       end
     end
 
+    # A vendor whose "clean" means "found nothing" rather than "known good"
+    # sets this, so Scoring never lets that answer overrule a curated list.
+    class_attribute :clean_means_no_finding, instance_writer: false, default: false
+
     attr_reader :logger
 
     def initialize(logger: Rails.logger)
