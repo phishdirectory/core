@@ -25,6 +25,10 @@ module Phish
 
     class UnknownService < ArgumentError; end
 
+    def self.clean_means_no_finding?(name)
+      SERVICES[name.to_s.to_sym]&.constantize&.clean_means_no_finding || false
+    end
+
     def self.build(name, logger: Rails.logger)
       class_name = SERVICES[name.to_sym] or raise UnknownService, "Unknown service: #{name}"
       class_name.constantize.new(logger: logger)

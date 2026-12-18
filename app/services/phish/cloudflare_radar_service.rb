@@ -39,6 +39,9 @@ module Phish
     # Cloudflare does not document a URL Scanner request rate. These are
     # deliberately conservative, because this service runs on every check and
     # shares its token with CloudflareRankingService.
+    # A clean report only says the scanner found nothing on the page it saw.
+    self.clean_means_no_finding = true
+
     rate_limit :minute, requests: 30,    period: 1.minute
     rate_limit :daily,  requests: 2_000, period: 1.day
 
@@ -66,14 +69,14 @@ module Phish
       normalized = normalize_domain(domain)
       log_info("Checking domain: #{normalized}")
 
-      scan("https://#{normalized}", kind: :domain, key: normalized, host: normalized)
+      scan("https://#{normalized}", kind: :domain, key: normalized)
     end
 
     def check_url(url)
       normalized = normalize_url(url)
       log_info("Checking URL: #{normalized}")
 
-      scan(normalized, kind: :url, key: normalized, host: host_of(normalized))
+      scan(normalized, kind: :url, key: normalized)
     end
 
     # Reads a scan that an earlier check left pending. This is the only way the
@@ -89,8 +92,7 @@ module Phish
       report = with_rate_limit { fetch_report(scan_id) }
       return nil if report.nil?
 
-      host = kind == :domain ? key : host_of(key)
-      result = build_scan_result(report, kind: kind, key: key, host: host, scan_id: scan_id)
+      result = build_scan_result(report, kind: kind, key: key, scan_id: scan_id)
       Rails.cache.write(report_cache_key(kind, key), result, expires_in: CACHE_TTL)
       result
     end
@@ -114,12 +116,12 @@ module Phish
 
     private
 
-    def scan(url, kind:, key:, host:)
+    def scan(url, kind:, key:)
       cached = Rails.cache.read(report_cache_key(kind, key))
       return cached if cached
 
       scan_id, report = with_rate_limit { resolve_report(url) }
-      result = build_scan_result(report, kind: kind, key: key, host: host, scan_id: scan_id)
+      result = build_scan_result(report, kind: kind, key: key, scan_id: scan_id)
 
       # A pending scan is not an answer, so caching it would hide the finished
       # report for the whole TTL.
@@ -236,8 +238,11 @@ module Phish
     # Verdict
     # ===========================================
 
-    def build_scan_result(report, kind:, key:, host:, scan_id: nil)
-      ranking = ranking_signal(host)
+    # Popularity only describes a whole domain. A URL on a popular shared host
+    # (sites.google.com, a link shortener) is exactly where phishing pages
+    # live, so a URL never borrows its host's rank.
+    def build_scan_result(report, kind:, key:, scan_id: nil)
+      ranking = ranking_signal(key) if kind == :domain
       return build_pending_result(kind: kind, key: key, ranking: ranking, scan_id: scan_id) if report.nil?
 
       verdict, confidence = classify(report, ranking)
@@ -272,8 +277,7 @@ module Phish
     #
     # A clean verdict needs hasVerdicts. The scanner reports malicious=false
     # for everything it has no opinion about, which is most of the internet.
-    # Scoring lets a non-authoritative clean vote block a lone authoritative
-    # phishing hit, so that vote has real weight and has to be earned.
+    # A clean vote still counts in the weighted vote, so it has to be earned.
     def classify(report, ranking)
       if report[:phishing].any?
         [ "phishing", PHISHING_CONFIDENCE ]
@@ -348,12 +352,6 @@ module Phish
 
     def radar_scan_url(uuid)
       "https://radar.cloudflare.com/scan/#{uuid}" if uuid.present?
-    end
-
-    def host_of(url)
-      URI.parse(url).host&.downcase
-    rescue URI::InvalidURIError
-      nil
     end
 
     def report_cache_key(kind, key)

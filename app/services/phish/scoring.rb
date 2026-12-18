@@ -65,7 +65,8 @@ module Phish
 
     # Both curated lists report a fixed high confidence from a long-lived
     # cache, so one stale entry must not overrule every other vendor. The
-    # override needs a second authoritative source or no contradiction.
+    # override needs a second authoritative source or no contradiction. A
+    # vendor whose clean only means it found nothing cannot contradict.
     def authoritative_hit(results)
       hits = results.select do |result|
         AUTHORITATIVE_SOURCES.include?(result[:service]) &&
@@ -78,7 +79,8 @@ module Phish
       contradicted = results.any? do |result|
         result[:verdict] == "clean" &&
           result[:confidence].to_f >= min_confidence &&
-          !AUTHORITATIVE_SOURCES.include?(result[:service])
+          !AUTHORITATIVE_SOURCES.include?(result[:service]) &&
+          !ServiceFactory.clean_means_no_finding?(result[:service])
       end
       hits.first unless contradicted
     end

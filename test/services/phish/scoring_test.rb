@@ -62,4 +62,19 @@ class Phish::ScoringTest < ActiveSupport::TestCase
   test "a warning without a confidence is not a signal" do
     assert_equal "unknown", score_from([ [ "virustotal", "phishing", nil ] ])[:verdict]
   end
+
+  # Radar's clean means its scanner found nothing, not that the site is known
+  # good. Popular shared hosts, where phishing pages live, get its highest clean.
+  test "a scanner that found nothing does not contradict an authoritative hit" do
+    outcome = score_from([ [ "fish_fish", "phishing", 0.9 ], [ "cloudflare_radar", "clean", 0.8 ] ])
+
+    assert_equal "phishing", outcome[:verdict]
+    assert_equal "fish_fish", outcome[:details][:authoritative_source]
+  end
+
+  test "a clean answer from a list still contradicts an authoritative hit" do
+    outcome = score_from([ [ "fish_fish", "phishing", 0.9 ], [ "virustotal", "clean", 0.8 ] ])
+
+    assert_nil outcome[:details][:authoritative_source]
+  end
 end

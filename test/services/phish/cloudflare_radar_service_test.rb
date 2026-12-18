@@ -269,16 +269,18 @@ class Phish::CloudflareRadarServiceTest < ActiveSupport::TestCase
     assert_requested :post, scan_url, body: hash_including("url" => url)
   end
 
-  test "check_url looks up the popularity of the host" do
-    url = "https://ranked.com/deep/path"
+  # A phishing page on a popular shared host must not get the host's clean boost.
+  test "check_url does not borrow the popularity of its host" do
+    url = "https://sites.google.com/view/login"
     stub_submit("scan-14")
     stub_report("scan-14", report_body(uuid: "scan-14", url: url, malicious: false))
-    stub_ranking("ranked.com", rank: 4_000, bucket: "10000")
+    stub_ranking("sites.google.com", rank: 4, bucket: "1000")
 
     result = @service.check_url(url)
 
-    assert_equal "high", result[:details][:popularity_tier]
-    assert_equal 0.7, result[:confidence]
+    assert_equal 0.6, result[:confidence]
+    assert_nil result[:details][:popularity_tier]
+    assert_not_requested :get, %r{radar/ranking/domain/}
   end
 
   test "check_domain still returns a verdict when the ranking lookup fails" do
