@@ -100,7 +100,7 @@ module Phish
     end
 
     def reddit_connection
-      connection(base_url: BASE_URL, headers: { "User-Agent" => "#{self.class.user_agent} (phishing research)" })
+      connection(base_url: BASE_URL, headers: { "User-Agent" => "#{PhishDirectory::USER_AGENT} (phishing research)" })
     end
 
     def extract_domains(text)

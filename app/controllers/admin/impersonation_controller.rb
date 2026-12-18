@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 module Admin
-  class ImpersonationController < BaseController
-    skip_before_action :require_admin!
+  # Not an Admin::BaseController: while impersonating, the signed-in user is
+  # the one being impersonated, who is usually not an admin.
+  class ImpersonationController < ApplicationController
+    before_action :authenticate_user!
     before_action :require_impersonating!
 
     def destroy

@@ -39,7 +39,7 @@ module Report
         conn.options.timeout = timeout
         conn.options.open_timeout = DEFAULT_OPEN_TIMEOUT
 
-        conn.headers["User-Agent"] = user_agent
+        conn.headers["User-Agent"] = PhishDirectory::USER_AGENT
         conn.headers["Accept"] = "application/json"
         headers.each { |key, value| conn.headers[key] = value }
 
@@ -77,10 +77,6 @@ module Report
       (Time.httpdate(value) - Time.current).to_i.clamp(1, 3600)
     rescue ArgumentError
       DEFAULT_RETRY_AFTER
-    end
-
-    def user_agent
-      "@phishdirectory/core/#{Report::Identity.version} (https://#{Report::Identity::ORG})"
     end
   end
 end

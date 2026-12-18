@@ -70,7 +70,7 @@ module Report
         content_disposition "inline"
         body [
           "Feedback-Type: xarf",
-          "User-Agent: #{Report::Identity::ORG}/#{Report::Identity.version}",
+          "User-Agent: #{Report::Identity::ORG}/#{PhishDirectory::VERSION}",
           "Version: 1"
         ].join("\r\n")
       end

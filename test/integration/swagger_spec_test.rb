@@ -141,7 +141,7 @@ class SwaggerSpecTest < ActiveSupport::TestCase
   test "the documented access levels match the model" do
     documented = spec.dig("components", "schemas", "User", "properties", "access_level", "enum")
 
-    assert_equal User::ACCESS_LEVELS.sort, documented.sort
+    assert_equal AccessLevel::NAMES.sort, documented.sort
   end
 
   test "the trusted source entry cap matches the service" do

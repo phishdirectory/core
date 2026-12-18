@@ -34,10 +34,6 @@ module Phish
       @certificate_store ||= OpenSSL::X509::Store.new.tap(&:set_default_paths)
     end
 
-    def self.user_agent
-      "@phishdirectory/core/#{ENV.fetch('RELEASE_VERSION', '1.0.0')} (https://phish.directory)"
-    end
-
     attr_reader :logger
 
     def initialize(logger: Rails.logger)
@@ -58,7 +54,7 @@ module Phish
         conn.options.timeout = timeout
         conn.options.open_timeout = DEFAULT_OPEN_TIMEOUT
 
-        conn.headers["User-Agent"] = self.class.user_agent
+        conn.headers["User-Agent"] = PhishDirectory::USER_AGENT
         conn.headers["Accept"] = accept
         headers.each { |key, value| conn.headers[key] = value }
 

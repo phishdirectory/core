@@ -37,7 +37,7 @@
           <label for="user_profile_photo" class="block text-xs font-medium text-surface-600 mb-1.5">Profile Photo</label>
           <% if @user.has_profile_photo? %>
             <div class="flex items-center gap-3 mb-3">
-              <%= image_tag @user.profile_photo_url(:thumb), class: "w-12 h-12 object-cover rounded-full" %>
+              <%= image_tag @user.profile_photo_url(variant: :thumb), class: "w-12 h-12 object-cover rounded-full" %>
               <span class="text-xs text-surface-500">Current photo</span>
             </div>
           <% end %>

@@ -84,37 +84,33 @@ class Rack::Attack
   # results from available services. Responses include rate_limited_services
   # when applicable.
 
+  # Buckets on the key read from the same places the API controllers read it,
+  # so a key sent as ?api_key= gets its own bucket instead of counting as
+  # unauthenticated.
+  def self.api_request?(req)
+    req.path.start_with?("/api/") && !req.path.start_with?("/api/v1/health")
+  end
+
   # Burst limit - allows quick bursts of requests
   throttle("api/burst", limit: 60, period: 10.seconds) do |req|
-    if req.path.start_with?("/api/") && !req.path.start_with?("/api/v1/health")
-      req.get_header("HTTP_X_API_KEY") || req.get_header("HTTP_AUTHORIZATION")&.gsub(/^Bearer\s+/, "")
-    end
+    ApiCredential.from(req) if api_request?(req)
   end
 
   # Short-term limit - smooths out request patterns
   throttle("api/minute", limit: 200, period: 1.minute) do |req|
-    if req.path.start_with?("/api/") && !req.path.start_with?("/api/v1/health")
-      req.get_header("HTTP_X_API_KEY") || req.get_header("HTTP_AUTHORIZATION")&.gsub(/^Bearer\s+/, "")
-    end
+    ApiCredential.from(req) if api_request?(req)
   end
 
   # Hourly limit - overall cap per API key
   throttle("api/hour", limit: 1000, period: 1.hour) do |req|
-    if req.path.start_with?("/api/") && !req.path.start_with?("/api/v1/health")
-      req.get_header("HTTP_X_API_KEY") || req.get_header("HTTP_AUTHORIZATION")&.gsub(/^Bearer\s+/, "")
-    end
+    ApiCredential.from(req) if api_request?(req)
   end
 
   # The per-key limits above bucket on the credential itself, so probing with a
   # different invalid key each time lands in a fresh bucket every request. This
   # bounds unauthenticated API traffic by source instead.
   throttle("api/unauthenticated/ip", limit: 30, period: 1.minute) do |req|
-    next unless req.path.start_with?("/api/")
-    next if req.path.start_with?("/api/v1/health")
-
-    credential = req.get_header("HTTP_X_API_KEY") ||
-                 req.get_header("HTTP_AUTHORIZATION")&.gsub(/^Bearer\s+/, "")
-    req.ip if credential.blank?
+    req.ip if api_request?(req) && ApiCredential.from(req).blank?
   end
 
   ### Public XARF Utility ###

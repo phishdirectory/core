@@ -2,16 +2,14 @@
 
 module Auth
   class PasswordsController < ApplicationController
-    before_action :redirect_if_authenticated, only: [ :new, :create, :edit, :update ]
+    before_action :redirect_if_authenticated
+    before_action :set_user_from_token, only: [ :edit, :update ]
 
-    # GET /auth/password/forgot
     def new
-      # Renders forgot password form
     end
 
-    # POST /auth/password/forgot
     def create
-      email = params[:email]&.strip&.downcase
+      email = params[:email]
 
       if email.blank?
         flash.now[:alert] = "Please enter your email address."
@@ -22,32 +20,18 @@ module Auth
       user = User.find_by(email: email)
 
       if user&.can_authenticate? && user.has_password?
-        user.send_password_reset
+        user.send_token(:password_reset)
       end
 
       # Always show success message to prevent email enumeration
       redirect_to login_path, notice: "If an account exists with that email and has a password set, you'll receive reset instructions."
     end
 
-    # GET /auth/password/reset/:token
     def edit
-      @user = User.find_by_password_reset_token(params[:token])
-
-      if @user.nil? || !@user.password_reset_token_valid?
-        redirect_to forgot_password_path, alert: "This password reset link is invalid or has expired."
-      end
     end
 
-    # PATCH /auth/password/reset/:token
     def update
-      @user = User.find_by_password_reset_token(params[:token])
-
-      if @user.nil? || !@user.password_reset_token_valid?
-        redirect_to forgot_password_path, alert: "This password reset link is invalid or has expired."
-        return
-      end
-
-      if @user.reset_password!(params[:password], params[:password_confirmation])
+      if @user.reset_password(params[:password], params[:password_confirmation])
         redirect_to login_path, notice: "Your password has been reset. You can now sign in."
       else
         flash.now[:alert] = @user.errors.full_messages.to_sentence
@@ -57,8 +41,11 @@ module Auth
 
     private
 
-    def redirect_if_authenticated
-      redirect_to dashboard_root_path if user_signed_in?
+    def set_user_from_token
+      @user = User.find_by_token(:password_reset, params[:token])
+      return if @user&.token_valid?(:password_reset)
+
+      redirect_to forgot_password_path, alert: "This password reset link is invalid or has expired."
     end
   end
 end

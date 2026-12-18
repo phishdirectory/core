@@ -1,23 +1,17 @@
 # frozen_string_literal: true
 
+# Deactivates accounts that never verified their email address.
 class CleanupUnverifiedAccountsJob < ApplicationJob
   queue_as QUEUE_MAINTENANCE
 
-  # Clean up accounts that haven't verified email in 7 days
-  EXPIRATION_DAYS = 7
+  EXPIRATION = 7.days
 
   def perform
-    cutoff = EXPIRATION_DAYS.days.ago
+    users = User.unverified.where(created_at: ...EXPIRATION.ago).where.not(status: :deactivated)
 
-    users = User.where(email_verified_at: nil)
-                .where("created_at < ?", cutoff)
-                .where.not(status: :deactivated)
-
-    count = 0
-    users.find_each do |user|
+    count = users.find_each.count do |user|
       Rails.logger.info("[CleanupUnverifiedAccounts] Deactivating unverified user: #{user.id}")
-      user.update!(status: :deactivated)
-      count += 1
+      user.deactivate!
     end
 
     Rails.logger.info("[CleanupUnverifiedAccounts] Deactivated #{count} unverified accounts")

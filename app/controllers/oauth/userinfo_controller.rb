@@ -4,8 +4,7 @@ module Oauth
   class UserinfoController < ActionController::API
     before_action :doorkeeper_authorize!
 
-    # GET /oauth/userinfo
-    # OpenID Connect UserInfo endpoint (RFC 7662)
+    # The OpenID Connect UserInfo endpoint (OpenID Connect Core, section 5.3).
     def show
       user = User.find(doorkeeper_token.resource_owner_id)
       scopes = doorkeeper_token.scopes

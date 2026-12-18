@@ -81,4 +81,51 @@ class IdentityApiTest < ActionDispatch::IntegrationTest
 
     assert_response :bad_request
   end
+
+  test "creating a user notifies subscribed webhooks" do
+    webhook = @service.service_webhooks.create!(url: "https://hooks.example.com/users", events: [ "user.created" ])
+
+    post api_v1_identity_users_path,
+         params: { email: "new-#{SecureRandom.hex(4)}@example.com", first_name: "New", last_name: "Person" }.to_json,
+         headers: @headers
+
+    assert_response :created
+    assert_equal 1, webhook.deliveries.where(event: "user.created").count
+  end
+
+  test "updating a user succeeds" do
+    user = create_test_user
+
+    put api_v1_identity_user_path(user.pd_id), params: { first_name: "Renamed" }.to_json, headers: @headers
+
+    assert_response :success
+    assert_equal "Renamed", user.reload.first_name
+  end
+
+  test "a user created with skip_confirmation is verified and survives the unverified cleanup" do
+    post api_v1_identity_users_path,
+         params: {
+           email: "verified-#{SecureRandom.hex(4)}@example.com", first_name: "Pre", last_name: "Verified",
+           skip_confirmation: true
+         }.to_json,
+         headers: @headers
+    user = User.find_by!(pd_id: JSON.parse(response.body)["pd_id"])
+    user.update_column(:created_at, 8.days.ago)
+
+    CleanupUnverifiedAccountsJob.perform_now
+
+    assert user.reload.email_verified_at.present?
+    assert user.active?
+  end
+
+  test "users are found by pd_id, public id and UUID" do
+    user = create_test_user
+
+    [ user.pd_id, user.public_id, user.id ].each do |id|
+      get api_v1_identity_user_path(id), headers: @headers
+
+      assert_response :success
+      assert_equal user.pd_id, JSON.parse(response.body)["pd_id"]
+    end
+  end
 end

@@ -3,14 +3,11 @@
 module Api
   module V1
     module Auth
+      # Unauthenticated on purpose: these endpoints are how a caller checks or
+      # obtains a credential.
       class AuthController < ActionController::API
-        # No authentication required for these endpoints - they provide authentication
-
-        # POST /api/v1/auth/authenticate
-        # Service-to-service authentication using service API key
         def authenticate
-          api_key = extract_api_key
-          service_key = Service::Key.authenticate(api_key)
+          service_key = Service::Key.authenticate(ApiCredential.from(request))
 
           if service_key
             render json: {
@@ -26,39 +23,17 @@ module Api
           end
         end
 
-        # POST /api/v1/auth/token
-        # Exchange credentials for an access token (Doorkeeper OAuth flow)
+        # Token issuance is Doorkeeper's job. These two answer with where to go.
         def token
-          # For now, this is a pass-through to Doorkeeper's token endpoint
-          # In a full implementation, this would handle custom token issuance
           render json: {
             error: "Use /oauth/token for OAuth 2.0 token exchange"
           }, status: :not_implemented
         end
 
-        # POST /api/v1/auth/refresh
-        # Refresh an expired access token
         def refresh
-          # For now, this is a pass-through to Doorkeeper's token endpoint
-          # In a full implementation, this would handle token refresh
           render json: {
             error: "Use /oauth/token with grant_type=refresh_token for token refresh"
           }, status: :not_implemented
-        end
-
-        private
-
-        def extract_api_key
-          # Check Authorization header (Bearer token)
-          auth_header = request.headers["Authorization"]
-          if auth_header&.start_with?("Bearer ")
-            return auth_header.delete_prefix("Bearer ")
-          end
-
-          # Check X-API-Key header
-          request.headers["X-API-Key"].presence ||
-            request.headers["X-Api-Key"].presence ||
-            params[:api_key].presence
         end
       end
     end

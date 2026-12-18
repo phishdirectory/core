@@ -14,7 +14,7 @@ module Dashboard
       @api_key = current_user.user_api_keys.new(api_key_params)
 
       if @api_key.save
-        # Flash the plaintext key since it's only available now
+        # The plaintext is never stored, so this is the only time it can be shown.
         flash[:api_key] = @api_key.plaintext_key
         redirect_to dashboard_api_keys_path, notice: "API key created. Copy it now - you won't see it again!"
       else
@@ -28,10 +28,7 @@ module Dashboard
     end
 
     def regenerate
-      # Revoke old key
       @api_key.revoke!
-
-      # Create new key with same name
       new_key = current_user.user_api_keys.create!(name: @api_key.name)
 
       flash[:api_key] = new_key.plaintext_key

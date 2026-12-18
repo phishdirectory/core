@@ -9,19 +9,12 @@ class Service < ApplicationRecord
 
   has_paper_trail
 
-  # Associations
   has_many :service_keys, class_name: "Service::Key", dependent: :destroy
   has_many :service_webhooks, class_name: "Service::Webhook", dependent: :destroy
-  has_many :service_key_usages, through: :service_keys, source: :usages
 
-  # Validations
   validates :name, presence: true, uniqueness: { conditions: -> { kept } }
 
-  # Callbacks
   before_destroy :require_decommissioned
-
-  # Counter cache for keys
-  # Note: keys_count is managed by Service::Key callbacks
 
   # State machine for service status (uses PostgreSQL enum, not Rails enum)
   aasm column: :status do
@@ -45,17 +38,9 @@ class Service < ApplicationRecord
     end
   end
 
-  # ===========================================
-  # Service state helpers
-  # ===========================================
-
   def operational?
     active?
   end
-
-  # ===========================================
-  # Key management
-  # ===========================================
 
   def generate_key!(notes: nil, trusted_source: false)
     service_keys.create!(notes: notes, trusted_source: trusted_source)
@@ -75,38 +60,8 @@ class Service < ApplicationRecord
     operational? && trusted_source_keys.exists?
   end
 
-  def primary_key
-    active_keys.order(created_at: :asc).first
-  end
-
-  # ===========================================
-  # Webhook management
-  # ===========================================
-
   def register_webhook!(url:)
     service_webhooks.create!(url: url)
-  end
-
-  def active_webhooks
-    service_webhooks
-  end
-
-  # ===========================================
-  # Class methods for authentication
-  # ===========================================
-
-  class << self
-    def find_by_api_key(api_key)
-      key = Service::Key.find_by(api_key: api_key)
-      key&.service
-    end
-
-    def authenticate(api_key)
-      key = Service::Key.find_by(api_key: api_key)
-      return nil unless key&.usable?
-
-      key.service
-    end
   end
 
   private

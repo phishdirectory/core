@@ -179,7 +179,7 @@ module Iok
         @connection ||= Faraday.new do |conn|
           conn.options.timeout = DEFAULT_TIMEOUT
           conn.options.open_timeout = DEFAULT_OPEN_TIMEOUT
-          conn.headers["User-Agent"] = Phish::BaseService.user_agent
+          conn.headers["User-Agent"] = PhishDirectory::USER_AGENT
           conn.headers["Accept"] = "text/html,application/xhtml+xml,*/*"
           conn.ssl.verify = true
           conn.ssl.cert_store = Phish::BaseService.certificate_store

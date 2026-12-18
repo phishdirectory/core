@@ -165,7 +165,7 @@
             <p class="text-xs text-surface-500 mt-0.5">Per-service role overrides (global: <%= @user.access_level %>)</p>
           </div>
         </div>
-        <% if @user.service_roles.kept.any? %>
+        <% if @user.service_roles.any? %>
           <div class="overflow-x-auto">
             <table class="w-full">
               <thead>
@@ -178,7 +178,7 @@
                 </tr>
               </thead>
               <tbody>
-                <% @user.service_roles.kept.includes(:service, :granted_by).each do |role| %>
+                <% @user.service_roles.includes(:service, :granted_by).each do |role| %>
                   <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
                     <td class="px-5 py-3">
                       <% if role.service %>
@@ -229,7 +229,7 @@
         <% end %>
 
         <%# Add service role form %>
-        <% available_services = Service.kept.where.not(id: @user.service_roles.kept.select(:service_id)) %>
+        <% available_services = Service.kept.where.not(id: @user.service_roles.select(:service_id)) %>
         <% if available_services.any? %>
           <div class="px-5 py-4 border-t border-surface-200/50">
             <%= form_with url: add_service_role_admin_user_path(@user), method: :post, class: "flex items-center gap-3" do |f| %>
@@ -237,7 +237,7 @@
                 <%= f.select :service_id, available_services.map { |s| [s.name, s.id] }, { prompt: "Select service..." }, class: "w-full px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors" %>
               </div>
               <div class="w-36">
-                <%= f.select :role, UserServiceRole::ROLES.map { |r| [r.titleize, r] }, {}, class: "w-full px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors" %>
+                <%= f.select :role, AccessLevel::NAMES.map { |r| [r.titleize, r] }, {}, class: "w-full px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors" %>
               </div>
               <%= f.submit "Add Role", class: "px-4 py-2.5 text-sm font-medium text-surface-0 bg-surface-900 rounded-md hover:bg-surface-800 transition-colors cursor-pointer" %>
             <% end %>
@@ -338,10 +338,10 @@
           <% if current_user.superadmin? && @user != current_user %>
             <div class="border-t border-surface-200/50 pt-3 mt-3">
               <div class="text-xs font-medium text-surface-500 mb-3">Role Management</div>
-              <% if @user.access_level != 'admin' && @user.access_level != 'superadmin' && @user.access_level != 'owner' %>
+              <% if @user.granted_level < :admin %>
                 <%= button_to "Promote to Admin", make_admin_admin_user_path(@user), method: :post, class: "w-full px-4 py-2.5 text-sm font-medium text-info bg-info/10 rounded-md hover:bg-info/20 transition-colors cursor-pointer text-left", data: { turbo_confirm: "Are you sure you want to promote this user to admin?" } %>
               <% end %>
-              <% if @user.access_level != 'user' %>
+              <% if @user.granted_level > :user %>
                 <%= button_to "Remove Privileges", remove_privileges_admin_user_path(@user), method: :post, class: "w-full px-4 py-2.5 text-sm font-medium text-danger bg-danger/10 rounded-md hover:bg-danger/20 transition-colors cursor-pointer text-left mt-2", data: { turbo_confirm: "Are you sure you want to remove all privileges from this user?" } %>
               <% end %>
             </div>

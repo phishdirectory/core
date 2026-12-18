@@ -17,7 +17,7 @@ module Admin
     end
 
     def destroy
-      @webhook.destroy
+      @webhook.discard
       redirect_to admin_service_path(@service), notice: "Webhook deleted."
     end
 

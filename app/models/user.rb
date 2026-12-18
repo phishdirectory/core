@@ -4,13 +4,19 @@ class User < ApplicationRecord
   include AASM
   include SoftDeletable
   include EncodedIds::UuidIdentifiable
+  include User::EmailedTokens
 
   set_public_id_prefix "usr"
+
+  # PDU, one digit, then seven letters or digits: PDU5A1B2C3D.
+  PD_ID_FORMAT = /\APDU\d[a-zA-Z0-9]{7}\z/
+
+  # Profile photo variants and the square size, in pixels, of each.
+  AVATAR_SIZES = { thumb: 100, medium: 200, large: 400 }.freeze
 
   has_paper_trail
   has_secure_password validations: false # Password is optional (magic links still work)
 
-  # Associations
   has_many :visits, class_name: "Ahoy::Visit", dependent: :destroy
   has_many :user_sessions, class_name: "User::Session", dependent: :destroy
   has_many :user_api_keys, dependent: :destroy
@@ -18,37 +24,17 @@ class User < ApplicationRecord
   has_many :service_roles, class_name: "UserServiceRole", dependent: :destroy
   has_one_attached :profile_photo
 
-  # Flipper integration - use pd_id for feature flags
-  def flipper_id
-    pd_id
-  end
+  enum :access_level, AccessLevel::NAMES.index_by(&:itself), scopes: false, default: :user
 
-  # Access level configuration
-  ACCESS_LEVELS = %w[user trusted admin superadmin owner].freeze
-
-  enum :access_level, ACCESS_LEVELS.index_by(&:itself), scopes: false, default: :user
-
-  # Callbacks
   before_validation :generate_pd_id, on: :create
   before_create :set_username
   after_update :notify_role_changes, if: :saved_change_to_access_level?
   after_create_commit :post_signup_tasks
 
-  # Scopes
-  scope :verified, -> { where(email_verified: true) }
   scope :unverified, -> { where(email_verified: false) }
   scope :last_seen_within, ->(ago) { joins(:user_sessions).where(user_sessions: { last_seen_at: ago.. }).distinct }
   scope :currently_online, -> { last_seen_within(15.minutes.ago) }
-  scope :recently_active, -> { last_seen_within(30.days.ago) }
 
-  # Role-based scopes
-  scope :users_and_above, -> { where(access_level: %w[user trusted admin superadmin owner]) }
-  scope :trusted_and_above, -> { where(access_level: %w[trusted admin superadmin owner]) }
-  scope :admins_and_above, -> { where(access_level: %w[admin superadmin owner]) }
-  scope :superadmins_and_above, -> { where(access_level: %w[superadmin owner]) }
-  scope :owners_only, -> { where(access_level: "owner") }
-
-  # Validations
   validates :first_name, presence: true
   validates :last_name, presence: true
   validates :email, presence: true, uniqueness: { case_sensitive: false, conditions: -> { kept } }
@@ -59,52 +45,11 @@ class User < ApplicationRecord
   }
   normalizes :email, with: ->(email) { email.strip.downcase }
 
-  validates :pd_id, presence: true, uniqueness: true, length: { is: 11 }, format: {
-    with: /\APDU\d[a-zA-Z0-9]{7}\z/,
+  validates :pd_id, presence: true, uniqueness: true, format: {
+    with: PD_ID_FORMAT,
     message: "must be in the format PDU{digit}{7 alphanumeric characters}"
   }
 
-  validates :magic_link_token_digest, uniqueness: true, allow_nil: true
-  validates :confirmation_token_digest, uniqueness: true, allow_nil: true
-  validates :password_reset_token_digest, uniqueness: true, allow_nil: true
-
-  # The raw tokens are never stored. They exist only on the instance that
-  # generates them, long enough to be handed to the mailer.
-  attr_accessor :magic_link_token, :confirmation_token, :password_reset_token
-
-  class << self
-    def generate_token
-      SecureRandom.urlsafe_base64(32)
-    end
-
-    def digest_token(raw_token)
-      Digest::SHA256.hexdigest(raw_token.to_s)
-    end
-
-    # Look a user up by a raw token from a URL. The digest is what is indexed,
-    # so this is still a single indexed lookup.
-    def find_by_magic_link_token(raw_token)
-      find_by_token(:magic_link_token_digest, raw_token)
-    end
-
-    def find_by_password_reset_token(raw_token)
-      find_by_token(:password_reset_token_digest, raw_token)
-    end
-
-    def find_by_confirmation_token(raw_token)
-      find_by_token(:confirmation_token_digest, raw_token)
-    end
-
-    private
-
-    def find_by_token(column, raw_token)
-      return nil if raw_token.blank?
-
-      find_by(column => digest_token(raw_token))
-    end
-  end
-
-  # Password validation - only when password is being set
   validates :password, length: { minimum: 8 },
                        format: {
                          with: /\A(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()\-_=+\[\]{}|;:'",.<>?\/`~]).+\z/,
@@ -117,7 +62,6 @@ class User < ApplicationRecord
             size: { less_than: 5.megabytes, message: "must be less than 5MB" },
             if: -> { profile_photo.attached? }
 
-  # State machine for user status
   aasm column: :status do
     state :active, initial: true
     state :suspended
@@ -136,32 +80,53 @@ class User < ApplicationRecord
     end
   end
 
-  # ===========================================
-  # Role checking methods
-  # ===========================================
+  # Looks a user up by pd_id (PDU...), public id (usr_...) or UUID.
+  def self.find_by_any_id!(id)
+    if id.to_s.upcase.start_with?("PDU")
+      find_by!(pd_id: id.to_s.upcase)
+    else
+      find(id)
+    end
+  end
+
+  def flipper_id
+    pd_id
+  end
+
+  # The level granted to this user, as stored.
+  def granted_level
+    AccessLevel[access_level]
+  end
+
+  # The level this user acts with: predicates, route constraints, flags and
+  # admin pages all read it. An admin who has set pretend_is_not_admin, or
+  # whose account cannot sign in (suspended, deactivated, locked), acts as a
+  # plain user. A suspended user's open session still shows their dashboard,
+  # but no longer any admin page.
+  def effective_level
+    return AccessLevel.lowest if pretend_is_not_admin || !can_authenticate?
+
+    granted_level
+  end
+
+  def at_least?(level)
+    effective_level.at_least?(level)
+  end
 
   def trusted?
-    return false if pretend_is_not_admin
-
-    %w[trusted admin superadmin owner].include?(access_level)
+    at_least?(:trusted)
   end
 
   def admin?
-    return false if pretend_is_not_admin
-
-    %w[admin superadmin owner].include?(access_level)
+    at_least?(:admin)
   end
 
   def superadmin?
-    return false if pretend_is_not_admin
-
-    %w[superadmin owner].include?(access_level)
+    at_least?(:superadmin)
   end
 
   def owner?
-    return false if pretend_is_not_admin
-
-    access_level == "owner"
+    at_least?(:owner)
   end
 
   def staff?
@@ -172,33 +137,32 @@ class User < ApplicationRecord
     pd_dev
   end
 
-  # ===========================================
-  # Role modification methods
-  # ===========================================
-
-  def make_trusted!
-    update!(access_level: "trusted")
-  end
-
   def make_admin!
     update!(access_level: "admin")
-  end
-
-  def make_superadmin!
-    update!(access_level: "superadmin")
-  end
-
-  def make_owner!
-    update!(access_level: "owner")
   end
 
   def remove_privileges!
     update!(access_level: "user")
   end
 
-  # ===========================================
-  # Authentication methods
-  # ===========================================
+  # Whether +other+ may view and manage this user in the admin area. Judged on
+  # the level this user was granted, so a target's own pretend_is_not_admin
+  # does not lower it.
+  def manageable_by?(other)
+    other.effective_level.manages?(granted_level)
+  end
+
+  def viewable_by?(viewer)
+    self == viewer || manageable_by?(viewer)
+  end
+
+  def impersonatable_by?(impersonator)
+    self != impersonator && manageable_by?(impersonator)
+  end
+
+  def can_impersonate?
+    admin?
+  end
 
   def can_authenticate?
     active? && !locked?
@@ -217,123 +181,9 @@ class User < ApplicationRecord
     update!(locked_at: nil)
   end
 
-  # ===========================================
-  # Magic link authentication
-  # ===========================================
-
-  def generate_magic_link_token
-    self.magic_link_token = self.class.generate_token
-    self.magic_link_token_digest = self.class.digest_token(magic_link_token)
-    self.magic_link_expires_at = 15.minutes.from_now
-    self.magic_link_token_sent_at = Time.current
-    self.magic_link_used_at = nil
-    save!
-    magic_link_token
-  end
-
-  def magic_link_valid?
-    magic_link_token_digest.present? &&
-      magic_link_expires_at.present? &&
-      magic_link_expires_at > Time.current &&
-      magic_link_used_at.nil?
-  end
-
-  def consume_magic_link_token!
-    return false unless magic_link_valid?
-
-    self.magic_link_used_at = Time.current
-    save!
-    true
-  end
-
-  def send_magic_link
-    token = generate_magic_link_token
-    MagicLinkJob.perform_later(self, token)
-  end
-
-  # ===========================================
-  # Password authentication
-  # ===========================================
-
   def has_password?
     password_digest.present?
   end
-
-  # ===========================================
-  # Email confirmation
-  # ===========================================
-
-  def generate_confirmation_token
-    self.confirmation_token = self.class.generate_token
-    self.confirmation_token_digest = self.class.digest_token(confirmation_token)
-    self.confirmation_sent_at = Time.current
-    save!
-    confirmation_token
-  end
-
-  def confirmation_token_valid?
-    confirmation_token_digest.present? &&
-      confirmation_sent_at.present? &&
-      confirmation_sent_at > 24.hours.ago &&
-      confirmed_at.nil?
-  end
-
-  def confirm!
-    update!(
-      confirmed_at: Time.current,
-      confirmation_token_digest: nil,
-      email_verified: true,
-      email_verified_at: Time.current
-    )
-  end
-
-  def confirmed?
-    confirmed_at.present?
-  end
-
-  def send_confirmation_email
-    token = generate_confirmation_token
-    EmailConfirmationJob.perform_later(self, token)
-  end
-
-  # ===========================================
-  # Password reset
-  # ===========================================
-
-  def generate_password_reset_token
-    self.password_reset_token = self.class.generate_token
-    self.password_reset_token_digest = self.class.digest_token(password_reset_token)
-    self.password_reset_sent_at = Time.current
-    self.password_reset_expires_at = 2.hours.from_now
-    save!
-    password_reset_token
-  end
-
-  def password_reset_token_valid?
-    password_reset_token_digest.present? &&
-      password_reset_expires_at.present? &&
-      password_reset_expires_at > Time.current
-  end
-
-  def reset_password!(new_password, new_password_confirmation)
-    return false unless password_reset_token_valid?
-
-    self.password = new_password
-    self.password_confirmation = new_password_confirmation
-    self.password_reset_token_digest = nil
-    self.password_reset_sent_at = nil
-    self.password_reset_expires_at = nil
-    save
-  end
-
-  def send_password_reset
-    token = generate_password_reset_token
-    PasswordResetJob.perform_later(self, token)
-  end
-
-  # ===========================================
-  # Email verification
-  # ===========================================
 
   def email_verified?
     email_verified
@@ -343,29 +193,25 @@ class User < ApplicationRecord
     update!(email_verified: true, email_verified_at: Time.current)
   end
 
-  def unverify_email!
-    update!(email_verified: false, email_verified_at: nil)
+  def confirmed?
+    confirmed_at.present?
   end
 
-  # ===========================================
-  # Name and identity helpers
-  # ===========================================
+  def confirm_email
+    redeem_token(:confirmation, email_verified: true, email_verified_at: Time.current)
+  end
+
+  def reset_password(new_password, new_password_confirmation)
+    redeem_token(:password_reset, password: new_password, password_confirmation: new_password_confirmation)
+  end
 
   def full_name
     "#{first_name} #{last_name}"
   end
 
-  def name
-    full_name
-  end
-
   def initials
     "#{first_name[0]}#{last_name[0]}".upcase
   end
-
-  # ===========================================
-  # Profile photo helpers
-  # ===========================================
 
   def has_profile_photo?
     profile_photo.attached?
@@ -374,21 +220,9 @@ class User < ApplicationRecord
   def profile_photo_url(variant: :thumb)
     return nil unless profile_photo.attached?
 
-    case variant
-    when :thumb
-      profile_photo.variant(resize_to_limit: [ 100, 100 ])
-    when :medium
-      profile_photo.variant(resize_to_limit: [ 200, 200 ])
-    when :large
-      profile_photo.variant(resize_to_limit: [ 400, 400 ])
-    else
-      profile_photo
-    end
+    size = AVATAR_SIZES[variant]
+    size ? profile_photo.variant(resize_to_limit: [ size, size ]) : profile_photo
   end
-
-  # ===========================================
-  # Session and activity tracking
-  # ===========================================
 
   # Uses the loaded association when there is one. maximum() always issues a
   # query, so on a list that eager loads sessions this was one SELECT MAX per
@@ -405,121 +239,37 @@ class User < ApplicationRecord
     user_sessions.maximum(:created_at)
   end
 
-  def recently_active?
-    last_seen_at && last_seen_at >= 30.days.ago
-  end
-
   def touch_api_activity!
     update!(last_api_activity_at: Time.current)
   end
 
-  def recently_active_via_api?(threshold = 30.days)
-    last_api_activity_at && last_api_activity_at >= threshold.ago
-  end
-
-  # ===========================================
-  # Impersonation logic
-  # ===========================================
-
-  def can_impersonate?
-    return false unless can_authenticate? && !pretend_is_not_admin
-
-    admin?
-  end
-
-  def impersonatable_by?(impersonator)
-    return false if self == impersonator
-
-    case impersonator.access_level.to_sym
-    when :owner
-      true
-    when :superadmin
-      !owner?
-    when :admin
-      !admin?
-    else
-      false
-    end
-  end
-
-  def viewable_by?(viewer)
-    return true if self == viewer
-
-    case viewer.access_level.to_sym
-    when :owner
-      true
-    when :superadmin
-      !owner?
-    when :admin
-      !admin?
-    else
-      false
-    end
-  end
-
-  # ===========================================
-  # Per-service role methods
-  # ===========================================
-
+  # Per-service roles override the global access level for one service.
   def role_for_service(service)
-    service_roles.kept.find_by(service: service)&.role || access_level
-  end
-
-  def service_role_for(service)
-    service_roles.kept.find_by(service: service)
-  end
-
-  def trusted_for_service?(service)
-    %w[trusted admin superadmin owner].include?(role_for_service(service))
+    service_roles.find_by(service: service)&.role || access_level
   end
 
   def admin_for_service?(service)
-    %w[admin superadmin owner].include?(role_for_service(service))
-  end
-
-  def superadmin_for_service?(service)
-    %w[superadmin owner].include?(role_for_service(service))
-  end
-
-  def owner_for_service?(service)
-    role_for_service(service) == "owner"
+    AccessLevel[role_for_service(service)].at_least?(:admin)
   end
 
   def assign_service_role!(service, role, granted_by: nil)
-    existing = service_roles.kept.find_by(service: service)
-    if existing
-      existing.promote_to!(role, by: granted_by)
-    else
-      service_roles.create!(service: service, role: role, granted_by: granted_by)
-    end
-  end
-
-  def revoke_service_role!(service)
-    service_roles.kept.find_by(service: service)&.discard
+    service_role = service_roles.find_or_initialize_by(service: service)
+    service_role.grant!(role, by: granted_by)
   end
 
   private
 
-  # ===========================================
-  # Callbacks
-  # ===========================================
-
   def generate_pd_id
     return if pd_id.present?
 
-    # Format: PDU{random digit}{7 random hex characters}
-    # Example: PDU5A1B2C3D
-    random_hex = SecureRandom.hex(4).upcase
-    numeric_first = rand(10).to_s
-    remaining_chars = random_hex[0...7]
-
-    self.pd_id = "PDU#{numeric_first}#{remaining_chars}"
+    self.pd_id = "PDU#{rand(10)}#{SecureRandom.hex(4).upcase[0, 7]}"
   end
 
+  # Takes the shortest free name of the form jmayone, jamayone, jasmayone and
+  # so on. When all of them are taken, ops sorts it out by hand.
   def set_username
     return if username.present?
 
-    # Progressively build username: jmayone, jamayone, jasmayone, etc.
     (1..first_name.length).each do |i|
       candidate = "#{first_name[0, i].downcase}#{last_name.downcase}".gsub(/[^a-z0-9]/, "")
       unless User.exists?(username: candidate)
@@ -528,22 +278,19 @@ class User < ApplicationRecord
       end
     end
 
-    # All options taken - queue job for ops to handle
     full_username = "#{first_name.downcase}#{last_name.downcase}".gsub(/[^a-z0-9]/, "")
     errors.add(:base, "Username conflict - our team will reach out within 24 hours.")
-    UsernameFailJob.perform_later(email: email, desired_username: full_username)
+    OpsMailer.with(email: email, desired_username: full_username).username_conflict.deliver_later
     throw(:abort)
   end
 
   def notify_role_changes
-    return unless saved_change_to_access_level?
-
     old_level, new_level = saved_change_to_access_level
     WebhookService.notify_user_role_changed(pd_id, new_level, old_level)
   end
 
   def post_signup_tasks
-    WelcomeEmailJob.perform_later(self)
-    NotifyOpsOnNewUserJob.perform_later(self)
+    UserMailer.with(user: self).welcome.deliver_later
+    OpsMailer.with(user: self).new_user_notification.deliver_later
   end
 end

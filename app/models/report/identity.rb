@@ -17,9 +17,5 @@ module Report
     def self.team_email
       Rails.application.credentials.dig(:reporting, :cc_email) || "team@phish.directory"
     end
-
-    def self.version
-      ENV.fetch("RELEASE_VERSION", "1.0.0")
-    end
   end
 end
