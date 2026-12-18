@@ -1849,6 +1849,19 @@ components:
           type: string
           description: The normalized domain
           example: suspicious-site.com
+        active:
+          type: boolean
+          nullable: true
+          description: >-
+            Whether the site was up at its last availability check. False when the DNS records are
+            gone, or when a site on a shared host (netlify.app, vercel.app) was deleted or suspended.
+            Null until the first check. A site that is down keeps its verdict.
+          example: false
+        active_checked_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the site's availability was last checked
         verdict:
           type: string
           enum: [clean, suspicious, phishing, unknown, protected]

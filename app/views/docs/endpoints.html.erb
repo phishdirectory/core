@@ -36,12 +36,22 @@
       <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
 <pre>{
   "domain": "example.com",
+  "active": true,
+  "active_checked_at": "2024-01-15T09:30:00Z",
   "verdict": "clean",
   "confidence": 0.98,
   "last_checked": "2024-01-15T10:30:00Z",
   "created_at": "2024-01-01T00:00:00Z"
 }</pre>
       </div>
+
+      <p class="text-secondary text-sm mt-4">
+        <code class="font-mono">active</code> says whether the site was up at its last check: the domain resolved and
+        its site answered. It is <code class="font-mono">false</code> when the DNS records are gone, or when a site on a
+        shared host such as <code class="font-mono">netlify.app</code> or <code class="font-mono">vercel.app</code>
+        was deleted or suspended. It is <code class="font-mono">null</code> until the first check. A site that is down
+        keeps its verdict.
+      </p>
     </div>
 
     <div class="panel p-5">

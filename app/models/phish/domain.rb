@@ -42,12 +42,25 @@ class Phish::Domain < ApplicationRecord
     )
   end
 
+  # Whether the site was up at its last availability check: the domain
+  # resolved and its site answered. nil until it has been checked. A site
+  # that is down keeps its verdict: down is not clean, and it can come back.
+  def active
+    return if availability_checked_at.nil?
+
+    dns_resolvable == true && http_reachable == true
+  end
+
   def after_phishing_verdict
     WebhookService.notify_domain_verdict(self, verdict)
     Report::CreateCaseJob.perform_later(self.class.name, id) if Flipper.enabled?(:auto_reporting)
   end
 
   private
+
+  def api_attributes
+    { active: active, active_checked_at: availability_checked_at&.iso8601 }
+  end
 
   def associate_tld
     return if domain.blank?

@@ -51,4 +51,31 @@ class Domain::AvailabilityServiceTest < ActiveSupport::TestCase
     assert_equal({ reachable: false, status: nil, error: "DNS not resolvable" }, result[:http])
     assert_not result[:available]
   end
+
+  test "a 404 on a shared host means the site is gone" do
+    stub_request(:head, "https://taken-down.netlify.app/").to_return(status: 404)
+
+    result = with_dns("192.0.2.13") { Domain::AvailabilityService.check("taken-down.netlify.app") }
+
+    assert result[:dns][:resolvable]
+    assert_not result[:http][:reachable]
+    assert_equal 404, result[:http][:status]
+    assert_not result[:available]
+  end
+
+  test "a 404 on an ordinary domain still counts as an answer" do
+    stub_request(:head, "https://kit-in-a-folder.example.test/").to_return(status: 404)
+
+    result = with_dns("192.0.2.14") { Domain::AvailabilityService.check("kit-in-a-folder.example.test") }
+
+    assert result[:available]
+  end
+
+  test "the shared host itself is not a site under it" do
+    stub_request(:head, "https://vercel.app/").to_return(status: 404)
+
+    result = with_dns("192.0.2.15") { Domain::AvailabilityService.check("vercel.app") }
+
+    assert result[:available]
+  end
 end
