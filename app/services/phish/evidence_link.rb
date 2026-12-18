@@ -11,6 +11,15 @@ module Phish
     DIRECT_URL_KEYS = %w[result_url report_url permalink].freeze
     REFERENCE_KEYS = %w[uuid scan_id analysis_id reference].freeze
 
+    # A link in a vendor's answer is its scan only on the vendor's own site.
+    # A page anyone can submit to could otherwise put any link on our page.
+    SERVICE_HOSTS = {
+      "urlscan" => "urlscan.io",
+      "virustotal" => "virustotal.com",
+      "urldna" => "urldna.io",
+      "hybrid_analysis" => "hybrid-analysis.com"
+    }.freeze
+
     # Returns { reference:, url:, link_kind: } without the blank keys, or nil
     # when there is nothing to link to.
     def self.for(service:, details: nil, domain: nil, url: nil)
@@ -29,7 +38,7 @@ module Phish
     end
 
     def self.exact_url(service, details, reference)
-      direct = DIRECT_URL_KEYS.lazy.filter_map { |key| web_url(details[key]) }.first
+      direct = DIRECT_URL_KEYS.lazy.filter_map { |key| web_url(details[key], SERVICE_HOSTS[service]) }.first
       return direct if direct
 
       "https://urlscan.io/result/#{CGI.escape(reference)}/" if service == "urlscan" && reference
@@ -54,9 +63,12 @@ module Phish
       end
     end
 
-    def self.web_url(value)
+    def self.web_url(value, service_host)
+      return if service_host.nil?
+
       uri = URI.parse(value.to_s)
-      value.to_s if uri.is_a?(URI::HTTP) && uri.host.present?
+      host = uri.host.to_s.downcase
+      value.to_s if uri.is_a?(URI::HTTP) && (host == service_host || host.end_with?(".#{service_host}"))
     rescue URI::InvalidURIError
       nil
     end

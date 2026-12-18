@@ -25,6 +25,22 @@ class Phish::EvidenceLinkTest < ActiveSupport::TestCase
     assert_equal "lookup", link[:link_kind]
   end
 
+  test "a returned link on another host is not trusted as the scan" do
+    link = Phish::EvidenceLink.for(
+      service: "urlscan", details: { uuid: "abc-123", result_url: "https://evil.example/urlscan.io/result/x" }, domain: "evil.com"
+    )
+    assert_equal "https://urlscan.io/result/abc-123/", link[:url]
+
+    other = Phish::EvidenceLink.for(service: "checkphish", details: { permalink: "https://evil.example/x" }, domain: "evil.com")
+    assert_nil other
+  end
+
+  test "a returned link on the vendor's own host, or a subdomain of it, is the scan" do
+    link = Phish::EvidenceLink.for(service: "urldna", details: { result_url: "https://app.urldna.io/scan/9" }, domain: "evil.com")
+
+    assert_equal({ url: "https://app.urldna.io/scan/9", link_kind: "exact" }, link)
+  end
+
   test "without a scan id a vendor with a public page gets a lookup link" do
     link = Phish::EvidenceLink.for(service: "virustotal", details: {}, domain: "evil.com")
 
