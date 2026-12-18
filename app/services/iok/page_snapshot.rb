@@ -171,20 +171,12 @@ module Iok
         text.dup.force_encoding(Encoding::UTF_8).scrub("")
       end
 
-      # A separate connection from Phish::BaseService#connection: that one asks
-      # for JSON and parses the response, and here we want the bytes the site
-      # served. Redirects are handled above, not by middleware, and errors are
-      # not raised because a 404 page can itself match a rule.
+      # Redirects are followed above, not by middleware, so the address policy
+      # sees every hop. A 404 page can itself match a rule.
       def connection
-        @connection ||= Faraday.new do |conn|
-          conn.options.timeout = DEFAULT_TIMEOUT
-          conn.options.open_timeout = DEFAULT_OPEN_TIMEOUT
-          conn.headers["User-Agent"] = PhishDirectory::USER_AGENT
-          conn.headers["Accept"] = "text/html,application/xhtml+xml,*/*"
-          conn.ssl.verify = true
-          conn.ssl.cert_store = HttpClient.certificate_store
-          conn.adapter Faraday.default_adapter
-        end
+        @connection ||= HttpClient.site_connection(
+          timeout: DEFAULT_TIMEOUT, open_timeout: DEFAULT_OPEN_TIMEOUT, accept: "text/html,application/xhtml+xml,*/*"
+        )
       end
     end
 

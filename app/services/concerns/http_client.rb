@@ -23,11 +23,7 @@ module HttpClient
   # request_encoding: :url_encoded.
   def connection(base_url: nil, timeout: DEFAULT_TIMEOUT, headers: {}, request_encoding: :json, accept: "application/json")
     Faraday.new(url: base_url) do |conn|
-      conn.options.timeout = timeout
-      conn.options.open_timeout = DEFAULT_OPEN_TIMEOUT
-
-      conn.headers["User-Agent"] = PhishDirectory::USER_AGENT
-      conn.headers["Accept"] = accept
+      configure(conn, timeout: timeout, open_timeout: DEFAULT_OPEN_TIMEOUT, accept: accept)
       headers.each { |key, value| conn.headers[key] = value }
 
       conn.request request_encoding
@@ -35,13 +31,31 @@ module HttpClient
       conn.response :json, content_type: /\bjson\b/
       conn.response :raise_error
 
-      # Set per connection rather than by patching Net::HTTP for the whole
-      # process, which would also change Postmark and Active Storage.
-      conn.ssl.verify = true
-      conn.ssl.cert_store = certificate_store
-
       conn.adapter Faraday.default_adapter
     end
+  end
+
+  # For fetching a site rather than calling an API: the body stays the bytes
+  # the site served, and a 4xx or 5xx is a response, not an error.
+  # Redirects are not followed.
+  def site_connection(timeout:, open_timeout:, accept: "*/*")
+    Faraday.new do |conn|
+      configure(conn, timeout: timeout, open_timeout: open_timeout, accept: accept)
+      conn.adapter Faraday.default_adapter
+    end
+  end
+
+  def configure(conn, timeout:, open_timeout:, accept:)
+    conn.options.timeout = timeout
+    conn.options.open_timeout = open_timeout
+
+    conn.headers["User-Agent"] = PhishDirectory::USER_AGENT
+    conn.headers["Accept"] = accept
+
+    # Set per connection rather than by patching Net::HTTP for the whole
+    # process, which would also change Postmark and Active Storage.
+    conn.ssl.verify = true
+    conn.ssl.cert_store = certificate_store
   end
 
   # Built once. OpenSSL 3 turns on CRL checking by default and the

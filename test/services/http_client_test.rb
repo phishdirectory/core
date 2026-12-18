@@ -30,4 +30,15 @@ class HttpClientTest < ActiveSupport::TestCase
 
     assert_equal({ "ok" => true }, HttpClient.connection(base_url: "https://api.example.test").get("thing").body)
   end
+
+  test "a site connection hands back an error page and its raw bytes" do
+    stub_request(:get, "https://site.example.test/missing")
+      .with(headers: { "User-Agent" => PhishDirectory::USER_AGENT })
+      .to_return(status: 404, body: '{"not":"parsed"}', headers: { "Content-Type" => "application/json" })
+
+    response = HttpClient.site_connection(timeout: 5, open_timeout: 5).get("https://site.example.test/missing")
+
+    assert_equal 404, response.status
+    assert_equal '{"not":"parsed"}', response.body
+  end
 end
