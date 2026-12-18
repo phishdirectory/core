@@ -1,37 +1,41 @@
 # frozen_string_literal: true
 
 module Report
+  # Tells the phish.directory team when a report needs a person.
   class TeamNotificationMailer < ApplicationMailer
-    default from: email_address_with_name("reports@transactional.phish.directory", "phish.directory Reports")
-    default to: "team@phish.directory"
+    default from: email_address_with_name(Report::Identity::SENDER_EMAIL, "phish.directory Reports"),
+            to: -> { Report::Identity.team_email }
 
-    # Notify team when a case requires manual review (no matching abuse contacts)
+    # No abuse contact matched, so the case has to be reported by hand.
     def manual_review_required
       @case = params[:case]
       @domain = @case.domain_name
-      @reason = params[:reason] || "No matching abuse contacts found"
+      @reason = params[:reason]
 
-      # Attach the PDF report if available
       if @case.manual_review_pdf.attached?
         attachments["case_report_#{@case.case_number}.pdf"] = @case.manual_review_pdf.download
       end
 
-      mail(
-        subject: "[Manual Review Required] #{@domain} - Case #{@case.case_number}"
-      )
+      mail(subject: env_subject("[Manual Review Required] #{@domain} - Case #{@case.case_number}"))
     end
 
-    # Notify team when web form automation fails
+    # A web form stopped confirming submissions, so the report has to be
+    # submitted by hand and the handler fixed.
     def web_form_failure
-      @case = params[:case]
       @submission = params[:submission]
+      @case = @submission.case
       @contact = @submission.abuse_contact
       @error = params[:error]
       @domain = @case.domain_name
 
-      mail(
-        subject: "[Web Form Failed] #{@contact.name} - Case #{@case.case_number}"
-      )
+      mail(subject: env_subject("[Web Form Failed] #{@contact.name} - Case #{@case.case_number}"))
+    end
+
+    def case_escalated
+      @case = params[:case]
+      @reason = params[:reason]
+
+      mail(subject: env_subject("[Escalated] #{@case.domain_name} - Case #{@case.case_number}"))
     end
   end
 end

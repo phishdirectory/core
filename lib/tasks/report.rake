@@ -9,13 +9,11 @@ namespace :report do
     cases_skipped = 0
 
     Report::Case.find_each do |report_case|
-      # Skip if already has a valid verdict snapshot
       if report_case.verdict_snapshot.present?
         cases_skipped += 1
         next
       end
 
-      # Get the reportable (domain or URL) and its verdict
       reportable = report_case.reportable
       unless reportable
         puts "  [SKIP] Case #{report_case.case_number}: reportable not found"
@@ -30,7 +28,6 @@ namespace :report do
         next
       end
 
-      # Create verdict snapshot from current verdict
       snapshot = Verdict.create!(
         classification: verdict.classification || "phishing",
         confidence_score: verdict.confidence_score || report_case.confidence_at_creation,
@@ -59,14 +56,12 @@ namespace :report do
     submissions_skipped = 0
 
     Report::Submission.find_each do |submission|
-      # Skip if already has payload
-      if submission.payload.present? && submission.payload.keys.any?
+      if submission.payload.present?
         submissions_skipped += 1
         next
       end
 
-      # Build payload from case data
-      payload = submission.build_payload
+      payload = submission.case.report_payload
 
       if payload[:domain].blank? && payload[:classification].blank?
         puts "  [SKIP] Submission #{submission.public_id}: could not build payload"

@@ -10,17 +10,7 @@ module Admin
 
     def show
       @domain = Phish::Domain.find_by_public_id!(params[:id])
-      @xarf_report = generate_xarf_report(@domain)
-    end
-
-    private
-
-    def generate_xarf_report(domain)
-      generator = Xarf::ReportGenerator.new
-      report = generator.generate_for_domain(domain)
-      return nil if report[:error]
-
-      JSON.pretty_generate(report)
+      @xarf_report = Xarf::ReportGenerator.json_for(@domain)
     end
   end
 end

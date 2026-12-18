@@ -7,68 +7,34 @@ class Report::CaseEmail < ApplicationRecord
 
   set_public_id_prefix "rce"
 
-  # Associations
   belongs_to :case, class_name: "Report::Case"
   belongs_to :submission, class_name: "Report::Submission", optional: true
   belongs_to :action_mailbox_inbound_email,
              class_name: "ActionMailbox::InboundEmail",
              optional: true
 
-  # Attachments - preserved before Action Mailbox incineration
+  # Copied off the inbound email before Action Mailbox incinerates it
   has_many_attached :attachments
 
-  # Enum
   enum :direction, {
     inbound: "inbound",
     outbound: "outbound"
   }, prefix: true
 
-  # Validations
   validates :direction, presence: true
 
-  # Scopes
-  scope :inbound, -> { where(direction: "inbound") }
-  scope :outbound, -> { where(direction: "outbound") }
-  scope :recent, -> { order(received_at: :desc, created_at: :desc) }
-  scope :for_submission, ->(submission_id) { where(submission_id: submission_id) }
-  scope :with_attachments, -> { joins(:attachments_attachments).distinct }
-
-  # Callbacks
   before_validation :set_received_at, on: :create
 
-  # Instance methods
-
-  # Check if this is an inbound reply
-  def reply?
-    direction_inbound? && from_address.present?
-  end
-
-  # Check if email has attachments
-  def has_attachments?
-    attachments.attached?
-  end
-
-  # Get message ID from parsed headers
-  def message_id
-    parsed_data&.dig("message_id")
-  end
-
-  # Get the original email this is replying to
-  def in_reply_to
-    parsed_data&.dig("in_reply_to")
-  end
-
-  # Get a preview of the body
   def body_preview(length: 200)
     text = body_text.presence || ActionController::Base.helpers.strip_tags(body_html)
     text&.truncate(length)
   end
 
-  # Parse ticket/reference numbers from the email
+  # Ticket and case numbers the recipient quotes, which their desk files the
+  # report under.
   def extract_reference_numbers
     text = [ subject, body_text ].compact.join(" ")
 
-    # Common patterns for ticket numbers
     patterns = [
       /ticket[:\s#]*(\w+-?\d+)/i,
       /case[:\s#]*(\w+-?\d+)/i,
@@ -84,7 +50,6 @@ class Report::CaseEmail < ApplicationRecord
     references.uniq
   end
 
-  # Update submission with extracted reference
   def update_submission_reference!
     return unless submission && direction_inbound?
 
@@ -94,7 +59,6 @@ class Report::CaseEmail < ApplicationRecord
     submission.update!(submission_reference: refs.first) unless submission.submission_reference.present?
   end
 
-  # Check if this email is from Cloudflare
   def from_cloudflare?
     return false unless from_address.present?
 
@@ -117,17 +81,14 @@ class Report::CaseEmail < ApplicationRecord
 
     info = {}
 
-    # Extract IP Address
     if (match = text.match(/IP\s*Address:\s*(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/i))
       info[:ip_address] = match[1]
     end
 
-    # Extract Hosting Provider name
     if (match = text.match(/Hosting\s*Provider:\s*(.+?)(?:\n|$)/i))
       info[:hosting_provider] = match[1].strip
     end
 
-    # Extract Abuse Email
     if (match = text.match(/Abuse\s*(?:Email|Contact):\s*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i))
       info[:abuse_email] = match[1].downcase
     end
@@ -137,11 +98,9 @@ class Report::CaseEmail < ApplicationRecord
       info[:abuse_email] = match[1].downcase
     end
 
-    # Only return if we have at least the abuse email
     info[:abuse_email].present? ? info : nil
   end
 
-  # Create from an outbound mailer
   def self.create_from_outbound!(case_record:, submission: nil, mail:)
     create!(
       case: case_record,
@@ -157,8 +116,7 @@ class Report::CaseEmail < ApplicationRecord
     )
   end
 
-  # Create from an inbound Action Mailbox email
-  # Preserves all content before Action Mailbox incineration
+  # Keeps everything from an inbound email before Action Mailbox incinerates it
   def self.create_from_inbound!(case_record:, submission: nil, inbound_email:)
     mail = inbound_email.mail
 
@@ -177,14 +135,12 @@ class Report::CaseEmail < ApplicationRecord
       parsed_data: extract_headers(mail)
     )
 
-    # Preserve attachments before incineration
     preserve_attachments!(email, mail)
 
     email.update_submission_reference!
     email
   end
 
-  # Extract text body, handling multipart and plain emails
   def self.extract_text_body(mail)
     if mail.multipart?
       mail.text_part&.body&.decoded
@@ -193,7 +149,6 @@ class Report::CaseEmail < ApplicationRecord
     end
   end
 
-  # Extract important headers for reference
   def self.extract_headers(mail)
     {
       message_id: mail.message_id,
@@ -207,12 +162,11 @@ class Report::CaseEmail < ApplicationRecord
     }.compact
   end
 
-  # Preserve attachments to Active Storage
   def self.preserve_attachments!(email, mail)
     return unless mail.attachments.any?
 
     mail.attachments.each do |attachment|
-      # Skip inline images that are part of HTML body
+      # Inline images are part of the HTML body, not attachments
       next if attachment.content_disposition&.include?("inline") && attachment.content_type&.start_with?("image/")
 
       email.attachments.attach(

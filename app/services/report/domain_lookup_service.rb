@@ -4,8 +4,6 @@ module Report
   # Service for looking up domain registration and hosting information
   # Uses RDAP (preferred) with WHOIS fallback
   class DomainLookupService < BaseService
-    CACHE_TTL = 24.hours
-
     # RDAP bootstrap servers by TLD
     # See: https://data.iana.org/rdap/dns.json
     RDAP_SERVERS = {
@@ -23,17 +21,14 @@ module Report
       "cc" => "https://rdap.nic.cc",
       "ru" => "https://rdap.tcinet.ru",
       "de" => "https://rdap.denic.de"
-      # Add more as needed
     }.freeze
 
     def lookup(domain)
-      domain = normalize_domain(domain)
+      domain = Report::DomainLookup.normalize_domain(domain)
 
-      # Check cache first
       cached = Report::DomainLookup.for_domain(domain)
       return cached if cached&.fresh?
 
-      # Perform lookup
       result = lookup_rdap(domain) || lookup_whois(domain)
 
       if result
@@ -50,10 +45,6 @@ module Report
     end
 
     private
-
-    def normalize_domain(domain)
-      domain.to_s.downcase.strip.sub(/^www\./, "")
-    end
 
     def lookup_rdap(domain)
       tld = domain.split(".").last&.downcase
@@ -78,11 +69,9 @@ module Report
     def lookup_whois(domain)
       log_info("Looking up #{domain} via WHOIS")
 
-      # Use the whois gem for lookup
       record = Whois.whois(domain)
       return nil if record.nil? || record.content.blank?
 
-      # Parse with whois-parser
       parser = record.parser
       return nil unless parser.registered?
 
@@ -95,7 +84,7 @@ module Report
         domain_created_at: parser.created_on,
         domain_expires_at: parser.expires_on,
         nameservers: parser.nameservers&.map(&:name) || [],
-        raw_whois: record.content.truncate(50_000) # Limit raw storage
+        raw_whois: record.content.truncate(50_000)
       }
     rescue Whois::Error, Whois::ConnectionError, Timeout::Error => e
       log_error("WHOIS lookup failed", e)
@@ -130,7 +119,6 @@ module Report
         return match[1].downcase
       end
 
-      # Try registrar abuse email
       if (match = content.match(/Registrar Abuse.*?([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i))
         return match[1].downcase
       end
@@ -155,23 +143,19 @@ module Report
     end
 
     def extract_registrar_name(response)
-      # Look for registrar entity
       registrar = response["entities"]&.find { |e| e["roles"]&.include?("registrar") }
       return nil unless registrar
 
-      # Try vcard fn (formatted name)
       vcard = registrar["vcardArray"]
       if vcard.is_a?(Array) && vcard[1].is_a?(Array)
         fn = vcard[1].find { |v| v.is_a?(Array) && v[0] == "fn" }
         return fn[3] if fn
       end
 
-      # Fallback to handle
       registrar["handle"]
     end
 
     def extract_abuse_email(response)
-      # Look for abuse contact in entities
       response["entities"]&.each do |entity|
         next unless entity["roles"]&.include?("abuse")
 
@@ -228,10 +212,9 @@ module Report
         dns_records: result[:dns_records] || {},
         lookup_source: result[:lookup_source],
         looked_up_at: Time.current,
-        expires_at: CACHE_TTL.from_now
+        expires_at: Report::DomainLookup::CACHE_TTL.from_now
       }
 
-      # Store raw data in appropriate column based on source
       if result[:lookup_source] == "rdap"
         attrs[:raw_rdap] = result[:raw_rdap]
       elsif result[:lookup_source] == "whois"
@@ -239,10 +222,6 @@ module Report
       end
 
       lookup.assign_attributes(attrs)
-
-      lookup.save!
-
-      # Try to match to known abuse contacts
       lookup.match_contacts!
 
       log_info("Saved lookup for #{domain} (registrar: #{lookup.registrar_name})")

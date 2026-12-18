@@ -16,12 +16,12 @@ Confidence: <%= (@payload[:confidence].to_f * 100).round(1) %>%
 Detected At: <%= @payload[:detected_at] %>
 Case Reference: <%= @payload[:case_reference] %>
 
-<% if @payload[:sources].present? %>
+<% if @payload.source_names.any? %>
 DETECTION SOURCES
 -----------------
 This site was flagged by the following security services:
-<% @payload[:sources].each do |source| %>
-- <%= source[:service] || source['service'] %>
+<% @payload.source_names.each do |name| %>
+- <%= name %>
 <% end %>
 <% end %>
 

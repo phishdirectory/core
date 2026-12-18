@@ -35,8 +35,7 @@
   <div class="grid grid-cols-4 gap-6 mb-6">
     <div class="bg-surface-100 rounded-lg p-5">
       <div class="text-xs font-medium text-surface-500 mb-1.5">Status</div>
-      <% status_colors = { "pending" => "text-surface-600", "submitting" => "text-info", "awaiting_response" => "text-warning", "partially_resolved" => "text-success", "resolved" => "text-success", "escalated" => "text-danger" } %>
-      <div class="text-xl font-semibold <%= status_colors[@case.status] %>"><%= @case.status.titleize %></div>
+      <div class="mt-1"><%= case_status_badge(@case) %></div>
     </div>
     <div class="bg-surface-100 rounded-lg p-5">
       <div class="text-xs font-medium text-surface-500 mb-1.5">Confidence</div>
@@ -130,10 +129,7 @@
                     <%= submission.abuse_contact.method.titleize %>
                   </td>
                   <td class="px-5 py-3">
-                    <% sub_colors = { "pending" => "bg-surface-300 text-surface-600", "queued" => "bg-info/10 text-info", "sent" => "bg-accent/10 text-accent", "acknowledged" => "bg-success/10 text-success", "resolved" => "bg-success/10 text-success", "failed" => "bg-danger/10 text-danger", "skipped" => "bg-surface-300 text-surface-500" } %>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium <%= sub_colors[submission.status] %>">
-                      <%= submission.status.titleize %>
-                    </span>
+                    <%= submission_status_badge(submission) %>
                     <% if submission.submission_reference.present? %>
                       <div class="text-xs text-surface-500 mt-1 font-mono">Ref: <%= submission.submission_reference %></div>
                     <% end %>
@@ -145,7 +141,7 @@
                     <%= submission.sent_at ? time_ago_in_words(submission.sent_at) + " ago" : "Not sent" %>
                   </td>
                   <td class="px-5 py-3 text-right">
-                    <% if submission.status_failed? %>
+                    <% if submission.may_retry_submission? %>
                       <%= button_to "Retry", retry_submission_admin_report_case_path(@case, submission_id: submission.public_id), method: :post, class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
                     <% end %>
                   </td>

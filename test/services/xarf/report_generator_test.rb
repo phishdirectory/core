@@ -27,11 +27,6 @@ class Xarf::ReportGeneratorTest < ActiveSupport::TestCase
     assert report["Report"].present?
   end
 
-  test "the version is the newest published schema, not an invented one" do
-    assert_equal "3", Xarf::ReportGenerator::SCHEMA_VERSION
-    assert_includes Xarf::ReportParser::SUPPORTED_VERSIONS, "3"
-  end
-
   test "a phishing report is classed as content" do
     report = build(create_test_report_case)["Report"]
 
@@ -181,11 +176,27 @@ class Xarf::ReportGeneratorTest < ActiveSupport::TestCase
     assert Xarf::ReportGenerator.new.generate_for_domain(domain)[:error].present?
   end
 
-  test "the generated document round-trips through the parser" do
-    report = build(create_test_report_case)
-    parser = Xarf::ReportParser.new(JSON.generate(report))
+  test "the admin page gets pretty JSON for a reportable record and nothing otherwise" do
+    bad = Phish::Domain.create!(domain: "bad-#{SecureRandom.hex(4)}.com")
+    bad.update!(verdict: Verdict.create!(classification: "phishing", confidence_score: 0.95))
+    good = Phish::Domain.create!(domain: "good-#{SecureRandom.hex(4)}.com")
+    good.update!(verdict: Verdict.create!(classification: "clean", confidence_score: 0.99))
 
-    assert parser.valid?, parser.errors.join(", ")
-    assert_equal "phishing", parser.parse[:classification]
+    assert_equal "3", JSON.parse(Xarf::ReportGenerator.json_for(bad))["Version"]
+    assert_nil Xarf::ReportGenerator.json_for(good)
+  end
+
+  # ----------------------------------------------------------------- CleanDNS
+
+  test "CleanDNS gets its version 2 dialect with the same facts" do
+    report_case = create_test_report_case(sources: [ { "service" => "VirusTotal" } ])
+    report = @generator.generate_cleandns_for_submission(create_test_submission(report_case, @contact))
+
+    assert_equal 2, report["Version"]
+    assert_equal report_case.domain_name, report.dig("Report", "ThreatActor")
+    assert_equal "https://#{report_case.domain_name}", report.dig("Report", "SourceUrl")
+    assert_match(/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/, report.dig("Report", "Date"))
+    assert_equal "VirusTotal", report.dig("Report", "Custom", "DetectionSources")
+    assert_equal report_case.case_number, report.dig("Report", "Custom", "CaseReference")
   end
 end

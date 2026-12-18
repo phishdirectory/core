@@ -2,13 +2,13 @@
 
 module Report
   class AbuseReportMailer < ApplicationMailer
-    default from: email_address_with_name("reports@transactional.phish.directory", "phish.directory Abuse Reports")
+    default from: email_address_with_name(Report::Identity::SENDER_EMAIL, "phish.directory Abuse Reports")
 
     def abuse_report
       @submission = params[:submission]
-      @case = params[:case]
-      @contact = params[:contact]
-      @payload = (@submission.payload.presence || @submission.build_payload).with_indifferent_access
+      @case = @submission.case
+      @contact = @submission.abuse_contact
+      @payload = @submission.report_payload
 
       @contact.accepts_xarf? ? xarf_report_mail : standard_report_mail
     end
@@ -18,11 +18,8 @@ module Report
     def mail_headers
       {
         to: @contact.email,
-        cc: @case.email_address, # case_xxx@cases.phish.directory for reply threading
-        reply_to: [
-          "support@phish.directory",
-          @case.email_address
-        ],
+        cc: @case.email_address,
+        reply_to: [ Report::Identity::SUPPORT_EMAIL, @case.email_address ],
         # No env_subject - reports are always sent to real external contacts
         # regardless of environment (only legit phishing domains are reported)
         subject: "[Automated] [Phishing Report] #{@case.domain_name} - Case #{@case.case_number}"
@@ -73,7 +70,7 @@ module Report
         content_disposition "inline"
         body [
           "Feedback-Type: xarf",
-          "User-Agent: phish.directory/#{ENV.fetch('RELEASE_VERSION', '1.0.0')}",
+          "User-Agent: #{Report::Identity::ORG}/#{Report::Identity.version}",
           "Version: 1"
         ].join("\r\n")
       end
