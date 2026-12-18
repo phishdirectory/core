@@ -14,6 +14,7 @@ module Phish
       ipqualityscore
       checkphish
       iok
+      cloudflare_radar
     ].freeze
 
     # ServiceFactory names more vendors. The ones left out are asked on demand.
