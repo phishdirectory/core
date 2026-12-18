@@ -16,15 +16,6 @@ module Phish
     rate_limit :minute, requests: 10, period: 1.minute
     rate_limit :daily, requests: 100, period: 1.day
 
-    # Override since this service doesn't check domains/urls
-    def check_domain(_domain)
-      raise NotImplementedError, "#{service_name} does not check domains"
-    end
-
-    def check_url(_url)
-      raise NotImplementedError, "#{service_name} does not check URLs"
-    end
-
     # Sync all TLD support data from CleanDNS
     # Returns hash with :success, :created, :updated, :supported_tlds
     def sync
@@ -36,18 +27,6 @@ module Phish
 
         process_response(response)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      log_error("Rate limit exceeded", e)
-      { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue ServiceError => e
-      log_error("Service error", e)
-      { success: false, error: e.message }
-    end
-
-    # Check if a specific TLD is supported by CleanDNS
-    def tld_supported?(tld_name)
-      tld = Phish::Tld.find_by(name: tld_name.to_s.downcase)
-      tld&.cleandns_supported? || false
     end
 
     private
@@ -92,7 +71,6 @@ module Phish
         end
       end
 
-      # Update database
       stats = update_tld_records(tld_data)
 
       log_info(

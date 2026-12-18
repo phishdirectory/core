@@ -9,12 +9,11 @@
 class ApiRequestPruneJob < ApplicationJob
   queue_as QUEUE_MAINTENANCE
 
-  # Override with API_REQUEST_RETENTION_DAYS to keep more or less history.
-  DEFAULT_RETENTION = 90.days
+  RETENTION = 90.days
   BATCH_SIZE = 5_000
   MAX_BATCHES_PER_RUN = 40
 
-  def perform(retention: self.class.retention)
+  def perform(retention: RETENTION)
     cutoff = retention.ago
 
     requests = prune(ApiRequest, :requested_at, cutoff)
@@ -26,11 +25,6 @@ class ApiRequestPruneJob < ApplicationJob
     )
 
     { api_requests: requests, service_key_usages: usages }
-  end
-
-  def self.retention
-    days = ENV["API_REQUEST_RETENTION_DAYS"].presence
-    days ? days.to_i.days : DEFAULT_RETENTION
   end
 
   private

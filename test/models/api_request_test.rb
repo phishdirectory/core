@@ -35,49 +35,6 @@ class ApiRequestTest < ActiveSupport::TestCase
     assert_includes request.errors[:requested_at], "can't be blank"
   end
 
-  test "success? returns true for 2xx status codes" do
-    request = ApiRequest.new(response_code: 200)
-    assert request.success?
-
-    request.response_code = 201
-    assert request.success?
-
-    request.response_code = 299
-    assert request.success?
-
-    request.response_code = 400
-    assert_not request.success?
-  end
-
-  test "client_error? returns true for 4xx status codes" do
-    request = ApiRequest.new(response_code: 400)
-    assert request.client_error?
-
-    request.response_code = 404
-    assert request.client_error?
-
-    request.response_code = 500
-    assert_not request.client_error?
-  end
-
-  test "server_error? returns true for 5xx status codes" do
-    request = ApiRequest.new(response_code: 500)
-    assert request.server_error?
-
-    request.response_code = 503
-    assert request.server_error?
-
-    request.response_code = 400
-    assert_not request.server_error?
-  end
-
-  test "slow? returns true for requests exceeding threshold" do
-    request = ApiRequest.new(duration_ms: 1500)
-    assert request.slow?
-    assert request.slow?(1000)
-    assert_not request.slow?(2000)
-  end
-
   test "user_api_key? returns true for user API key authenticatable" do
     request = ApiRequest.new(authenticatable: @api_key)
     assert request.user_api_key?

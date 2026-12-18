@@ -24,7 +24,6 @@ module Phish
     # Cache TTL - cache for 7 days given strict rate limits
     CACHE_TTL = 7.days
 
-    # Risk level mappings to verdicts
     RISK_VERDICTS = {
       "critical" => "phishing",
       "high" => "phishing",
@@ -35,7 +34,6 @@ module Phish
       "retired" => "unknown"
     }.freeze
 
-    # Confidence scores by risk level
     RISK_CONFIDENCE = {
       "critical" => 0.95,
       "high" => 0.85,
@@ -50,7 +48,6 @@ module Phish
       normalized = normalize_domain(domain)
       log_info("Checking domain: #{normalized}")
 
-      # Check cache first (aggressive caching due to rate limits)
       cached = read_cache(normalized, :domain)
       return cached if cached
 
@@ -64,15 +61,12 @@ module Phish
         write_cache(normalized, :domain, result)
         result
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     def check_url(url)
       normalized = normalize_url(url)
       log_info("Checking URL: #{normalized}")
 
-      # Check cache first
       cached = read_cache(normalized, :url)
       return cached if cached
 
@@ -86,51 +80,18 @@ module Phish
         write_cache(normalized, :url, result)
         result
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
-    end
-
-    # Get detailed indicator info including properties and links
-    def get_indicator_details(iid)
-      log_info("Getting indicator details for iid: #{iid}")
-
-      with_rate_limit do
-        conn = authenticated_connection
-        response = get(conn, "info.php", { iid: iid, get: "links,properties" })
-        ensure_hash_response(response)
-      end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private
 
-    def credentials
-      Rails.application.credentials.pulsedive || {}
-    end
-
-    def authenticated_connection
-      api_key = credentials[:api_key]
-      raise AuthenticationError, "Pulsedive API key not configured" unless api_key
-
-      connection(base_url: BASE_URL)
-    end
-
     def query_indicator(indicator)
-      api_key = credentials[:api_key]
-      raise AuthenticationError, "Pulsedive API key not configured" unless api_key
+      api_key!
 
       conn = connection(base_url: BASE_URL)
       response = get(conn, "info.php", { indicator: indicator, key: api_key })
       ensure_hash_response(response)
-    end
-
-    # Override to handle 404 as "not found" rather than error
-    def handle_client_error(error)
-      status = error.response[:status]
-      return nil if status == 404 # Indicator not in Pulsedive database
-
-      super
+    rescue NotFoundError
+      nil
     end
 
     def build_not_found_result(indicator, type)
@@ -147,7 +108,6 @@ module Phish
     end
 
     def parse_indicator_response(response, indicator, type)
-      # Handle not found case
       if response["error"]
         log_info("Indicator not found in Pulsedive: #{indicator}")
         return build_result(
@@ -200,17 +160,6 @@ module Phish
 
     def write_cache(indicator, type, result)
       Rails.cache.write(cache_key(indicator, type), result, expires_in: CACHE_TTL)
-    end
-
-    def ensure_hash_response(response)
-      return response if response.is_a?(Hash)
-
-      begin
-        JSON.parse(response.to_s)
-      rescue JSON::ParserError
-        log_error("Failed to parse response as JSON", StandardError.new(response.to_s.truncate(200)))
-        {}
-      end
     end
   end
 end

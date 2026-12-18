@@ -28,6 +28,13 @@ require "rails/test_help"
 require "webmock/minitest"
 require "minitest/mock"
 
+# Every hostname resolves to one public address, so webhook delivery and page
+# fetches in tests do not depend on DNS. Tests of the policy set their own.
+PUBLIC_TEST_RESOLVER = Struct.new(:addresses) do
+  def getaddresses(_host) = addresses
+end.new([ "93.184.216.34" ])
+WebhookAddressPolicy.resolver = PUBLIC_TEST_RESOLVER
+
 module ActiveSupport
   class TestCase
     # Run tests in parallel with specified workers
@@ -107,10 +114,7 @@ module ActiveSupport
     end
 
     def create_test_submission(report_case, contact)
-      report_case.submissions.create!(
-        abuse_contact: contact,
-        payload: report_case.submissions.build(abuse_contact: contact).build_payload
-      )
+      report_case.add_submission!(contact)
     end
   end
 end
@@ -120,7 +124,7 @@ module ActionDispatch
     # Signs in through the real magic link flow, which is the only way a
     # session cookie actually gets set.
     def sign_in(user)
-      token = user.generate_magic_link_token
+      token = user.issue_token!(:magic_link)
       get magic_link_login_path(token: token)
       follow_redirect! if response.redirect?
       user

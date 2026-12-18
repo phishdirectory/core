@@ -30,27 +30,15 @@ class Report::DnsSweepServiceTest < ActiveSupport::TestCase
     assert_equal [ "ns1.vercel-dns.com" ], Report::DnsSweepService.nameserver_hostnames(records)
   end
 
-  test "the combined list puts serving hostnames first" do
-    hostnames = Report::DnsSweepService.hostnames(records)
+  test "hostnames are deduplicated across case and trailing dots" do
+    duplicated = { "CNAME" => [ "a.example.com." ], "PTR" => { "192.0.2.1" => "A.EXAMPLE.COM" } }
 
-    assert_operator hostnames.index("cname.vercel-dns.com"), :<,
-                    hostnames.index("ns1.vercel-dns.com")
-  end
-
-  test "trailing dots are stripped so patterns match" do
-    Report::DnsSweepService.hostnames(records).each do |hostname|
-      assert_not hostname.end_with?("."), "#{hostname} kept its trailing dot"
-    end
-  end
-
-  test "hostnames are deduplicated" do
-    duplicated = { "CNAME" => [ "a.example.com." ], "NS" => [ "A.EXAMPLE.COM" ] }
-
-    assert_equal [ "a.example.com" ], Report::DnsSweepService.hostnames(duplicated)
+    assert_equal [ "a.example.com" ], Report::DnsSweepService.serving_hostnames(duplicated)
   end
 
   test "an empty sweep yields no hostnames" do
-    assert_empty Report::DnsSweepService.hostnames({})
+    assert_empty Report::DnsSweepService.serving_hostnames({})
+    assert_empty Report::DnsSweepService.nameserver_hostnames({})
   end
 
   test "a blank domain is not queried" do
@@ -71,5 +59,22 @@ class Report::DnsSweepServiceTest < ActiveSupport::TestCase
       result = Report::DnsSweepService.new.sweep("does-not-exist-#{SecureRandom.hex(8)}.invalid")
     end
     assert_empty result
+  end
+
+  test "a resolver timeout degrades to no records and is logged" do
+    log = StringIO.new
+
+    result = Resolv::DNS.stub(:open, ->(*) { raise Resolv::ResolvTimeout }) do
+      Report::DnsSweepService.new(logger: Logger.new(log)).sweep("example.com")
+    end
+
+    assert_empty result
+    assert_match(/WARN.*DNS sweep failed for example.com/, log.string)
+  end
+
+  test "a bug in the sweep is not hidden as a DNS failure" do
+    Resolv::DNS.stub(:open, ->(*) { raise NoMethodError, "bug" }) do
+      assert_raises(NoMethodError) { Report::DnsSweepService.new.sweep("example.com") }
+    end
   end
 end

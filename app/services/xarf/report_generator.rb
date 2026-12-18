@@ -1,182 +1,89 @@
 # frozen_string_literal: true
 
 module Xarf
-  # Generates X-ARF reports from phish.directory data.
+  # Writes every X-ARF document phish.directory sends or shows.
   #
-  # Output follows schema 3 of https://github.com/abusix/xarf, which is the
-  # newest published schema. It is PascalCase and nests everything under
-  # ReporterInfo and Report. Abuse desks with automated tooling validate
+  # The standard output follows schema 3 of https://github.com/abusix/xarf,
+  # which is the newest published schema. It is PascalCase and nests everything
+  # under ReporterInfo and Report. Abuse desks with automated tooling validate
   # against it, so the same document serves the admin UI and the wire.
   #
-  # Usage:
-  #   generator = Xarf::ReportGenerator.new
-  #
-  #   # Generate from a domain
-  #   report = generator.generate_for_domain(domain)
-  #
-  #   # Generate from a URL
-  #   report = generator.generate_for_url(url)
-  #
-  #   # Generate from a verdict
-  #   report = generator.generate_for_verdict(verdict, source_type: :domain, source: domain)
-  #
-  #   # Generate the document that goes out as an email's xarf.json attachment
-  #   report = generator.generate_for_submission(submission)
-  #
-  #   # Get JSON
-  #   report.to_json
-  #
+  # CleanDNS takes an older dialect on its trusted reporter API; see
+  # #generate_cleandns_for_submission.
   class ReportGenerator
     SCHEMA_VERSION = "3"
 
-    DEFAULT_REPORTER = {
-      org: "phish.directory",
-      domain: "phish.directory",
-      email: "reports@phish.directory",
-      contact_name: "phish.directory Automated Reporting"
-    }.freeze
-
-    attr_reader :reporter
-
-    def initialize(reporter: nil)
-      @reporter = reporter || DEFAULT_REPORTER
+    # Pretty JSON for a domain or URL record, or nil when it is not reportable.
+    def self.json_for(record)
+      report = new.generate_for_record(record)
+      JSON.pretty_generate(report) unless report[:error]
     end
 
-    # Generate an X-ARF report for a Phish::Domain record
-    #
-    # @param domain [Phish::Domain] domain record
-    # @param options [Hash] additional options
-    # @return [Hash] X-ARF schema 3 report
-    def generate_for_domain(domain, **options)
-      raise ArgumentError, "Domain required" if domain.nil?
+    # @param record [Phish::Domain, Phish::Url]
+    # @return [Hash] X-ARF schema 3 report, or { error: } when the record's
+    #   classification is never reported
+    def generate_for_record(record)
+      raise ArgumentError, "Record required" if record.nil?
 
-      verdict = domain.verdict
-      mapping = CategoryMapper.map_verdict(verdict)
+      payload = Report::Payload.for_record(record)
+      mapping = CategoryMapper.to_xarf(payload.classification)
+      return { error: "#{record.model_name.human} classification not reportable via XARF" } unless mapping
 
-      unless mapping[:reportable]
-        return { error: "Domain classification not reportable via XARF" }
-      end
-
-      build_report(
-        source_url: "https://#{domain.domain}",
-        mapping: mapping,
-        verdict: verdict,
-        **options
-      )
+      build_report(payload, mapping)
     end
 
-    # Generate an X-ARF report for a Phish::Url record
+    # The document that goes out as an abuse report's xarf.json.
     #
-    # @param url [Phish::Url] URL record
-    # @param options [Hash] additional options
-    # @return [Hash] X-ARF schema 3 report
-    def generate_for_url(url, **options)
-      raise ArgumentError, "URL required" if url.nil?
-
-      verdict = url.verdict
-      mapping = CategoryMapper.map_verdict(verdict)
-
-      unless mapping[:reportable]
-        return { error: "URL classification not reportable via XARF" }
-      end
-
-      build_report(
-        source_url: url.url,
-        mapping: mapping,
-        verdict: verdict,
-        **options
-      )
-    end
-
-    # Generate an X-ARF report for a Verdict with a specified source
-    #
-    # @param verdict [Verdict] verdict record
-    # @param source_type [Symbol] :domain or :url
-    # @param source [String] the source identifier
-    # @param options [Hash] additional options
-    # @return [Hash] X-ARF schema 3 report
-    def generate_for_verdict(verdict, source_type:, source:, **options)
-      raise ArgumentError, "Verdict required" if verdict.nil?
-      raise ArgumentError, "Source required" if source.blank?
-
-      mapping = CategoryMapper.map_verdict(verdict)
-
-      unless mapping[:reportable]
-        return { error: "Verdict classification not reportable via XARF" }
-      end
-
-      source_url = source_type.to_sym == :url ? source : "https://#{source}"
-
-      build_report(source_url: source_url, mapping: mapping, verdict: verdict, **options)
-    end
-
-    # Generate the document that goes out as an abuse report's xarf.json.
-    #
-    # A submission carries case context the other entry points do not have: the
-    # case number, the address replies thread back to, and the addresses the
+    # A submission carries case context a bare record does not have: the case
+    # number, the address replies thread back to, and the addresses the
     # domain resolved to when the case was opened.
     #
-    # @param submission [Report::Submission] submission record
-    # @param options [Hash] additional options
     # @return [Hash] X-ARF schema 3 report
-    def generate_for_submission(submission, **options)
+    def generate_for_submission(submission)
       raise ArgumentError, "Submission required" if submission.nil?
 
-      report_case = submission.case
-      payload = (submission.payload.presence || submission.build_payload).with_indifferent_access
+      payload = submission.report_payload
 
       build_report(
-        source_url: payload[:url].presence || "https://#{payload[:domain] || report_case.domain_name}",
-        mapping: submission_mapping(payload),
-        source_ip: case_source_ip(report_case),
-        detected_at: payload[:detected_at],
-        sources: payload[:sources],
-        case_reference: payload[:case_reference] || report_case.case_number,
-        # Replies to this address thread back onto the case.
-        contact_email: report_case.email_address,
-        **options
+        payload,
+        submission_mapping(payload),
+        source_ip: case_source_ip(submission.case),
+        contact_email: submission.case.email_address
       )
     end
 
-    # Generate bulk X-ARF reports for multiple domains
-    #
-    # @param domains [Array<Phish::Domain>] array of domain records
-    # @param options [Hash] additional options
-    # @return [Array<Hash>] array of X-ARF reports
-    def generate_bulk_for_domains(domains, **options)
-      domains.filter_map do |domain|
-        report = generate_for_domain(domain, **options)
-        report unless report[:error]
-      end
-    end
+    # The report for CleanDNS's trusted reporter API (https://docs.cleandns.dev/).
+    # It is the version 2 dialect: a ThreatActor, a short ReporterInfo, no
+    # severity, and a date without a zone.
+    def generate_cleandns_for_submission(submission)
+      payload = submission.report_payload
+      mapping = submission_mapping(payload)
 
-    # Generate bulk X-ARF reports for multiple URLs
-    #
-    # @param urls [Array<Phish::Url>] array of URL records
-    # @param options [Hash] additional options
-    # @return [Array<Hash>] array of X-ARF reports
-    def generate_bulk_for_urls(urls, **options)
-      urls.filter_map do |url|
-        report = generate_for_url(url, **options)
-        report unless report[:error]
-      end
-    end
-
-    # Export reports to NDJSON format (one JSON per line)
-    #
-    # @param reports [Array<Hash>] array of X-ARF reports
-    # @return [String] NDJSON formatted string
-    def to_ndjson(reports)
-      reports.map(&:to_json).join("\n")
+      {
+        "Disclosure" => true,
+        "Version" => 2,
+        "ReporterInfo" => {
+          "ReporterOrg" => Report::Identity::ORG,
+          "ReporterOrgDomain" => Report::Identity::ORG,
+          "ReporterContactName" => Report::Identity::CONTACT_NAME,
+          "ReporterContactEmail" => Report::Identity::REPORTS_EMAIL
+        },
+        "Report" => {
+          "ReportClass" => mapping[:report_class],
+          "ReportType" => mapping[:report_type],
+          "ReporterNotes" => notes(payload, submission.case.email_address),
+          "Ongoing" => true,
+          "Date" => parse_time(payload.detected_at).strftime("%Y-%m-%d %H:%M:%S"),
+          "ThreatActor" => payload.domain,
+          "SourceUrl" => payload.target_url,
+          "Custom" => custom_fields(payload)
+        }
+      }
     end
 
     private
 
-    def build_report(source_url:, mapping:, verdict: nil, source_ip: nil, detected_at: nil,
-                     sources: nil, case_reference: nil, contact_email: nil, **options)
-      confidence = mapping[:confidence]
-      source_names = format_sources(sources || verdict&.sources_list)
-
+    def build_report(payload, mapping, source_ip: nil, contact_email: nil)
       {
         "Version" => SCHEMA_VERSION,
         "ReporterInfo" => reporter_info(contact_email),
@@ -184,15 +91,14 @@ module Xarf
         "Report" => {
           "ReportClass" => mapping[:report_class],
           "ReportType" => mapping[:report_type],
-          "Date" => format_date(detected_at || verdict&.created_at),
-          "SourceUrl" => source_url,
-          "SourceIp" => normalize_ip(source_ip),
+          "Date" => parse_time(payload.detected_at).iso8601,
+          "SourceUrl" => payload.target_url,
+          "SourceIp" => Report::Network.ip(source_ip)&.to_s,
           "Ongoing" => true,
-          "ReporterCaseID" => case_reference,
-          "ReporterSeverity" => CategoryMapper.severity_for_confidence(confidence),
-          "ReporterNotes" => notes(confidence, source_names, case_reference, contact_email),
-          "Custom" => custom_fields(confidence, source_names, case_reference),
-          "Samples" => options[:samples].presence
+          "ReporterCaseID" => payload.case_reference,
+          "ReporterSeverity" => CategoryMapper.severity_for_confidence(payload.confidence),
+          "ReporterNotes" => notes(payload, contact_email),
+          "Custom" => custom_fields(payload)
         }.compact
       }
     end
@@ -201,19 +107,17 @@ module Xarf
     def reporter_info(contact_email)
       {
         "ReporterType" => "Org",
-        "ReporterOrg" => reporter[:org],
-        "ReporterOrgDomain" => reporter[:domain],
-        "ReporterOrgEmail" => reporter[:email],
-        "ReporterContactName" => reporter[:contact_name],
-        "ReporterContactEmail" => contact_email || reporter[:email]
-      }.compact
+        "ReporterOrg" => Report::Identity::ORG,
+        "ReporterOrgDomain" => Report::Identity::ORG,
+        "ReporterOrgEmail" => Report::Identity::REPORTS_EMAIL,
+        "ReporterContactName" => Report::Identity::CONTACT_NAME,
+        "ReporterContactEmail" => contact_email || Report::Identity::REPORTS_EMAIL
+      }
     end
 
+    # A case is only opened for phishing, so a submission always has a type.
     def submission_mapping(payload)
-      mapping = CategoryMapper.to_xarf(payload[:classification]) ||
-                CategoryMapper::CLASSIFICATION_TO_XARF["phishing"]
-
-      mapping.merge(confidence: payload[:confidence].to_f)
+      CategoryMapper.to_xarf(payload.classification) || CategoryMapper.to_xarf("phishing")
     end
 
     # SourceIp only accepts an IP literal. Prefer IPv4: a report is more useful
@@ -224,52 +128,28 @@ module Xarf
       Array(info["a_records"]).first || Array(info["aaaa_records"]).first
     end
 
-    def normalize_ip(address)
-      return nil if address.blank?
-
-      IPAddr.new(address.to_s).to_s
-    rescue IPAddr::InvalidAddressError
-      nil
-    end
-
-    def format_date(timestamp)
-      Time.parse(timestamp.to_s).utc.iso8601
+    def parse_time(timestamp)
+      Time.parse(timestamp.to_s).utc
     rescue ArgumentError, TypeError
-      Time.current.utc.iso8601
+      Time.current.utc
     end
 
-    def format_sources(sources)
-      names = Array(sources).filter_map do |source|
-        if source.is_a?(Hash)
-          source["service"] || source[:service] || source["name"] || source[:name]
-        else
-          source.to_s.presence
-        end
-      end
-
-      names.any? ? names.join(", ") : "phish.directory aggregated threat intelligence"
-    end
-
-    def notes(confidence, source_names, case_reference, contact_email)
-      notes = "Phishing site detected by phish.directory with " \
-              "#{confidence_percent(confidence)}% confidence. " \
-              "Detection sources: #{source_names}."
-      notes += " Case reference: #{case_reference}." if case_reference.present?
+    def notes(payload, contact_email)
+      notes = "Phishing site detected by #{Report::Identity::ORG} with " \
+              "#{payload.confidence_percent}% confidence. " \
+              "Detection sources: #{payload.sources_text}."
+      notes += " Case reference: #{payload.case_reference}." if payload.case_reference.present?
       notes += " Reply to #{contact_email} with any update on your investigation." if contact_email.present?
       notes
     end
 
     # Custom only accepts string and integer values.
-    def custom_fields(confidence, source_names, case_reference)
+    def custom_fields(payload)
       {
-        "CaseReference" => case_reference,
-        "Confidence" => confidence_percent(confidence),
-        "DetectionSources" => source_names
+        "CaseReference" => payload.case_reference,
+        "Confidence" => payload.confidence_percent,
+        "DetectionSources" => payload.sources_text
       }.compact
-    end
-
-    def confidence_percent(confidence)
-      (confidence.to_f * 100).round
     end
   end
 end

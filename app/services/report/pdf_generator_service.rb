@@ -4,6 +4,8 @@ module Report
   # Generates PDF reports for cases requiring manual review
   # Used when no matching abuse contacts are found in the database
   class PdfGeneratorService
+    include Report::Logging
+
     attr_reader :report_case, :logger
 
     def initialize(report_case, logger: Rails.logger)
@@ -12,23 +14,20 @@ module Report
     end
 
     def generate!
-      logger.info("[PdfGenerator] Generating PDF for case #{report_case.case_number}")
-
       pdf_content = render_pdf
       filename = "case_report_#{report_case.case_number}_#{Time.current.strftime('%Y%m%d')}.pdf"
 
-      # Attach to the case (uses manual_review_pdf attachment from Case model)
       report_case.manual_review_pdf.attach(
         io: StringIO.new(pdf_content),
         filename: filename,
         content_type: "application/pdf"
       )
 
-      logger.info("[PdfGenerator] PDF generated and attached: #{filename}")
+      log_info("PDF generated and attached: #{filename}")
 
       { success: true, filename: filename }
     rescue StandardError => e
-      logger.error("[PdfGenerator] Failed to generate PDF: #{e.message}")
+      log_error("Failed to generate PDF", e)
       { success: false, error: e.message }
     end
 
@@ -53,7 +52,7 @@ module Report
         page_size: "Letter",
         margin: { top: 20, bottom: 20, left: 20, right: 20 },
         footer: {
-          center: "phish.directory - Case #{report_case.case_number}",
+          center: "#{Report::Identity::ORG} - Case #{report_case.case_number}",
           font_size: 8
         }
       )

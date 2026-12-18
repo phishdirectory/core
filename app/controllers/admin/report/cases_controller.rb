@@ -11,22 +11,15 @@ module Admin
           .order(created_at: :desc)
           .page(params[:page])
 
-        # Filter by status
         if params[:status].present?
           @cases = @cases.where(status: params[:status])
         end
 
-        # Filter by manual review
         if params[:manual_review] == "true"
           @cases = @cases.needs_manual_review
         end
 
-        # Search by case number or domain
-        if params[:q].present?
-          @cases = @cases
-            .left_joins("LEFT JOIN phish_domains ON phish_domains.id = report_cases.reportable_id AND report_cases.reportable_type = 'Phish::Domain'")
-            .where("report_cases.case_number ILIKE :q OR phish_domains.domain ILIKE :q", q: "%#{params[:q]}%")
-        end
+        @cases = @cases.search(params[:q]) if params[:q].present?
       end
 
       def show
@@ -34,12 +27,11 @@ module Admin
         @emails = @case.emails.order(received_at: :desc)
       end
 
-      # POST /admin/report/cases/:id/retry_submission
       def retry_submission
         submission_id = params[:submission_id]
         submission = @case.submissions.find_by_public_id!(submission_id)
 
-        if submission.status_failed? && submission.may_retry_submission?
+        if submission.may_retry_submission?
           submission.retry_submission!
           ::Report::SubmitReportJob.perform_later(submission.id)
 
@@ -51,12 +43,11 @@ module Admin
         end
       end
 
-      # POST /admin/report/cases/:id/escalate
       def escalate
         if @case.may_escalate?
           @case.escalate!
 
-          ::Report::OpsMailer.with(case: @case, reason: "Manual escalation by #{current_user.pd_id}")
+          ::Report::TeamNotificationMailer.with(case: @case, reason: "Manual escalation by #{current_user.pd_id}")
             .case_escalated
             .deliver_later
 
@@ -68,7 +59,6 @@ module Admin
         end
       end
 
-      # POST /admin/report/cases/:id/resolve
       def resolve
         if @case.may_resolve?
           @case.resolve!

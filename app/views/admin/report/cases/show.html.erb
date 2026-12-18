@@ -35,12 +35,11 @@
   <div class="grid grid-cols-4 gap-6 mb-6">
     <div class="bg-surface-100 rounded-lg p-5">
       <div class="text-xs font-medium text-surface-500 mb-1.5">Status</div>
-      <% status_colors = { "pending" => "text-surface-600", "submitting" => "text-info", "awaiting_response" => "text-warning", "partially_resolved" => "text-success", "resolved" => "text-success", "escalated" => "text-danger" } %>
-      <div class="text-xl font-semibold <%= status_colors[@case.status] %>"><%= @case.status.titleize %></div>
+      <div class="mt-1"><%= case_status_badge(@case) %></div>
     </div>
     <div class="bg-surface-100 rounded-lg p-5">
       <div class="text-xs font-medium text-surface-500 mb-1.5">Confidence</div>
-      <div class="text-xl font-semibold text-accent"><%= (@case.confidence_at_creation * 100).round(1) %>%</div>
+      <%= render "shared/confidence", score: @case.confidence_at_creation, size: :lg %>
     </div>
     <div class="bg-surface-100 rounded-lg p-5">
       <div class="text-xs font-medium text-surface-500 mb-1.5">Submissions</div>
@@ -54,10 +53,7 @@
   </div>
 
   <div class="grid grid-cols-2 gap-6 mb-6">
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
-      <div class="px-5 py-4 border-b border-surface-200/50">
-        <h2 class="text-sm font-semibold text-surface-900">Domain Details</h2>
-      </div>
+    <%= render "shared/card", title: "Domain Details" do %>
       <div class="p-5 space-y-3">
         <div class="flex justify-between">
           <span class="text-sm text-surface-500">Domain</span>
@@ -78,12 +74,9 @@
           <span class="text-sm text-surface-700 font-mono"><%= @case.email_address %></span>
         </div>
       </div>
-    </div>
+    <% end %>
 
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
-      <div class="px-5 py-4 border-b border-surface-200/50">
-        <h2 class="text-sm font-semibold text-surface-900">WHOIS/RDAP Info</h2>
-      </div>
+    <%= render "shared/card", title: "WHOIS/RDAP Info" do %>
       <div class="p-5">
         <% if @case.domain_info.present? %>
           <div class="space-y-3">
@@ -99,14 +92,11 @@
           <p class="text-sm text-surface-500 italic">No domain info available</p>
         <% end %>
       </div>
-    </div>
+    <% end %>
   </div>
 
   <div class="mb-6">
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
-      <div class="px-5 py-4 border-b border-surface-200/50">
-        <h2 class="text-sm font-semibold text-surface-900">Submissions</h2>
-      </div>
+    <%= render "shared/card", title: "Submissions" do %>
       <% if @submissions.any? %>
         <div class="overflow-x-auto">
           <table class="w-full">
@@ -130,10 +120,7 @@
                     <%= submission.abuse_contact.method.titleize %>
                   </td>
                   <td class="px-5 py-3">
-                    <% sub_colors = { "pending" => "bg-surface-300 text-surface-600", "queued" => "bg-info/10 text-info", "sent" => "bg-accent/10 text-accent", "acknowledged" => "bg-success/10 text-success", "resolved" => "bg-success/10 text-success", "failed" => "bg-danger/10 text-danger", "skipped" => "bg-surface-300 text-surface-500" } %>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium <%= sub_colors[submission.status] %>">
-                      <%= submission.status.titleize %>
-                    </span>
+                    <%= submission_status_badge(submission) %>
                     <% if submission.submission_reference.present? %>
                       <div class="text-xs text-surface-500 mt-1 font-mono">Ref: <%= submission.submission_reference %></div>
                     <% end %>
@@ -145,7 +132,7 @@
                     <%= submission.sent_at ? time_ago_in_words(submission.sent_at) + " ago" : "Not sent" %>
                   </td>
                   <td class="px-5 py-3 text-right">
-                    <% if submission.status_failed? %>
+                    <% if submission.may_retry_submission? %>
                       <%= button_to "Retry", retry_submission_admin_report_case_path(@case, submission_id: submission.public_id), method: :post, class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
                     <% end %>
                   </td>
@@ -166,21 +153,16 @@
           <p class="text-sm text-surface-500">No submissions created yet.</p>
         </div>
       <% end %>
-    </div>
+    <% end %>
   </div>
 
   <% if @emails.any? %>
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
-      <div class="px-5 py-4 border-b border-surface-200/50">
-        <h2 class="text-sm font-semibold text-surface-900">Email History</h2>
-      </div>
+    <%= render "shared/card", title: "Email History" do %>
       <div class="divide-y divide-surface-200/50">
         <% @emails.each do |email| %>
           <div class="p-4 hover:bg-surface-200/30 transition-colors">
             <div class="flex items-center justify-between mb-2">
-              <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium <%= email.direction_inbound? ? 'bg-success/10 text-success' : 'bg-info/10 text-info' %>">
-                <%= email.direction.titleize %>
-              </span>
+              <%= email_direction_badge(email) %>
               <span class="text-xs text-surface-500"><%= email.received_at&.strftime("%b %d, %Y %H:%M") %></span>
             </div>
             <div class="text-sm text-surface-800 font-medium"><%= email.subject %></div>
@@ -191,6 +173,6 @@
           </div>
         <% end %>
       </div>
-    </div>
+    <% end %>
   <% end %>
 </div>

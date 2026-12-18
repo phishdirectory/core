@@ -2,9 +2,8 @@
 
 require "test_helper"
 
-# The check endpoints used to create a record and return whatever verdict
-# already existed, without ever scheduling a check. These tests pin the
-# scheduling behaviour so that cannot regress silently.
+# A lookup answers from the stored verdict and schedules a check when that
+# verdict is missing or stale.
 class CheckSchedulingTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
@@ -21,7 +20,7 @@ class CheckSchedulingTest < ActionDispatch::IntegrationTest
   test "checking a brand new domain schedules a check" do
     domain = "new-#{SecureRandom.hex(4)}.com"
 
-    assert_enqueued_with(job: PhishDomainCheckJob) do
+    assert_enqueued_with(job: PhishCheckJob) do
       get api_v1_domain_check_path, params: { domain: domain }, headers: @headers
     end
 
@@ -34,7 +33,7 @@ class CheckSchedulingTest < ActionDispatch::IntegrationTest
       last_checked_at: 1.minute.ago
     )
 
-    assert_no_enqueued_jobs(only: PhishDomainCheckJob) do
+    assert_no_enqueued_jobs(only: PhishCheckJob) do
       get api_v1_domain_check_path, params: { domain: domain.domain }, headers: @headers
     end
   end
@@ -45,7 +44,7 @@ class CheckSchedulingTest < ActionDispatch::IntegrationTest
       last_checked_at: 5.hours.ago
     )
 
-    assert_enqueued_with(job: PhishDomainCheckJob, args: [ domain.id ]) do
+    assert_enqueued_with(job: PhishCheckJob, args: [ "domain", domain.id ]) do
       get api_v1_domain_check_path, params: { domain: domain.domain }, headers: @headers
     end
   end
@@ -53,7 +52,7 @@ class CheckSchedulingTest < ActionDispatch::IntegrationTest
   test "bulk domain check schedules a check for each unchecked domain" do
     domains = 3.times.map { "bulk-#{SecureRandom.hex(4)}.com" }
 
-    assert_enqueued_jobs 3, only: PhishDomainCheckJob do
+    assert_enqueued_jobs 3, only: PhishCheckJob do
       post api_v1_domain_bulk_path,
            params: { domains: domains }.to_json,
            headers: @headers
@@ -125,7 +124,7 @@ class CheckSchedulingTest < ActionDispatch::IntegrationTest
   test "checking a brand new url schedules a check" do
     url = "https://new-#{SecureRandom.hex(4)}.com/login"
 
-    assert_enqueued_with(job: PhishUrlCheckJob) do
+    assert_enqueued_with(job: PhishCheckJob) do
       get api_v1_url_check_path, params: { url: url }, headers: @headers
     end
 
@@ -138,7 +137,7 @@ class CheckSchedulingTest < ActionDispatch::IntegrationTest
       last_checked_at: 1.minute.ago
     )
 
-    assert_no_enqueued_jobs(only: PhishUrlCheckJob) do
+    assert_no_enqueued_jobs(only: PhishCheckJob) do
       get api_v1_url_check_path, params: { url: url.url }, headers: @headers
     end
   end
@@ -153,6 +152,26 @@ class CheckSchedulingTest < ActionDispatch::IntegrationTest
   end
 
   # ===========================================
+  # Emails and phone numbers
+  # ===========================================
+
+  test "checking a brand new email schedules a check" do
+    assert_enqueued_with(job: PhishCheckJob, args: ->(args) { args.first == "email" }) do
+      get api_v1_email_check_path, params: { email: "new-#{SecureRandom.hex(4)}@example.com" }, headers: @headers
+    end
+
+    assert_response :success
+  end
+
+  test "checking a brand new phone number schedules a check" do
+    assert_enqueued_with(job: PhishCheckJob, args: ->(args) { args.first == "phone_number" }) do
+      get api_v1_phone_check_path, params: { phone: "+1415555#{rand(1000..9999)}" }, headers: @headers
+    end
+
+    assert_response :success
+  end
+
+  # ===========================================
   # De-duplication
   #
   # A popular domain is queried constantly. Without a guard every one of those
@@ -163,7 +182,7 @@ class CheckSchedulingTest < ActionDispatch::IntegrationTest
     domain = "hot-#{SecureRandom.hex(4)}.com"
 
     with_real_cache do
-      assert_enqueued_jobs 1, only: PhishDomainCheckJob do
+      assert_enqueued_jobs 1, only: PhishCheckJob do
         3.times do
           get api_v1_domain_check_path, params: { domain: domain }, headers: @headers
         end

@@ -72,26 +72,18 @@ class RateLimitableTest < ActiveSupport::TestCase
                  "exactly the configured number of callers should get through"
   end
 
-  test "remaining requests reflects what has been claimed" do
-    assert_equal 3, @service.remaining_requests(:per_minute)
-
-    @service.call
-
-    assert_equal 2, @service.remaining_requests(:per_minute)
-  end
-
-  test "availability flips once the limit is reached" do
-    assert @service.rate_limit_available?
-
-    3.times { @service.call }
-
-    assert_not @service.rate_limit_available?
-  end
-
   test "a separate service has its own budget" do
     other = Limited.new("other-#{SecureRandom.hex(4)}")
     3.times { @service.call }
 
     assert_equal :called, other.call
+  end
+
+  # DomainExpiryService, Pulsedive and Hybrid Analysis have a cache_key(domain)
+  # of their own, which used to replace the limiter's and raise ArgumentError.
+  test "a service with its own cache_key still passes the limiter" do
+    service = Class.new(Limited) { def cache_key(domain) = "own:#{domain}" }.new("own-#{SecureRandom.hex(4)}")
+
+    assert_equal :called, service.call
   end
 end

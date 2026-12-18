@@ -3,22 +3,16 @@
 module Api
   module V1
     class BaseController < ActionController::API
-      include ActionController::HttpAuthentication::Token::ControllerMethods
-
       # Do not wrap the JSON body under a root key. Rails would infer the key
       # from the controller name, so Domain::DomainsController would set
       # params[:domain] to a Parameters hash and shadow the real scalar
       # parameter the action reads.
       wrap_parameters false
 
-      # How stale users.last_api_activity_at may get before we write it again.
-      API_ACTIVITY_THROTTLE = 5.minutes
-
       before_action :authenticate_request!
       before_action :require_user_agent!
       around_action :log_api_request
 
-      # Error handling
       rescue_from ActiveRecord::RecordNotFound, with: :not_found
       rescue_from ActiveRecord::RecordInvalid, with: :unprocessable_entity
       rescue_from ActionController::ParameterMissing, with: :bad_request
@@ -28,8 +22,17 @@ module Api
       attr_reader :current_user, :current_api_key, :current_service, :current_service_key
 
       def authenticate_request!
-        # Try user API key first, then service key
-        authenticate_user_api_key || authenticate_service_key || unauthorized!
+        credential = ApiCredential.authenticate(ApiCredential.from(request))
+        return unauthorized! unless credential
+
+        case credential
+        when UserApiKey
+          @current_api_key = credential
+          @current_user = credential.user
+        when Service::Key
+          @current_service_key = credential
+          @current_service = credential.service
+        end
       end
 
       def require_user_agent!
@@ -39,39 +42,6 @@ module Api
           error: "User-Agent header is required",
           hint: "Please include a User-Agent header identifying your application (e.g., 'MyApp/1.0.0')"
         }, status: :bad_request
-      end
-
-      def authenticate_user_api_key
-        api_key = extract_api_key
-        return false unless api_key&.start_with?("pdat_")
-
-        @current_api_key = UserApiKey.authenticate(api_key)
-        return false unless @current_api_key
-
-        @current_user = @current_api_key.user
-        true
-      end
-
-      def authenticate_service_key
-        api_key = extract_api_key
-        return false if api_key.blank? || api_key.start_with?("pdat_")
-
-        @current_service_key = Service::Key.authenticate(api_key)
-        return false unless @current_service_key
-
-        @current_service = @current_service_key.service
-        true
-      end
-
-      def extract_api_key
-        # Check Authorization header (Bearer token)
-        authenticate_with_http_token { |token, _options| return token }
-
-        # Check X-API-Key header
-        request.headers["X-API-Key"].presence ||
-          request.headers["X-Api-Key"].presence ||
-          # Check query param (least preferred)
-          params[:api_key].presence
       end
 
       def user_authenticated?
@@ -90,7 +60,16 @@ module Api
         unauthorized!("Service authentication required") unless service_authenticated?
       end
 
-      # Response helpers
+      def require_access_level!(level)
+        return if current_user&.at_least?(level)
+
+        render json: { error: "#{level.to_s.titleize} access required" }, status: :forbidden
+      end
+
+      def require_admin!
+        require_access_level!(:admin)
+      end
+
       def unauthorized!(message = "Invalid or missing API key")
         render json: { error: message }, status: :unauthorized
       end
@@ -105,27 +84,6 @@ module Api
 
       def bad_request(exception)
         render json: { error: "Missing parameter: #{exception.param}" }, status: :bad_request
-      end
-
-      def rate_limited!(retry_after: 60)
-        response.headers["Retry-After"] = retry_after.to_s
-        render json: { error: "Rate limit exceeded" }, status: :too_many_requests
-      end
-
-      # Find a record by public_id or legacy UUID
-      # Supports both formats for backwards compatibility
-      #
-      # @param model_class [Class] The model class to search
-      # @param id [String] Either a public_id (e.g., "usr_xxx") or UUID
-      # @param prefix [String] Expected prefix for public_id format
-      # @return [ActiveRecord::Base] The found record
-      # @raise [ActiveRecord::RecordNotFound] If no record found
-      def find_by_public_or_uuid!(model_class, id, prefix:)
-        if id.to_s.start_with?("#{prefix}_")
-          model_class.find_by_public_id!(id)
-        else
-          model_class.find(id)
-        end
       end
 
       # Log all API requests to unified api_requests table.
@@ -148,16 +106,12 @@ module Api
       end
 
       def write_api_request_log(start_time, response_code: nil)
-        # Only log if we have an authenticated key
         return unless loggable_authenticatable
 
         duration_ms = ((Time.current - start_time) * 1000).round
         status = response_code || response.status
 
-        # Track the user's last API activity, but not on every single request:
-        # that is an extra UPDATE per call and the value is only read at day
-        # granularity.
-        touch_api_activity_throttled
+        @current_user&.touch_api_activity
 
         ApiRequest.create!(
           authenticatable: loggable_authenticatable,
@@ -174,7 +128,6 @@ module Api
           requested_at: start_time
         )
       rescue StandardError => e
-        # Don't fail the request if logging fails
         Rails.logger.error("[ApiRequestLog] Failed to log request: #{e.message}")
       end
 
@@ -208,20 +161,6 @@ module Api
         )
       end
 
-      def touch_api_activity_throttled
-        return unless @current_user
-
-        last_seen = @current_user.last_api_activity_at
-        return if last_seen.present? && last_seen > API_ACTIVITY_THROTTLE.ago
-
-        @current_user.touch_api_activity!
-      end
-
-      # DEPRECATED: Use around_action :log_api_request instead
-      def log_service_usage(response_code:, response_body: nil, duration_ms: nil)
-        Rails.logger.warn("[DEPRECATED] log_service_usage called - requests are now logged automatically via around_action")
-      end
-
       private
 
       def loggable_authenticatable
@@ -229,7 +168,6 @@ module Api
       end
 
       def filtered_request_headers
-        # Filter sensitive headers
         sensitive_headers = %w[authorization x-api-key cookie set-cookie]
         headers_hash = {}
 
@@ -255,7 +193,7 @@ module Api
         body = request.body.read
         request.body.rewind
         body&.truncate(10_000)
-      rescue StandardError
+      rescue IOError, SystemCallError
         nil
       end
 

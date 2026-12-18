@@ -56,11 +56,6 @@ Rails.application.routes.draw do
   end
 
   # ===========================================
-  # Global Quick Search (Command-K)
-  # ===========================================
-  get "quick_search", to: "quick_search#index"
-
-  # ===========================================
   # Authentication Routes
   # ===========================================
   scope :auth do
@@ -106,12 +101,6 @@ Rails.application.routes.draw do
   # ===========================================
   get "signup", to: "users#new", as: :signup
   post "signup", to: "users#create"
-
-  resources :users, only: [ :show, :edit, :update ] do
-    member do
-      get :sessions
-    end
-  end
 
   # Public avatar URLs
   scope "/u/:pd_id", constraints: { pd_id: /PDU\d[a-zA-Z0-9]{7}/ } do
@@ -164,7 +153,6 @@ Rails.application.routes.draw do
   namespace :admin do
     root to: "dashboard#index"
 
-    # Command-K quick search
     get "quick_search", to: "quick_search#index"
 
     resources :users do

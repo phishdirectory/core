@@ -32,6 +32,16 @@ class ApiAuthenticationTest < ActionDispatch::IntegrationTest
     assert_equal user.email, json["user"]["email"]
   end
 
+  test "the key of a discarded user is rejected" do
+    user = create_test_user
+    plaintext_key = user.user_api_keys.create!(name: "Test Key").plaintext_key
+    user.discard!
+
+    get api_v1_user_me_path, headers: api_headers(api_key: plaintext_key)
+
+    assert_response :unauthorized
+  end
+
   test "invalid API key is rejected" do
     get api_v1_user_me_path, headers: api_headers(api_key: "pdat_invalid_key")
 
@@ -70,5 +80,38 @@ class ApiAuthenticationTest < ActionDispatch::IntegrationTest
                    "User-Agent" => "TestClient/1.0.0" }
 
     assert_response :success
+  end
+
+  test "a user API key stops working while its user cannot sign in" do
+    user = create_test_user
+    plaintext_key = user.user_api_keys.create!(name: "Test Key").plaintext_key
+
+    user.suspend!
+    get api_v1_user_me_path, headers: api_headers(api_key: plaintext_key)
+    assert_response :unauthorized
+
+    user.reactivate!
+    user.lock!
+    get api_v1_user_me_path, headers: api_headers(api_key: plaintext_key)
+    assert_response :unauthorized
+
+    user.unlock!
+    get api_v1_user_me_path, headers: api_headers(api_key: plaintext_key)
+    assert_response :success
+  end
+
+  test "oauth userinfo refuses a token whose user cannot sign in" do
+    user = create_test_user
+    application = Doorkeeper::Application.create!(name: "Test App", redirect_uri: "https://example.com/callback")
+    token = Doorkeeper::AccessToken.create!(application: application, resource_owner_id: user.id, scopes: "read")
+    headers = { "Authorization" => "Bearer #{token.token}" }
+
+    get "/oauth/userinfo", headers: headers
+    assert_response :success
+    assert_equal user.pd_id, JSON.parse(response.body)["sub"]
+
+    user.deactivate!
+    get "/oauth/userinfo", headers: headers
+    assert_response :unauthorized
   end
 end

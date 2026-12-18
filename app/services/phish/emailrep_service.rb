@@ -39,34 +39,15 @@ module Phish
         response = get(conn, "/#{normalized}")
         parse_response(response, normalized)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
-    end
-
-    # This service doesn't support domain/URL checks
-    def check_domain(_domain)
-      nil
-    end
-
-    def check_url(_url)
-      nil
     end
 
     private
-
-    def credentials
-      Rails.application.credentials.emailrep || {}
-    end
 
     def build_headers
       headers = {}
       api_key = credentials[:api_key]
       headers["Key"] = api_key if api_key.present?
       headers
-    end
-
-    def normalize_email(email)
-      email.to_s.strip.downcase
     end
 
     def parse_response(response, email)
@@ -119,17 +100,6 @@ module Phish
           source: "emailrep"
         }
       )
-    end
-
-    def ensure_hash_response(response)
-      return response if response.is_a?(Hash)
-
-      begin
-        JSON.parse(response.to_s)
-      rescue JSON::ParserError
-        log_error("Failed to parse response as JSON", StandardError.new(response.to_s.truncate(200)))
-        {}
-      end
     end
   end
 end

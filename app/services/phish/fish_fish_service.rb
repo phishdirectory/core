@@ -19,7 +19,6 @@ module Phish
       normalized = normalize_domain(domain)
       log_info("Checking domain against FishFish: #{normalized}")
 
-      # First check local cache if available
       cached_result = check_local_cache(normalized)
       return cached_result if cached_result
 
@@ -40,14 +39,10 @@ module Phish
             }
           )
         else
-          # Not on the list - don't report clean, let other services decide
           nil
         end
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
-    rescue Faraday::ResourceNotFound
-      # Domain not in FishFish database - don't report, let other services decide
+    rescue NotFoundError
       nil
     end
 
@@ -65,7 +60,6 @@ module Phish
 
       conn = public_connection
 
-      # Get full domain list (unauthenticated, returns domain names only)
       response = get(conn, "domains")
 
       unless response.is_a?(Array)
@@ -73,10 +67,8 @@ module Phish
         return { success: false, error: "Unexpected response format" }
       end
 
-      # Track domains in the new list for cache invalidation
       new_domains = Set.new
 
-      # Cache and import each domain
       cached = 0
       imported = 0
       response.each do |domain|
@@ -87,13 +79,11 @@ module Phish
         cache_domain(normalized, { "domain" => normalized, "category" => "phishing" })
         cached += 1
 
-        # Import domain to database and schedule verdict check
         if import_domain(normalized)
           imported += 1
         end
       end
 
-      # Invalidate cache entries for domains no longer in the list
       invalidated = invalidate_stale_cache(new_domains)
 
       log_info("Synced #{cached} domains from FishFish (#{imported} new imports, #{invalidated} cache entries invalidated)")
@@ -101,21 +91,10 @@ module Phish
       { success: true, count: cached, imported: imported, invalidated: invalidated }
     end
 
-    # Invalidate cache for a specific domain
-    # Call this when a domain's verdict changes
-    def invalidate_cache(domain)
-      Rails.cache.delete(cache_key_for(domain.downcase))
-    end
-
     private
 
     def public_connection
-      Faraday.new(url: BASE_URL) do |f|
-        f.request :json
-        f.response :json, content_type: /\bjson$/
-        f.headers["User-Agent"] = user_agent
-        f.adapter Faraday.default_adapter
-      end
+      connection(base_url: BASE_URL)
     end
 
     def check_local_cache(domain)
@@ -150,18 +129,14 @@ module Phish
     CACHED_DOMAINS_KEY = "fishfish:cached_domains"
 
     def invalidate_stale_cache(current_domains)
-      # Get previously cached domains
       previous_domains = Rails.cache.read(CACHED_DOMAINS_KEY) || Set.new
 
-      # Find domains that were removed from the list
       stale_domains = previous_domains - current_domains
 
-      # Invalidate each stale domain
       stale_domains.each do |domain|
         Rails.cache.delete(cache_key_for(domain))
       end
 
-      # Update the tracked domains set
       Rails.cache.write(CACHED_DOMAINS_KEY, current_domains, expires_in: 1.week)
 
       stale_domains.size
@@ -179,28 +154,6 @@ module Phish
         0.85
       else
         0.95
-      end
-    end
-
-    def import_domain(domain)
-      normalized = domain.downcase
-      existing = Phish::Domain.find_by(domain: normalized)
-
-      if existing
-        # Schedule check for existing domains that don't have a verdict yet
-        if existing.verdict.nil?
-          PhishDomainCheckJob.perform_later(existing.id)
-          return true
-        end
-        return false
-      end
-
-      record = Phish::Domain.create(domain: normalized)
-      if record.persisted?
-        PhishDomainCheckJob.perform_later(record.id)
-        true
-      else
-        false
       end
     end
   end

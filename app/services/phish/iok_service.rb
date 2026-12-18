@@ -30,9 +30,6 @@ module Phish
       Iok::Severity::INFORMATIONAL => { verdict: "unknown", confidence: 0.0 }
     }.freeze
 
-    # Kept for callers that referred to the old flat confidence.
-    MATCH_CONFIDENCE = OUTCOMES.dig(Iok::Severity::MALICIOUS, :confidence)
-
     # Self-imposed, since the requests go to the sites being checked rather
     # than to one vendor. Keeps a bulk check from turning into a burst of
     # outbound traffic from our workers.
@@ -40,10 +37,6 @@ module Phish
     rate_limit :hourly, requests: 3000, period: 1.hour
 
     def check_domain(domain)
-      # Checked before normalising: BaseService#normalize_domain raises
-      # NoMethodError on a blank value rather than returning one.
-      raise ServiceError, "#{service_name} was given an empty domain" if domain.to_s.strip.blank?
-
       normalized = normalize_domain(domain)
       raise ServiceError, "#{service_name} could not parse #{domain.inspect}" if normalized.blank?
 
@@ -62,8 +55,6 @@ module Phish
         snapshot = capture(normalized)
         build_verdict(rules, snapshot, normalized)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private

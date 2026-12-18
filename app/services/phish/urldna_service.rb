@@ -75,8 +75,6 @@ module Phish
         write_cached_result(normalized, result)
         result
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     # Launch a full browser scan. Returns a pending result: the scan runs
@@ -108,8 +106,6 @@ module Phish
           }
         )
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     # Collect the result of a scan submitted with #submit_scan.
@@ -124,22 +120,12 @@ module Phish
         response = ensure_hash(get(conn, "scan/#{scan_id}"))
         parse_scan_result(response, scan_id)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private
 
-    def credentials
-      Rails.application.credentials.urldna || {}
-    end
-
-    def api_key
-      credentials[:api_key]
-    end
-
     def authenticated_connection
-      raise AuthenticationError, "urlDNA API key not configured" if api_key.blank?
+      api_key!
 
       connection(
         base_url: BASE_URL,

@@ -2,52 +2,29 @@
 
 module Admin
   class ApiRequestsController < BaseController
+    # Each filter param maps its allowed values to the ApiRequest scope they apply.
+    SCOPE_FILTERS = {
+      status: { "success" => :successful, "client_error" => :client_errors, "server_error" => :server_errors },
+      time: { "today" => :today, "week" => :this_week },
+      auth_type: { "user" => :for_user_keys, "service" => :for_service_keys }
+    }.freeze
+
+    DEFAULT_SLOW_THRESHOLD_MS = 1000
+
     def index
-      @requests = ApiRequest.recent.includes(:authenticatable, :user)
+      requests = ApiRequest.recent.includes(:authenticatable, :user)
 
-      # Status filter
-      case params[:status]
-      when "success"
-        @requests = @requests.successful
-      when "client_error"
-        @requests = @requests.client_errors
-      when "server_error"
-        @requests = @requests.server_errors
+      SCOPE_FILTERS.each do |param, scopes|
+        scope = scopes[params[param]]
+        requests = requests.public_send(scope) if scope
       end
 
-      # Time filter
-      case params[:time]
-      when "today"
-        @requests = @requests.today
-      when "week"
-        @requests = @requests.this_week
-      end
+      @slow_threshold_ms = params[:threshold].presence&.to_i || DEFAULT_SLOW_THRESHOLD_MS
+      requests = requests.slow(@slow_threshold_ms) if params[:slow] == "true"
+      requests = requests.by_path(params[:path]) if params[:path].present?
+      requests = requests.by_method(params[:method]) if params[:method].present?
 
-      # Slow requests filter
-      if params[:slow] == "true"
-        threshold = params[:threshold].present? ? params[:threshold].to_i : 1000
-        @requests = @requests.slow(threshold)
-      end
-
-      # Auth type filter
-      case params[:auth_type]
-      when "user"
-        @requests = @requests.for_user_keys
-      when "service"
-        @requests = @requests.for_service_keys
-      end
-
-      # Path filter
-      if params[:path].present?
-        @requests = @requests.by_path(params[:path])
-      end
-
-      # Method filter
-      if params[:method].present?
-        @requests = @requests.by_method(params[:method])
-      end
-
-      @requests = @requests.page(params[:page])
+      @requests = requests.page(params[:page])
     end
 
     def show

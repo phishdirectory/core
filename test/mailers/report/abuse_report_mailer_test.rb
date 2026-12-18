@@ -10,11 +10,7 @@ class Report::AbuseReportMailerTest < ActionMailer::TestCase
   def deliver_to(contact, report_case: nil)
     report_case ||= create_test_report_case(domain_info: { "a_records" => [ "24.144.65.10" ] })
 
-    Report::AbuseReportMailer.with(
-      submission: create_test_submission(report_case, contact),
-      case: report_case,
-      contact: contact
-    ).abuse_report
+    Report::AbuseReportMailer.with(submission: create_test_submission(report_case, contact)).abuse_report
   end
 
   test "an X-ARF contact receives a feedback report envelope" do

@@ -15,7 +15,6 @@ module Phish
     rate_limit :minute, requests: 60,  period: 1.minute
     rate_limit :daily,  requests: 500, period: 1.day
 
-    # Dispositions returned by the API
     PHISHING_DISPOSITIONS = %w[phish].freeze
     SUSPICIOUS_DISPOSITIONS = %w[suspicious].freeze
     CLEAN_DISPOSITIONS = %w[clean].freeze
@@ -30,43 +29,19 @@ module Phish
       log_info("Checking URL: #{normalized}")
 
       with_rate_limit do
-        # Submit URL for scanning
         submit_response = submit_scan(normalized)
         job_id = submit_response["jobID"]
 
         return build_pending_result(normalized, job_id) unless job_id
 
-        # Poll for result (with brief wait for quick scans)
         poll_for_result(normalized, job_id)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
-    end
-
-    # Get scan status for a previously submitted job
-    def get_scan_status(job_id)
-      log_info("Fetching scan status: #{job_id}")
-
-      with_rate_limit do
-        response = fetch_scan_status(job_id)
-        parse_scan_result(response)
-      end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private
 
-    def credentials
-      Rails.application.credentials.checkphish || {}
-    end
-
-    def api_key
-      credentials[:api_key]
-    end
-
     def api_connection
-      raise AuthenticationError, "CheckPhish API key not configured" unless api_key
+      api_key!
 
       connection(base_url: BASE_URL)
     end
@@ -97,15 +72,12 @@ module Phish
         when "DONE"
           return parse_scan_result(response)
         when "PENDING", "IN_PROGRESS"
-          # Still processing - wait briefly on early attempts
           if attempt < max_attempts - 1
             sleep(wait_time)
           else
-            # Return pending result if not done after max attempts
             return build_pending_result(url, job_id)
           end
         else
-          # Unknown status - return pending
           return build_pending_result(url, job_id, status: response["status"])
         end
       end

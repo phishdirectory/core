@@ -1,179 +1,59 @@
 # frozen_string_literal: true
 
 class Phish::PhoneNumber < ApplicationRecord
-  include SoftDeletable
-  include EncodedIds::UuidIdentifiable
-  include Protectable
-  include Classifiable
+  include Phish::Observable
 
   self.table_name = "phish_phone_numbers"
   set_public_id_prefix "phn"
 
-  # Associations
-  belongs_to :verdict, optional: true
-  belongs_to :carrier, class_name: "Phish::Carrier", optional: true, counter_cache: :phone_numbers_count
-  belongs_to :marked_clean_by, class_name: "User", optional: true
-
-  # Validations
-  validates :phone_number, presence: true, uniqueness: { conditions: -> { kept } }
-  validates :phone_number, format: {
-    with: /\A\+[1-9]\d{1,14}\z/,
-    message: "must be in E.164 format (e.g., +14155551234)"
-  }
-
+  E164 = /\A\+[1-9]\d{1,14}\z/
   PHONE_TYPES = %w[mobile voip landline toll_free unknown].freeze
+
+  observes :phone_number, check_with: :check_phone
+
+  belongs_to :carrier, class_name: "Phish::Carrier", optional: true, counter_cache: :phone_numbers_count
+
   validates :phone_type, inclusion: { in: PHONE_TYPES }, allow_nil: true
 
-  # Normalizations - parse and convert to E.164 format
-  normalizes :phone_number, with: ->(num) {
-    parsed = Phonelib.parse(num)
-    parsed.e164.presence || num.to_s.gsub(/\s/, "")
+  normalizes :phone_number, with: ->(number) {
+    Phonelib.parse(number).e164.presence || number.to_s.gsub(/[^\d+]/, "")
   }
 
-  # Callbacks
-  before_validation :extract_country_code, on: [ :create, :update ], if: :phone_number_changed?
+  before_validation :extract_country_code, if: :phone_number_changed?
 
-  # Scopes
-  scope :checked, -> { where.not(last_checked_at: nil) }
-  scope :unchecked, -> { where(last_checked_at: nil) }
-  scope :stale, ->(threshold = 24.hours) { where("last_checked_at < ?", threshold.ago) }
-  scope :needs_check, -> { unchecked.or(stale) }
-  scope :with_verdict, -> { where.not(verdict_id: nil) }
-  scope :phishing, -> { joins(:verdict).where(verdicts: { classification: "phishing" }) }
-  scope :suspicious, -> { joins(:verdict).where(verdicts: { classification: "suspicious" }) }
-  scope :clean, -> { joins(:verdict).where(verdicts: { classification: "clean" }) }
+  def self.valid_value?(value) = value.to_s.match?(E164)
 
-  # Usage tracking scopes
-  scope :seen_recently, ->(threshold = 7.days) { where("last_seen_at > ?", threshold.ago) }
-  scope :not_seen_recently, ->(threshold = 7.days) { where("last_seen_at IS NULL OR last_seen_at <= ?", threshold.ago) }
+  def self.invalid_value_message = "must be in E.164 format (e.g., +14155551234)"
 
-  # Phone type scopes
-  scope :voip, -> { where(phone_type: "voip") }
-  scope :mobile, -> { where(phone_type: "mobile") }
-  scope :landline, -> { where(phone_type: "landline") }
-  scope :toll_free, -> { where(phone_type: "toll_free") }
-  scope :in_country, ->(code) { where(country_code: code) }
+  def self.api_includes = [ :verdict, :carrier ]
 
-  # Carrier scopes
-  scope :with_carrier, -> { where.not(carrier_id: nil) }
-  scope :without_carrier, -> { where(carrier_id: nil) }
+  # IPQualityScore names line types its own way ("Wireless", "Toll Free").
+  VENDOR_LINE_TYPES = {
+    "wireless" => "mobile",
+    "mobile" => "mobile",
+    "voip" => "voip",
+    "landline" => "landline",
+    "toll free" => "toll_free"
+  }.freeze
 
-  # Delegations
-  delegate :classification, :confidence_score, :phishing?, :suspicious?, :clean?, :dangerous?, :safe?,
-           to: :verdict, allow_nil: true
+  def self.attributes_from_check(results)
+    details = results.map { |result| result[:details] || {} }
+    line_type = details.filter_map { |d| d[:line_type].presence }.first
 
-  # ===========================================
-  # Check status helpers
-  # ===========================================
-
-  def checked?
-    last_checked_at.present?
-  end
-
-  def stale?(threshold = 24.hours)
-    last_checked_at.nil? || last_checked_at < threshold.ago
-  end
-
-  def needs_check?(threshold = 24.hours)
-    !checked? || stale?(threshold)
-  end
-
-  # Returns true if phone number has been checked before but verdict may need refreshing.
-  # Uses a shorter threshold than needs_check? since this is for actively-queried numbers.
-  def needs_recheck?(threshold = 4.hours)
-    checked? && stale?(threshold)
-  end
-
-  # ===========================================
-  # Verdict management
-  # ===========================================
-
-  def update_verdict!(new_verdict)
-    update!(verdict: new_verdict, last_checked_at: Time.current)
-  end
-
-  def mark_checked!
-    update!(last_checked_at: Time.current)
-  end
-
-  # ===========================================
-  # Usage tracking
-  # ===========================================
-
-  def touch_last_seen!
-    update!(last_seen_at: Time.current)
-  end
-
-  # ===========================================
-  # Phone type helpers
-  # ===========================================
-
-  def voip?
-    phone_type == "voip"
-  end
-
-  def mobile?
-    phone_type == "mobile"
-  end
-
-  def landline?
-    phone_type == "landline"
-  end
-
-  def toll_free?
-    phone_type == "toll_free"
-  end
-
-  # ===========================================
-  # Phone number parsing helpers
-  # ===========================================
-
-  def parsed_phone
-    @parsed_phone ||= Phonelib.parse(phone_number)
-  end
-
-  def national_format
-    parsed_phone.national
-  end
-
-  def international_format
-    parsed_phone.international
-  end
-
-  def valid_phone?
-    parsed_phone.valid?
-  end
-
-  # ===========================================
-  # Class methods
-  # ===========================================
-
-  class << self
-    def find_or_create_for_check(phone_string)
-      normalized = normalize_phone_number(phone_string)
-      find_or_create_by_natural_key!(phone_number: normalized)
-    end
-
-    def normalize_phone_number(phone_string)
-      parsed = Phonelib.parse(phone_string)
-      parsed.e164.presence || phone_string.to_s.gsub(/\s/, "")
-    end
-
-    def valid_e164?(phone_string)
-      phone_string.present? && phone_string.match?(/\A\+[1-9]\d{1,14}\z/)
-    end
+    {
+      phone_type: line_type && VENDOR_LINE_TYPES.fetch(line_type.to_s.downcase, "unknown"),
+      country_code: details.filter_map { |d| d[:country].presence }.first,
+      carrier_id: Phish::Carrier.find_or_create_by_name(details.filter_map { |d| d[:carrier].presence }.first)&.id
+    }.compact
   end
 
   private
 
   def extract_country_code
-    return if phone_number.blank?
-
-    self.country_code ||= parsed_phone.country
+    self.country_code ||= Phonelib.parse(phone_number).country
   end
 
-  # Required by Protectable concern
-  def protectable_value
-    phone_number
+  def api_attributes
+    { phone_type: phone_type, country_code: country_code, carrier: carrier&.name }
   end
 end

@@ -1,66 +1,34 @@
 # frozen_string_literal: true
 
 class Phish::Url < ApplicationRecord
-  include SoftDeletable
-  include EncodedIds::UuidIdentifiable
-  include Classifiable
+  include Phish::Observable
 
   self.table_name = "phish_urls"
   set_public_id_prefix "url"
 
-  # Associations
-  belongs_to :verdict, optional: true
+  observes :url, check_with: :check_url
 
-  # Validations
-  validates :url, presence: true, uniqueness: { conditions: -> { kept } }
-  validates :url, format: {
-    with: URI::DEFAULT_PARSER.make_regexp(%w[http https]),
-    message: "must be a valid HTTP/HTTPS URL"
-  }
+  # Schemes are case insensitive, so "HTTP://evil.com" already has one and must
+  # not get a second. Only the host is case insensitive; the path is kept as is.
+  normalizes :url, with: (lambda do |value|
+    url = value.to_s.strip
+    url = "https://#{url}" unless url.match?(%r{\Ahttps?://}i)
+    uri = URI.parse(url)
+    uri.scheme = uri.scheme.downcase
+    uri.host = uri.host&.downcase
+    uri.to_s
+  rescue URI::InvalidURIError
+    url
+  end)
 
-  # How stale a verdict may be before an API caller asking about this URL
-  # triggers a fresh check. Shorter than the 24 hour default used by the
-  # background sweep, because someone is actively asking right now.
-  ACTIVE_QUERY_THRESHOLD = 4.hours
-
-  # Normalizations
-  normalizes :url, with: ->(url) { url.strip }
-
-  # Scopes
-  scope :checked, -> { where.not(last_checked_at: nil) }
-  scope :unchecked, -> { where(last_checked_at: nil) }
-  scope :stale, ->(threshold = 24.hours) { where("last_checked_at < ?", threshold.ago) }
-  scope :needs_check, -> { unchecked.or(stale) }
-  scope :with_verdict, -> { where.not(verdict_id: nil) }
-  scope :phishing, -> { joins(:verdict).where(verdicts: { classification: "phishing" }) }
-  scope :suspicious, -> { joins(:verdict).where(verdicts: { classification: "suspicious" }) }
-  scope :clean, -> { joins(:verdict).where(verdicts: { classification: "clean" }) }
-  scope :seen_recently, ->(threshold = 7.days) { where("last_seen_at > ?", threshold.ago) }
-  scope :not_seen_recently, ->(threshold = 7.days) { where("last_seen_at IS NULL OR last_seen_at <= ?", threshold.ago) }
-
-  # Delegations
-  delegate :classification, :confidence_score, :phishing?, :suspicious?, :clean?, :dangerous?, :safe?,
-           to: :verdict, allow_nil: true
-
-  # ===========================================
-  # Check status helpers
-  # ===========================================
-
-  def checked?
-    last_checked_at.present?
+  def self.valid_value?(value)
+    uri = URI.parse(value.to_s)
+    uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    false
   end
 
-  def stale?(threshold = 24.hours)
-    last_checked_at.nil? || last_checked_at < threshold.ago
-  end
-
-  def needs_check?(threshold = 24.hours)
-    !checked? || stale?(threshold)
-  end
-
-  # ===========================================
-  # URL parsing helpers
-  # ===========================================
+  def self.invalid_value_message = "must be a valid HTTP/HTTPS URL"
 
   def parsed_uri
     @parsed_uri ||= URI.parse(url)
@@ -68,45 +36,18 @@ class Phish::Url < ApplicationRecord
     nil
   end
 
-  def domain
-    parsed_uri&.host
+  def domain = parsed_uri&.host
+
+  def path = parsed_uri&.path
+
+  def query_string = parsed_uri&.query
+
+  def after_phishing_verdict
+    WebhookService.notify_url_verdict(self, verdict)
+    Report::CreateCaseJob.perform_later(self.class.name, id) if Flipper.enabled?(:auto_reporting)
   end
 
-  def path
-    parsed_uri&.path
-  end
+  private
 
-  def query_string
-    parsed_uri&.query
-  end
-
-  # ===========================================
-  # Verdict management
-  # ===========================================
-
-  def update_verdict!(new_verdict)
-    update!(verdict: new_verdict, last_checked_at: Time.current)
-  end
-
-  def mark_checked!
-    update!(last_checked_at: Time.current)
-  end
-
-  # ===========================================
-  # Usage tracking
-  # ===========================================
-
-  def touch_last_seen!
-    update!(last_seen_at: Time.current)
-  end
-
-  # ===========================================
-  # Class methods
-  # ===========================================
-
-  class << self
-    def find_or_create_for_check(url_string)
-      find_or_create_by!(url: url_string.strip)
-    end
-  end
+  def api_attributes = { domain: domain }
 end

@@ -33,8 +33,6 @@ module Phish
           }
         )
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     def check_url(url)

@@ -30,8 +30,6 @@ module Phish
         response = get(conn, "domains/#{normalized}")
         parse_domain_response(response, normalized)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     def check_url(url)
@@ -46,10 +44,7 @@ module Phish
         response = get(conn, "urls/#{url_id}")
         parse_url_response(response, normalized)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
-    rescue Faraday::ResourceNotFound
-      # URL not in VT database, submit for analysis
+    rescue NotFoundError
       submit_url(normalized)
     end
 
@@ -71,19 +66,12 @@ module Phish
           }
         )
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private
 
-    def credentials
-      Rails.application.credentials.virustotal || {}
-    end
-
     def authenticated_connection
-      api_key = credentials[:api_key]
-      raise AuthenticationError, "VirusTotal API key not configured" unless api_key
+      api_key!
 
       connection(
         base_url: BASE_URL,
@@ -141,17 +129,6 @@ module Phish
           source: "virustotal"
         }
       )
-    end
-
-    def ensure_hash_response(response)
-      return response if response.is_a?(Hash)
-
-      begin
-        JSON.parse(response.to_s)
-      rescue JSON::ParserError
-        log_error("Failed to parse response as JSON", StandardError.new(response.to_s.truncate(200)))
-        {}
-      end
     end
   end
 end

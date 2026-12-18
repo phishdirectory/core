@@ -74,19 +74,4 @@ class Phish::TldTest < ActiveSupport::TestCase
     assert_equal [ "Reseller1" ], tld.resellers
     assert_not_nil tld.cleandns_synced_at
   end
-
-  test "sync_needed? returns true when never synced" do
-    tld = Phish::Tld.create!(name: "com")
-    assert tld.sync_needed?
-  end
-
-  test "sync_needed? returns false when recently synced" do
-    tld = Phish::Tld.create!(name: "com", cleandns_synced_at: 1.hour.ago)
-    assert_not tld.sync_needed?
-  end
-
-  test "sync_needed? returns true when sync is stale" do
-    tld = Phish::Tld.create!(name: "com", cleandns_synced_at: 25.hours.ago)
-    assert tld.sync_needed?
-  end
 end

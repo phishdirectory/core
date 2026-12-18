@@ -25,7 +25,7 @@ module Xarf
       unknown: "We checked this and no source has anything on it yet. " \
                "We only generate reports for things we can back up with evidence.",
       clean: "We checked this and believe it is legitimate. " \
-             "If you think that is wrong, contact abuse@phish.directory.",
+             "If you think that is wrong, contact #{SiteIdentity::ABUSE_EMAIL}.",
       protected: "This is on our protected list and is never reported."
     }.freeze
 
@@ -73,15 +73,15 @@ module Xarf
     def call
       return result(:blank) if input.strip.blank?
 
-      value = check.normalize(input)
-      return result(:invalid, value: value) unless check.valid?(value)
+      value = model.normalize(input)
+      return result(:invalid, value: value) unless model.valid_value?(value)
 
-      record = check.find_or_create(value)
+      record = model.find_or_create_for(value)
 
       # An outage and a genuine "nobody has heard of this" answer are different
       # facts. Saying "not reportable" for both would tell someone their real
       # phishing site is fine.
-      return result(:lookup_failed, value: value, record: record) unless refresh(record)
+      return result(:lookup_failed, value: value, record: record) unless record.refresh!
 
       verdict = record.reload.verdict
       report = generate(record)
@@ -97,10 +97,9 @@ module Xarf
 
     private
 
-    # The dashboard already knows how to normalize, validate, find and check
-    # each kind of input. Reusing it keeps one definition of what counts as a
-    # valid URL; only the presentation methods on these classes are specific
-    # to the dashboard, and this does not call them.
+    def model = Phish::Observable.kind(type)
+
+    # The dashboard's explanation of what normalization changed.
     def check = @check ||= Dashboard::Checks::Base.for(type)
 
     def result(status, **attrs)
@@ -113,25 +112,9 @@ module Xarf
       )
     end
 
-    def refresh(record)
-      return true unless record.needs_check?
-
-      check.run(record)
-      true
-    rescue StandardError => e
-      Rails.logger.error("[Xarf::PublicReport] #{type} #{record.id}: #{e.class} #{e.message}")
-      false
-    end
-
     def generate(record)
-      generator = ReportGenerator.new
-
-      report = case record
-      when Phish::Url then generator.generate_for_url(record)
-      when Phish::Domain then generator.generate_for_domain(record)
-      end
-
-      report && report[:error].nil? ? report : nil
+      report = ReportGenerator.new.generate_for_record(record)
+      report unless report[:error]
     end
 
     def status_without_report(verdict)

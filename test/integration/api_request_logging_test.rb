@@ -85,4 +85,16 @@ class ApiRequestLoggingTest < ActionDispatch::IntegrationTest
 
     assert @user.reload.last_api_activity_at > stale
   end
+
+  test "the request log line names the API user" do
+    payloads = []
+    callback = ->(event) { payloads << event.payload[:custom_payload] }
+
+    ActiveSupport::Notifications.subscribed(callback, "process_action.action_controller") do
+      get api_v1_user_me_path, headers: @headers
+    end
+
+    assert_response :success
+    assert_equal @user.id, payloads.last[:user_id]
+  end
 end

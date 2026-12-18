@@ -1,0 +1,92 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
+  setup do
+    @case = create_test_report_case
+  end
+
+  def submission_for(attrs)
+    contact = create_test_abuse_contact({ method: :api, email: nil, api_key: "secret" }.merge(attrs))
+    create_test_submission(@case, contact)
+  end
+
+  test "the CleanDNS report id is kept so the status can be polled" do
+    stub_request(:post, "https://api.cleandns.dev/v2/abuse/report")
+      .to_return(status: 200, body: { reports: [ { id: "cdns-42" } ] }.to_json,
+                 headers: { "Content-Type" => "application/json; charset=utf-8" })
+    submission = submission_for(name: "CleanDNS", api_endpoint: "https://api.cleandns.dev/v2/abuse/report")
+
+    assert_equal :sent, Report::ApiSubmissionService.new(submission).deliver
+    assert_equal "cdns-42", submission.reload.submission_reference
+    assert_equal 200, submission.response_status_code
+  end
+
+  test "a report CleanDNS rejects is a failure, not a send" do
+    stub_request(:post, "https://api.cleandns.dev/v2/abuse/report")
+      .to_return(status: 200, body: { failure: 1, reports: [ { error: "duplicate" } ] }.to_json,
+                 headers: { "Content-Type" => "application/json" })
+    submission = submission_for(name: "CleanDNS", api_endpoint: "https://api.cleandns.dev/v2/abuse/report")
+
+    error = assert_raises(Report::BaseService::ServiceError) { Report::ApiSubmissionService.new(submission).deliver }
+    assert_match "duplicate", error.message
+  end
+
+  test "urlscan and Google Safe Browsing reports go to the vendor API paths" do
+    urlscan = stub_request(:post, "https://urlscan.io/api/v1/scan/")
+      .to_return(status: 200, body: { uuid: "scan-1" }.to_json, headers: { "Content-Type" => "application/json" })
+    safe_browsing = stub_request(:post, "https://safebrowsing.googleapis.com/v4/threatHits?key=secret")
+      .to_return(status: 200, body: { submissionId: "gsb-1" }.to_json, headers: { "Content-Type" => "application/json" })
+
+    Report::ApiSubmissionService.new(submission_for(name: "urlscan")).deliver
+    Report::ApiSubmissionService.new(submission_for(name: "Google Safe Browsing")).deliver
+
+    assert_requested urlscan
+    assert_requested safe_browsing
+  end
+
+  test "the generic handler can send its key as a query parameter" do
+    request = stub_request(:post, "https://abuse.example.test/report?token=secret")
+      .to_return(status: 200, body: { ticket_id: 7 }.to_json, headers: { "Content-Type" => "application/json" })
+    submission = submission_for(
+      name: "Example Host",
+      api_endpoint: "https://abuse.example.test/report",
+      web_form_fields: { "auth" => { "type" => "query", "param_name" => "token" } }
+    )
+
+    Report::ApiSubmissionService.new(submission).deliver
+
+    assert_requested request
+    assert_equal "7", submission.reload.submission_reference
+  end
+
+  test "the generic handler sends a bearer token by default" do
+    request = stub_request(:post, "https://abuse.example.test/report")
+      .with(headers: { "Authorization" => "Bearer secret" })
+      .to_return(status: 202)
+
+    Report::ApiSubmissionService.new(submission_for(name: "Example Host", api_endpoint: "https://abuse.example.test/report")).deliver
+
+    assert_requested request
+  end
+
+  test "the handler named on the contact wins over its name" do
+    contact = create_test_abuse_contact(name: "Partner", method: :api, email: nil,
+                                        api_endpoint: "https://x.example", web_form_fields: { "handler" => "urlscan" })
+
+    assert_equal "urlscan", contact.handler_in(Report::ApiSubmissionService::HANDLERS)
+  end
+
+  test "when FishFish cannot answer, the report goes ahead and the miss is logged" do
+    log = StringIO.new
+    service = Report::ApiSubmissionService.new(submission_for(name: "FishFish"), logger: Logger.new(log))
+    failing = Object.new
+    def failing.check_domain(_) = raise(Phish::BaseService::ServiceError, "down")
+
+    Phish::FishFishService.stub(:new, failing) do
+      assert_not service.send(:domain_already_on_fishfish?, "bad.example")
+    end
+    assert_match(/WARN.*Could not check FishFish for bad.example: down/, log.string)
+  end
+end

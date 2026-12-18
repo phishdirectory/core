@@ -123,4 +123,33 @@ class Api::V1::Domain::WhoisControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, response.parsed_body["count"]
     assert_equal 2, response.parsed_body["results"].size
   end
+
+  test "check answers 503 when no registry could be reached" do
+    Phish::RdapRecord.stub(:fetch, ->(*) { raise Phish::RdapRecord::Unavailable, "down" }) do
+      Whois::Client.stub(:new, -> { raise Whois::ConnectionError, "down" }) do
+        get api_v1_domain_whois_path, params: { domain: "outage.example.com" }, headers: @auth_headers
+      end
+    end
+
+    assert_response :service_unavailable
+  end
+
+  test "check answers 404 when no registry knows the domain" do
+    Phish::RdapRecord.stub(:fetch, nil) do
+      Whois::Client.stub(:new, -> { raise Whois::ServerNotFound, "none" }) do
+        get api_v1_domain_whois_path, params: { domain: "unknown.example.com" }, headers: @auth_headers
+      end
+    end
+
+    assert_response :not_found
+  end
+
+  test "check answers 429 with Retry-After when rate limited" do
+    Phish::DomainExpiryService.stub(:new, -> { raise Phish::BaseService::RateLimitError.new("slow down", retry_after: 30) }) do
+      get api_v1_domain_whois_path, params: { domain: "limited.example.com" }, headers: @auth_headers
+    end
+
+    assert_response :too_many_requests
+    assert_equal "30", response.headers["Retry-After"]
+  end
 end

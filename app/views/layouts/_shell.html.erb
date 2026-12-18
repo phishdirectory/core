@@ -1,0 +1,101 @@
+<%#
+  The frame shared by the dashboard and admin layouts: document head, sidebar
+  shell, user card, flash, impersonation banner and command palette.
+
+  Accepts:
+    title:         suffix after the page title, e.g. "phish.directory"
+    default_title: title when the page sets none (default: the suffix)
+    logo_path, logo_label: the link at the top of the sidebar
+    nav:        sidebar navigation markup
+    content:    the page body
+%>
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= content_for?(:title) ? "#{content_for(:title)} | #{title}" : local_assigns.fetch(:default_title, title) %></title>
+
+  <%= csrf_meta_tags %>
+  <%= csp_meta_tag %>
+
+  <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
+  <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+  <%= javascript_importmap_tags %>
+</head>
+<body class="bg-surface-0 text-surface-800 font-sans min-h-screen antialiased overflow-x-hidden">
+  <div class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+    <%= image_tag "bg.jpg", class: "absolute inset-0 w-full h-full object-cover opacity-40" %>
+    <div class="absolute inset-0 bg-surface-0/60"></div>
+  </div>
+
+  <div class="relative z-10 flex min-h-screen" data-controller="sidebar">
+    <%# Narrow screens get a top bar with the only way to reach the nav. %>
+    <div class="md:hidden fixed top-0 inset-x-0 z-40 h-14 flex items-center gap-3 px-4 bg-surface-50/90 backdrop-blur-xl border-b border-surface-200/50">
+      <button type="button"
+              data-sidebar-target="toggle"
+              data-action="sidebar#toggle"
+              class="p-2 -ml-2 rounded-md text-surface-600 hover:bg-surface-100 focus:outline-none focus:ring-2 focus:ring-accent"
+              aria-label="Open navigation"
+              aria-expanded="false">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+      <span class="text-sm font-semibold text-surface-900">phish.directory</span>
+    </div>
+
+    <%# Only ever visible while the off-canvas panel is open. %>
+    <div data-sidebar-target="backdrop"
+         data-action="click->sidebar#close"
+         class="hidden md:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"></div>
+
+    <aside data-sidebar-target="panel"
+           class="w-56 bg-surface-50/70 backdrop-blur-xl flex flex-col fixed top-0 left-0 bottom-0 z-50 -translate-x-full md:translate-x-0 transition-transform duration-200"
+           aria-label="Main navigation">
+      <div class="h-14 px-4 flex items-center border-b border-surface-200/50">
+        <a href="<%= logo_path %>" class="flex items-center gap-2.5 text-surface-900 font-semibold text-sm">
+          <%= image_tag "phish-logo.png", alt: "phish.directory", class: "w-8 h-8 rounded-lg shadow-[0_0_15px_rgba(34,211,238,0.25)]" %>
+          <span><%= logo_label %></span>
+        </a>
+      </div>
+
+      <%= nav %>
+
+      <div class="p-3 border-t border-surface-200/50">
+        <%= link_to dashboard_profile_path, class: "flex items-center gap-2.5 px-2 py-2 rounded-md hover:bg-surface-100 transition-colors" do %>
+          <div class="w-8 h-8 bg-surface-200 rounded-full flex items-center justify-center font-medium text-xs text-surface-600">
+            <% if current_user.has_profile_photo? %>
+              <%= image_tag current_user.profile_photo_url(variant: :thumb), class: "w-full h-full object-cover rounded-full" %>
+            <% else %>
+              <%= current_user.initials %>
+            <% end %>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="font-medium text-sm text-surface-800 truncate"><%= current_user.full_name %></div>
+            <div class="text-xs text-surface-500 truncate"><%= current_user.pd_id %></div>
+          </div>
+        <% end %>
+        <%= button_to logout_path, method: :delete, class: "w-full mt-2 px-3 py-2 text-sm font-medium text-surface-600 bg-surface-100 rounded-md hover:bg-surface-200 hover:text-surface-700 transition-colors cursor-pointer" do %>
+          Sign out
+        <% end %>
+      </div>
+    </aside>
+
+    <main class="flex-1 md:ml-56 min-h-screen pt-14 md:pt-0">
+      <% if impersonating? %>
+        <div class="bg-warning/10 px-6 py-2 flex items-center justify-between text-sm text-warning">
+          <span>Impersonating <%= current_user.full_name %></span>
+          <%= button_to "Stop", admin_stop_impersonating_path, method: :delete, class: "px-2.5 py-1 text-xs font-medium bg-surface-100 text-surface-700 rounded-md hover:bg-surface-200 transition-colors cursor-pointer" %>
+        </div>
+      <% end %>
+
+      <%= render "shared/flash" %>
+
+      <%= content %>
+    </main>
+  </div>
+
+  <%= render "shared/command_k" %>
+</body>
+</html>

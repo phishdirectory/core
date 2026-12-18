@@ -1,0 +1,42 @@
+<% content_for :title, record_config.title.delete_prefix("Phishing ") %>
+
+<%= render "admin/shared/index_header",
+      title: record_config.title,
+      subtitle: "#{number_with_delimiter(total_count(record_config.record_class))} #{record_config.plural} tracked",
+      counts: classification_counts(verdict_counts(record_config.record_class)) %>
+
+<div class="p-8">
+  <% if @records.any? %>
+    <div class="bg-surface-100 rounded-lg overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full">
+          <thead>
+            <tr class="border-b border-surface-200/50">
+              <% record_config.columns.each do |column| %>
+                <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500"><%= column %></th>
+              <% end %>
+              <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @records.each do |record| %>
+              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
+                <%= render "row", record: record %>
+                <td class="px-5 py-3 text-right">
+                  <%= link_to "View", record_path(record), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mt-6"><%= render "shared/pagination", collection: @records %></div>
+  <% else %>
+    <div class="bg-surface-100 rounded-lg py-2">
+      <%= render "shared/empty_state", title: "No #{record_config.plural} tracked",
+            subtitle: "#{record_config.plural.capitalize} will appear here as they are checked via the API" %>
+    </div>
+  <% end %>
+</div>

@@ -5,15 +5,10 @@
 class Scam::Skip < ApplicationRecord
   self.table_name = "scam_skips"
 
-  # Associations
   belongs_to :classifiable, polymorphic: true
   belongs_to :user
 
-  # Scopes
-  scope :by_user, ->(user) { where(user: user) }
-  scope :recent_first, -> { order(updated_at: :desc) }
-
-  # Class method to record a skip (creates or updates timestamp)
+  # Creates the skip, or moves an existing one to the back of the queue.
   def self.record!(user:, classifiable:)
     skip = find_or_initialize_by(user: user, classifiable: classifiable)
     if skip.new_record?

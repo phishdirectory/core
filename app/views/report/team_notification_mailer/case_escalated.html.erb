@@ -1,0 +1,18 @@
+<h1>Case Escalated</h1>
+
+<h2>Case Details</h2>
+<ul>
+  <li><strong>Case Number:</strong> <%= @case.case_number %></li>
+  <li><strong>Domain:</strong> <%= @case.domain_name %></li>
+  <% if @case.url_value.present? %>
+  <li><strong>URL:</strong> <%= @case.url_value %></li>
+  <% end %>
+  <li><strong>Created:</strong> <%= @case.created_at.strftime("%Y-%m-%d %H:%M UTC") %></li>
+</ul>
+
+<h2>Reason</h2>
+<p><%= @reason %></p>
+
+<p>
+  <a href="<%= admin_report_case_url(@case) %>">View Case in Admin</a>
+</p>

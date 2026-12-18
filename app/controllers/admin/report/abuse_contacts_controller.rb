@@ -10,17 +10,14 @@ module Admin
           .order(priority: :asc, name: :asc)
           .page(params[:page])
 
-        # Filter by type if specified
         if params[:type].present?
           @abuse_contacts = @abuse_contacts.where(contact_type: params[:type])
         end
 
-        # Filter by active status
         if params[:active].present?
           @abuse_contacts = @abuse_contacts.where(active: params[:active] == "true")
         end
 
-        # Search by name
         if params[:q].present?
           @abuse_contacts = @abuse_contacts.where("name ILIKE ?", "%#{params[:q]}%")
         end
@@ -64,12 +61,10 @@ module Admin
                     notice: "Abuse contact removed."
       end
 
-      # GET /admin/report/abuse_contacts/import
       def import
         @import_stats = nil
       end
 
-      # POST /admin/report/abuse_contacts/import
       def perform_import
         if params[:file].blank?
           redirect_to import_admin_report_abuse_contacts_path,
@@ -104,7 +99,6 @@ module Admin
           :web_form_url,
           :organization,
           :trusted_reporter,
-          :accepts_bulk,
           :accepts_xarf,
           :priority,
           :active,

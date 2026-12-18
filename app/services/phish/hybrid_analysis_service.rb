@@ -84,8 +84,6 @@ module Phish
         write_cache(term, value, result)
         result
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     def search(term, value)
@@ -93,16 +91,8 @@ module Phish
       response.is_a?(Hash) ? response : {}
     end
 
-    def credentials
-      Rails.application.credentials.hybrid_analysis || {}
-    end
-
-    def api_key
-      credentials[:api_key]
-    end
-
     def authenticated_connection
-      raise AuthenticationError, "Hybrid Analysis API key not configured" unless api_key
+      api_key!
 
       connection(
         base_url: BASE_URL,

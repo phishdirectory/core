@@ -11,9 +11,30 @@ class Report::Submission < ApplicationRecord
 
   has_paper_trail
 
-  MAX_ATTEMPTS = 5
+  # Waits before the next attempt, indexed by attempts already made.
+  RETRY_DELAYS = [ 1.minute, 5.minutes, 15.minutes, 1.hour, 4.hours ].freeze
 
-  # Associations
+  # Not sent yet: a delivery job will still try it.
+  UNDELIVERED = %w[pending queued].freeze
+  # Sent, and the recipient may still reply with progress.
+  AWAITING_REPLY = %w[sent acknowledged].freeze
+  # Nothing more will happen to it.
+  FINISHED = %w[resolved failed skipped].freeze
+
+  # What a recipient's reply or status says about a report, most advanced
+  # stage first. One vocabulary for replies by email and CleanDNS statuses.
+  STAGE_PATTERNS = {
+    resolved: [
+      /suspended/i, /terminated/i, /removed/i, /taken.*down/i, /action.*taken/i,
+      /resolved/i, /domain.*deleted/i
+    ],
+    acknowledged: [
+      /received/i, /ticket.*created/i, /case.*opened/i, /thank.*for.*report/i,
+      /investigating/i, /looking.*into/i, /will.*review/i,
+      /with target/i, /escalated/i, /processing/i, /forwarded/i
+    ]
+  }.freeze
+
   belongs_to :case, class_name: "Report::Case", counter_cache: true
   belongs_to :abuse_contact, class_name: "Report::AbuseContact"
   belongs_to :depends_on_submission, class_name: "Report::Submission", optional: true
@@ -28,48 +49,25 @@ class Report::Submission < ApplicationRecord
            dependent: :nullify,
            inverse_of: :submission
 
-  # Enum
-  enum :status, {
-    pending: "pending",
-    queued: "queued",
-    sent: "sent",
-    acknowledged: "acknowledged",
-    resolved: "resolved",
-    failed: "failed",
-    skipped: "skipped"
-  }, prefix: true
-
-  # Validations
   validates :case_id, uniqueness: {
     scope: :abuse_contact_id,
     conditions: -> { kept },
     message: "already has a submission to this contact"
   }
 
-  # Callbacks
-  before_create :compute_payload_hash
-
-  # Scopes
-  scope :pending, -> { where(status: "pending") }
-  scope :queued, -> { where(status: "queued") }
-  scope :sent, -> { where(status: "sent") }
-  scope :acknowledged, -> { where(status: "acknowledged") }
-  scope :resolved, -> { where(status: "resolved") }
-  scope :failed, -> { where(status: "failed") }
-  scope :active, -> { where(status: %w[pending queued sent acknowledged]) }
-  scope :terminal, -> { where(status: %w[resolved failed skipped]) }
-  scope :retryable, -> { where(status: %w[pending queued]).where("attempts < ?", MAX_ATTEMPTS) }
+  scope :undelivered, -> { where(status: UNDELIVERED) }
+  scope :awaiting_reply, -> { where(status: AWAITING_REPLY) }
+  scope :unfinished, -> { where.not(status: FINISHED) }
   scope :ready_to_send, -> {
     pending.left_joins(:depends_on_submission)
            .where(depends_on_submission_id: nil)
            .or(
              pending.left_joins(:depends_on_submission)
-                    .where(depends_on_submission: { status: %w[sent acknowledged resolved] })
+                    .where.not(depends_on_submission: { status: UNDELIVERED })
            )
   }
   scope :by_priority, -> { joins(:abuse_contact).order("report_abuse_contacts.priority ASC") }
 
-  # AASM State Machine (uses PostgreSQL enum, not Rails enum)
   aasm column: :status do
     state :pending, initial: true
     state :queued
@@ -79,6 +77,8 @@ class Report::Submission < ApplicationRecord
     state :failed
     state :skipped
 
+    after_all_events :update_case!
+
     event :enqueue do
       transitions from: :pending, to: :queued
       after { update!(queued_at: Time.current) }
@@ -87,9 +87,8 @@ class Report::Submission < ApplicationRecord
     event :mark_sent do
       transitions from: :queued, to: :sent
       after do
-        update!(sent_at: Time.current, attempts: attempts + 1, last_error: nil)
+        update!(sent_at: Time.current, last_error: nil, next_retry_at: nil)
         abuse_contact.record_submission_sent!
-        self.case.update_activity!
       end
     end
 
@@ -98,100 +97,89 @@ class Report::Submission < ApplicationRecord
       after do
         update!(acknowledged_at: Time.current)
         abuse_contact.record_acknowledgment!
-        self.case.update_activity!
       end
     end
 
     event :mark_resolved do
       transitions from: %i[sent acknowledged], to: :resolved
-      after do
-        update!(resolved_at: Time.current)
-        self.case.update_activity!
-        self.case.update_status_from_submissions!
-      end
+      after { update!(resolved_at: Time.current) }
     end
 
     event :fail do
       transitions from: %i[pending queued sent], to: :failed
-      after { self.case.update_activity! }
     end
 
     event :skip do
-      transitions from: :pending, to: :skipped
-      after { self.case.update_status_from_submissions! }
+      transitions from: %i[pending queued], to: :skipped
     end
 
     event :retry_submission do
       transitions from: :failed, to: :pending
-      after do
-        update!(
-          attempts: 0,
-          last_error: nil,
-          next_retry_at: nil
-        )
-      end
+      after { update!(attempts: 0, last_error: nil, next_retry_at: nil) }
     end
   end
 
-  # Instance methods
+  # The furthest stage any of the texts reports, or nil.
+  #
+  # @param texts [Array<String>] reply subject and body, or vendor statuses
+  # @return [Symbol, nil] :resolved or :acknowledged
+  def self.stage_in(texts)
+    text = Array(texts).compact.join(" ")
 
-  def retryable?
-    (status_pending? || status_queued?) && attempts < max_attempts
+    STAGE_PATTERNS.find { |_stage, patterns| patterns.any? { |pattern| text.match?(pattern) } }&.first
   end
 
+  def undelivered?
+    UNDELIVERED.include?(status)
+  end
+
+  # A dependency holds a submission back only while it is still being sent.
+  # Once it settles, sent or not, the dependent goes out.
   def dependency_satisfied?
-    depends_on_submission.nil? ||
-      depends_on_submission.status_sent? ||
-      depends_on_submission.status_acknowledged? ||
-      depends_on_submission.status_resolved?
+    depends_on_submission.nil? || !depends_on_submission.undelivered?
   end
 
-  def record_attempt!(error: nil)
-    update!(
-      attempts: attempts + 1,
-      last_attempt_at: Time.current,
-      last_error: error,
-      next_retry_at: retryable? ? retry_delay.from_now : nil
-    )
+  def report_payload
+    Report::Payload.new(payload.presence || self.case.report_payload)
   end
 
-  def retry_delay
-    # Exponential backoff: 1m, 5m, 15m, 1h, 4h
-    delays = [ 1.minute, 5.minutes, 15.minutes, 1.hour, 4.hours ]
-    delays[[ attempts, delays.length - 1 ].min]
+  # Moves the submission forward on a sign of progress from the recipient.
+  # It never moves backward, and a resolution counts as the reply that
+  # acknowledges the report.
+  def progress!(stage)
+    acknowledge! if stage && may_acknowledge?
+    mark_resolved! if stage == :resolved && may_mark_resolved?
   end
 
-  def record_response!(status_code:, body:, headers: nil, reference: nil)
-    update!(
-      response_status_code: status_code,
-      response_body: body&.truncate(50_000),
-      response: headers || {},
-      submission_reference: reference
-    )
+  def start_attempt!
+    update!(attempts: attempts + 1, last_attempt_at: Time.current)
   end
 
-  # Build payload for this submission
-  def build_payload
-    report_case = self.case
+  # Records a failed attempt. Schedules the next one, or fails the
+  # submission once the attempts run out.
+  #
+  # @param retry_in [ActiveSupport::Duration, nil] wait the recipient asked for
+  def record_failure!(error, retry_in: nil)
+    if attempts < max_attempts
+      delay = retry_in || RETRY_DELAYS[(attempts - 1).clamp(0, RETRY_DELAYS.size - 1)]
+      update!(last_error: error, next_retry_at: delay.from_now)
+    else
+      update!(last_error: error, next_retry_at: nil)
+      fail!
+    end
+  end
 
-    {
-      domain: report_case.domain_name,
-      url: report_case.url_value,
-      classification: report_case.verdict_snapshot&.classification,
-      confidence: report_case.verdict_snapshot&.confidence_score,
-      sources: report_case.verdict_snapshot&.sources || [],
-      detected_at: report_case.verdict_snapshot&.created_at&.iso8601,
-      case_reference: report_case.case_number,
-      reporter: "phish.directory",
-      reporter_email: report_case.email_address
-    }.compact
+  # @param body [String, Hash, Array, nil] the recipient's response
+  def record_response!(status_code:, body:)
+    body = body.to_json unless body.nil? || body.is_a?(String)
+
+    update!(response_status_code: status_code, response_body: body&.truncate(50_000))
   end
 
   private
 
-  def compute_payload_hash
-    return unless payload.present?
-
-    self.payload_hash = Digest::SHA256.hexdigest(payload.to_json)
+  def update_case!
+    self.case.update_activity!
+    self.case.update_status_from_submissions!
   end
 end

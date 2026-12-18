@@ -54,17 +54,28 @@ end
 ```
 
 **Phishing Detection Flow**:
-1. API request → `Api::V1::Domain::DomainsController#check`
-2. Find or create `Phish::Domain` record
-3. `AggregatorService.check_domain` orchestrates multiple services
-4. Authoritative sources (Fish Fish, Sinking Yachts) override weighted scoring
-5. Rate-limited services schedule `PhishServiceRetryJob` for later
-6. `Verdict` record stores final classification
+Domains, URLs, emails and phone numbers are all "kinds", and every kind works the same way.
+1. API request → `Api::V1::ObservableChecks#check` (shared by the domain, url, email and phone controllers)
+2. `Model.find_or_create_for(value)`, then `record.enqueue_check` when the verdict is missing or older than 4 hours
+3. `PhishCheckJob(kind, id)` calls `record.check!`
+4. `Phish::AggregatorService#check(model, value)` asks the kind's `DEFAULT_SERVICES` at once, through `model.vendor_check_method`
+5. `Phish::Scoring` turns the answers into one verdict: authoritative sources (Fish Fish, Sinking Yachts) first, then the weighted vote
+6. `record.record_check!` stores the `Verdict`. An `unknown` result never replaces a real verdict
+7. Rate-limited vendors get a `PhishServiceRetryJob`, which calls `record.recheck!(service)`
+8. A phishing outcome calls `record.after_phishing_verdict` (webhooks, auto-reporting)
+
+**Kinds** (`app/models/concerns/phish/observable.rb`):
+- `Phish::Observable.kinds` maps the kind name ("domain", "url", "email", "phone_number") to its model.
+- Each model declares `observes :attribute, check_with: :vendor_method`, its `normalizes` rule and `valid_value?`.
+- `Model.normalize(value)` and `Model.valid_value?(value)` are the only normalization and validation. Controllers, jobs, feeds and the dashboard all use them.
+- `record.record_trusted_verdict!` is how a trusted source sets a verdict.
 
 **Service Layer** (`app/services/phish/`):
-- `BaseService`: Faraday HTTP client, error handling, rate limit tracking
-- Individual services extend BaseService: `GoogleSafeBrowsingService`, `VirustotalService`, etc.
-- `AggregatorService`: Orchestrates all services, weighted scoring, authoritative source logic
+- `BaseService`: Faraday client (`connection`), one error set (`ServiceError`, `RateLimitError`, `NotFoundError`, `AuthenticationError`), rate limits, credentials (`api_key!`) and `import_domain` for feeds
+- Vendor services extend BaseService and implement `check_domain`, `check_url`, `check_email` or `check_phone`
+- `ServiceFactory`: every vendor by name
+- `AggregatorService`: asks the vendors of a kind and scores the answers
+- `Scoring`: the scoring algorithm and its `scoring` credentials
 
 **IOK Detection** (`app/services/iok/`):
 Local phishing kit fingerprinting. Unlike the other services, `Phish::IokService`
@@ -118,20 +129,21 @@ app/
 │   ├── concerns/
 │   │   ├── public_identifiable.rb  # Prefixed public IDs
 │   │   ├── soft_deletable.rb       # Discard-based soft delete
-│   │   └── protectable.rb          # Protection system
+│   │   └── phish/observable.rb     # What every checked kind shares
 │   ├── user.rb             # AASM: active/suspended/deactivated
 │   ├── user/session.rb     # Encrypted session tokens
 │   ├── service.rb          # External services
 │   ├── service/            # Key, KeyUsage, Webhook
-│   ├── phish/              # Domain, Url, Verdict, Tld, Protection
+│   ├── phish/              # Domain, Url, Email, PhoneNumber, Tld, Protection
 │   └── verdict.rb          # Classifications: phishing/suspicious/clean/unknown/protected
 ├── services/
 │   └── phish/
 │       ├── base_service.rb         # HTTP client, error handling
 │       ├── aggregator_service.rb   # Multi-service orchestration
+│       ├── scoring.rb              # One verdict from many answers
 │       └── *_service.rb            # Individual detection services
 └── jobs/
-    ├── phish_*_job.rb      # Phishing check jobs
+    ├── phish_check_job.rb  # Checks one record of any kind
     ├── *_sync_job.rb       # Feed syncing jobs
     └── *_cleanup_job.rb    # Maintenance jobs
 ```
@@ -146,6 +158,8 @@ app/
 - `GET/POST /api/v1/domain/bulk` - Multiple domains (max 100)
 - `GET/POST /api/v1/url/check` - Single URL
 - `GET/POST /api/v1/url/bulk` - Multiple URLs (max 100)
+- `GET/POST /api/v1/email/check` and `/bulk` - Emails
+- `GET/POST /api/v1/phone/check` and `/bulk` - Phone numbers (E.164)
 - `GET /api/v1/user/me` - Current user
 
 ### Service Auth Required

@@ -54,8 +54,9 @@ class XarfController < ApplicationController
     end
 
     creator = Report::CaseCreationService.new(@result.record, @result.verdict)
+    reason = creator.decline_reason
 
-    case creator.decline_reason
+    case reason
     when nil
       @submitted_case = creator.create_case!
       flash.now[:notice] = "Report sent. We are notifying the registrar and hosting provider."
@@ -65,7 +66,7 @@ class XarfController < ApplicationController
       @submitted_case = creator.existing_case
       flash.now[:notice] = "This is already reported. We opened a case for it earlier."
     else
-      flash.now[:alert] = SUBMIT_DECLINED.fetch(creator.decline_reason)
+      flash.now[:alert] = SUBMIT_DECLINED.fetch(reason)
     end
 
     render :new

@@ -1,15 +1,8 @@
 # frozen_string_literal: true
 
 module Admin
-  class PhishEmailsController < BaseController
-    def index
-      @emails = Phish::Email.includes(:verdict)
-                            .order(created_at: :desc)
-                            .page(params[:page])
-    end
-
-    def show
-      @email = Phish::Email.find_by_public_id!(params[:id])
-    end
+  class PhishEmailsController < PhishRecordsController
+    manages Phish::Email, title: "Emails", singular: "email", plural: "emails",
+            columns: %w[Email Classification Confidence Attributes Last\ Checked]
   end
 end

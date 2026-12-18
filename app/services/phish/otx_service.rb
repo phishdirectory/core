@@ -50,15 +50,6 @@ module Phish
       api_key.present? && pulse_id.present?
     end
 
-    # Not a checking service - these return nil
-    def check_domain(_domain)
-      nil
-    end
-
-    def check_url(_url)
-      nil
-    end
-
     private
 
     def add_indicator(indicator, type:, role: "phishing")

@@ -4,13 +4,8 @@ module Api
   module V1
     module Identity
       class AuthController < BaseController
-        before_action :require_service!
-        before_action :check_identity_api_enabled!
-
-        # POST /api/v1/identity/authenticate
-        # Verify user credentials (email + password)
         def authenticate
-          email = params[:email]&.strip&.downcase
+          email = params[:email]
           password = params[:password]
 
           if email.blank? || password.blank?
@@ -32,21 +27,7 @@ module Api
             return render json: { authenticated: false }, status: :unauthorized
           end
 
-          render json: {
-            authenticated: true,
-            pd_id: user.pd_id,
-            public_id: user.public_id,
-            email: user.email,
-            access_level: user.access_level
-          }
-        end
-
-        private
-
-        def check_identity_api_enabled!
-          return if Flipper.enabled?(:identity_api_enabled)
-
-          render json: { error: "Identity API is not enabled" }, status: :service_unavailable
+          render json: { authenticated: true, **user.api_attributes(:pd_id, :public_id, :email, :access_level) }
         end
       end
     end

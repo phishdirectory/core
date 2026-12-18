@@ -42,8 +42,6 @@ module Phish
           submit_scan(normalized)
         end
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     def submit_scan(url)
@@ -68,8 +66,6 @@ module Phish
           }
         )
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     def get_scan_result(uuid)
@@ -80,15 +76,9 @@ module Phish
         response = get(conn, "result/#{uuid}/")
         parse_scan_result(response)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private
-
-    def credentials
-      Rails.application.credentials.urlscan || {}
-    end
 
     def authenticated_connection
       api_key = credentials[:api_key]

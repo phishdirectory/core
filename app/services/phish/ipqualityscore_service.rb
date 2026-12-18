@@ -34,69 +34,44 @@ module Phish
     MEDIUM_RISK_THRESHOLD = 75
     SUSPICIOUS_THRESHOLD = 50
 
-    # ===========================================
-    # Domain Checking
-    # ===========================================
-
     def check_domain(domain)
       normalized = normalize_domain(domain)
       log_info("Checking domain: #{normalized}")
 
-      api_key = credentials[:api_key]
-      raise AuthenticationError, "IPQualityScore API key not configured" unless api_key
+      api_key!
 
       with_rate_limit do
         conn = connection(base_url: URL_BASE_URL)
         response = get(conn, "#{api_key}/#{CGI.escape(normalized)}", url_request_params)
         parse_url_response(response, domain: normalized)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
-
-    # ===========================================
-    # URL Checking
-    # ===========================================
 
     def check_url(url)
       normalized = normalize_url(url)
       log_info("Checking URL: #{normalized}")
 
-      api_key = credentials[:api_key]
-      raise AuthenticationError, "IPQualityScore API key not configured" unless api_key
+      api_key!
 
       with_rate_limit do
         conn = connection(base_url: URL_BASE_URL)
         response = get(conn, "#{api_key}/#{CGI.escape(normalized)}", url_request_params)
         parse_url_response(response, url: normalized)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
-
-    # ===========================================
-    # Email Checking
-    # ===========================================
 
     def check_email(email)
       normalized = normalize_email(email)
       log_info("Checking email: #{normalized}")
 
-      api_key = credentials[:api_key]
-      raise AuthenticationError, "IPQualityScore API key not configured" unless api_key
+      api_key!
 
       with_rate_limit do
         conn = connection(base_url: EMAIL_BASE_URL)
         response = get(conn, "#{api_key}/#{CGI.escape(normalized)}", email_request_params)
         parse_email_response(response, normalized)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
-
-    # ===========================================
-    # Phone Number Checking
-    # ===========================================
 
     PHONE_BASE_URL = "https://ipqualityscore.com/api/json/phone"
 
@@ -104,27 +79,16 @@ module Phish
       normalized = normalize_phone(phone_number)
       log_info("Checking phone: #{normalized}")
 
-      api_key = credentials[:api_key]
-      raise AuthenticationError, "IPQualityScore API key not configured" unless api_key
+      api_key!
 
       with_rate_limit do
         conn = connection(base_url: PHONE_BASE_URL)
         response = get(conn, "#{api_key}/#{CGI.escape(normalized)}", phone_request_params)
         parse_phone_response(response, normalized)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private
-
-    def credentials
-      Rails.application.credentials.ipqualityscore || {}
-    end
-
-    # ===========================================
-    # Request Parameters
-    # ===========================================
 
     def url_request_params
       {
@@ -151,37 +115,11 @@ module Phish
       }
     end
 
-    # ===========================================
-    # Normalization
-    # ===========================================
-
-    def normalize_email(email)
-      email.to_s.strip.downcase
-    end
-
-    def normalize_phone(phone)
-      # Strip everything except + and digits, then ensure E.164 format
-      cleaned = phone.to_s.gsub(/[^\d+]/, "")
-      cleaned.start_with?("+") ? cleaned : "+#{cleaned}"
-    end
-
-    # ===========================================
-    # Response Parsing - URL/Domain
-    # ===========================================
-
     def parse_url_response(response, domain: nil, url: nil)
       response = ensure_hash_response(response)
       target = url || domain
 
-      # Check for API errors
-      if response["success"] == false
-        log_error("API error: #{response['message']}", StandardError.new(response.to_json))
-        return build_result(
-          verdict: "unknown",
-          confidence: 0.0,
-          details: { domain: domain, url: url, error: response["message"], source: "ipqualityscore" }
-        )
-      end
+      raise_api_error(response)
 
       risk_score = response["risk_score"].to_i
       is_phishing = response["phishing"] == true
@@ -191,10 +129,7 @@ module Phish
       is_parking = response["parking"] == true
       is_spamming = response["spamming"] == true
 
-      # Determine verdict based on risk score and flags
-      verdict = if is_phishing || is_malware || risk_score >= HIGH_RISK_THRESHOLD
-        "phishing"
-      elsif is_unsafe || is_spamming || risk_score >= MEDIUM_RISK_THRESHOLD
+      verdict = if is_phishing || is_malware || is_unsafe || is_spamming || risk_score >= MEDIUM_RISK_THRESHOLD
         "phishing"
       elsif is_suspicious || is_parking || risk_score >= SUSPICIOUS_THRESHOLD
         "suspicious"
@@ -244,22 +179,10 @@ module Phish
       )
     end
 
-    # ===========================================
-    # Response Parsing - Email
-    # ===========================================
-
     def parse_email_response(response, email)
       response = ensure_hash_response(response)
 
-      # Check for API errors
-      if response["success"] == false
-        log_error("API error: #{response['message']}", StandardError.new(response.to_json))
-        return build_result(
-          verdict: "unknown",
-          confidence: 0.0,
-          details: { email: email, error: response["message"], source: "ipqualityscore" }
-        )
-      end
+      raise_api_error(response)
 
       fraud_score = response["fraud_score"].to_i
       valid = response["valid"] == true
@@ -337,22 +260,10 @@ module Phish
       )
     end
 
-    # ===========================================
-    # Response Parsing - Phone
-    # ===========================================
-
     def parse_phone_response(response, phone_number)
       response = ensure_hash_response(response)
 
-      # Check for API errors
-      if response["success"] == false
-        log_error("API error: #{response['message']}", StandardError.new(response.to_json))
-        return build_result(
-          verdict: "unknown",
-          confidence: 0.0,
-          details: { phone_number: phone_number, error: response["message"], source: "ipqualityscore" }
-        )
-      end
+      raise_api_error(response)
 
       fraud_score = response["fraud_score"].to_i
       valid = response["valid"] == true
@@ -420,19 +331,12 @@ module Phish
       )
     end
 
-    # ===========================================
-    # Utilities
-    # ===========================================
+    # IPQualityScore reports a refused request (bad key, no credits) as a
+    # 200 with success: false. It is a failure, not an answer.
+    def raise_api_error(response)
+      return unless response["success"] == false
 
-    def ensure_hash_response(response)
-      return response if response.is_a?(Hash)
-
-      begin
-        JSON.parse(response.to_s)
-      rescue JSON::ParserError
-        log_error("Failed to parse response as JSON", StandardError.new(response.to_s.truncate(200)))
-        {}
-      end
+      raise ServiceError, "#{service_name} error: #{response['message']}"
     end
   end
 end

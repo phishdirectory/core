@@ -1,21 +1,20 @@
 <% content_for :title, "Report Cases" %>
 
-<header class="px-8 py-6 border-b border-surface-200/50 flex items-center justify-between bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
-  <div>
-    <h1 class="text-xl font-semibold text-surface-900">Report Cases</h1>
-    <p class="text-sm text-surface-500 mt-0.5"><%= Report::Case.count %> total cases</p>
-  </div>
-  <div class="flex items-center gap-3">
-    <%= form_with url: admin_report_cases_path, method: :get, class: "flex items-center gap-2" do |f| %>
-      <%= f.text_field :q, placeholder: "Search cases...", value: params[:q], class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 w-56" %>
-      <%= f.select :status, options_for_select([["All Statuses", ""], ["Pending", "pending"], ["Submitting", "submitting"], ["Awaiting Response", "awaiting_response"], ["Resolved", "resolved"], ["Escalated", "escalated"]], params[:status]), {}, class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 focus:outline-none focus:border-accent" %>
-      <%= f.submit "Filter", class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
-    <% end %>
-    <% if Report::Case.needs_manual_review.count > 0 %>
-      <%= link_to "#{Report::Case.needs_manual_review.count} Need Review", admin_report_cases_path(manual_review: true), class: "px-4 py-2 text-sm font-medium text-warning bg-warning/10 rounded-md hover:bg-warning/20 transition-colors" %>
-    <% end %>
-  </div>
-</header>
+<% actions = capture do %>
+  <%= form_with url: admin_report_cases_path, method: :get, class: "flex items-center gap-2" do |f| %>
+    <%= hidden_field_tag :manual_review, params[:manual_review] if params[:manual_review].present? %>
+    <%= f.text_field :q, placeholder: "Case number, domain or URL", value: params[:q], class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 w-56" %>
+    <%= f.select :status, options_for_select([ [ "All Statuses", "" ] ] + case_status_options, params[:status]), {}, class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 focus:outline-none focus:border-accent" %>
+    <%= f.submit "Filter", class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
+  <% end %>
+  <%= render "admin/shared/filter_toggle", param: :manual_review, label: "Needs Review",
+        icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" %>
+<% end %>
+<%= render "admin/shared/index_header",
+      title: "Report Cases",
+      subtitle: "#{number_with_delimiter(total_count(Report::Case))} total cases",
+      counts: [ { label: "need review", count: scope_count(Report::Case, :needs_manual_review), tone: :warning } ],
+      actions: actions %>
 
 <div class="p-8">
   <% if @cases.any? %>
@@ -39,21 +38,18 @@
                 <td class="px-5 py-3">
                   <div class="font-mono text-sm text-accent"><%= report_case.case_number %></div>
                   <% if report_case.requires_manual_review? %>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-warning/10 text-warning mt-1">Needs Review</span>
+                    <div class="mt-1"><%= render "shared/badge", label: "Needs Review", tone: :warning %></div>
                   <% end %>
                 </td>
                 <td class="px-5 py-3">
                   <div class="font-mono text-surface-800"><%= report_case.domain_name %></div>
                   <div class="text-xs text-surface-500"><%= report_case.reportable_type.demodulize %></div>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm font-mono">
-                  <%= (report_case.confidence_at_creation * 100).round(1) %>%
+                <td class="px-5 py-3">
+                  <%= render "shared/confidence", score: report_case.confidence_at_creation %>
                 </td>
                 <td class="px-5 py-3">
-                  <% status_colors = { "pending" => "bg-surface-300 text-surface-600", "submitting" => "bg-info/10 text-info", "awaiting_response" => "bg-warning/10 text-warning", "partially_resolved" => "bg-success/10 text-success", "resolved" => "bg-success/10 text-success", "escalated" => "bg-danger/10 text-danger" } %>
-                  <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium <%= status_colors[report_case.status] %>">
-                    <%= report_case.status.titleize %>
-                  </span>
+                  <%= case_status_badge(report_case) %>
                 </td>
                 <td class="px-5 py-3 text-surface-600 text-sm">
                   <%= report_case.submissions_count %> total
@@ -71,24 +67,10 @@
       </div>
     </div>
 
-    <% if @cases.respond_to?(:total_pages) && @cases.total_pages > 1 %>
-      <div class="mt-6 flex items-center justify-center gap-2">
-        <% if @cases.current_page > 1 %>
-          <%= link_to "&larr; Previous".html_safe, admin_report_cases_path(page: @cases.current_page - 1, q: params[:q], status: params[:status]), class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
-        <% end %>
-        <span class="px-4 py-2 text-sm text-surface-500">
-          Page <%= @cases.current_page %> of <%= @cases.total_pages %>
-        </span>
-        <% if @cases.current_page < @cases.total_pages %>
-          <%= link_to "Next &rarr;".html_safe, admin_report_cases_path(page: @cases.current_page + 1, q: params[:q], status: params[:status]), class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
-        <% end %>
-      </div>
-    <% end %>
+    <div class="mt-6"><%= render "shared/pagination", collection: @cases %></div>
   <% else %>
-    <div class="bg-surface-100 rounded-lg p-12 text-center">
-      <svg class="w-10 h-10 mx-auto text-surface-400 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-      <div class="text-sm font-medium text-surface-600 mb-1">No cases found</div>
-      <p class="text-xs text-surface-500">Cases will appear here when phishing is detected and auto-reporting is enabled.</p>
-    </div>
+    <%= render "admin/shared/empty_list", title: "No cases found",
+          filtered: %i[q status manual_review].any? { |name| params[name].present? },
+          empty: "Cases will appear here when phishing is detected and auto-reporting is enabled." %>
   <% end %>
 </div>

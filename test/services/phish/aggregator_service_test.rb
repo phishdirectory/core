@@ -34,19 +34,12 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     FakeService.new(name, error: error)
   end
 
-  # The constructor resolves symbols through ServiceFactory. Injecting the
-  # collaborators directly keeps these tests about the scoring algorithm.
-  #
-  # The scoring config is pinned too, so these assertions describe the
-  # algorithm rather than whatever per-service weights the credentials
-  # currently carry.
+  # The scoring config is pinned, so these assertions describe the algorithm
+  # rather than whatever per-service weights the credentials carry.
   SCORING = { min_confidence: 0.3, default_weight: 1.0, weights: {} }.freeze
 
   def aggregator(*fakes)
-    service = Phish::AggregatorService.new(services: [])
-    service.instance_variable_set(:@services, fakes)
-    service.instance_variable_set(:@scoring_config, SCORING)
-    service
+    Phish::AggregatorService.new(services: fakes, scoring: Phish::Scoring.new(SCORING))
   end
 
   # ===========================================
@@ -58,7 +51,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
       verdict_from("fish_fish", "phishing", 0.99),
       verdict_from("virustotal", "suspicious", 0.6),
       verdict_from("walshy", "phishing", 0.4)
-    ).check_domain("bad.com")
+    ).check(Phish::Domain, "bad.com")
 
     assert_equal "phishing", result[:verdict]
     assert_equal "fish_fish", result[:details][:authoritative_source]
@@ -70,7 +63,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
       verdict_from("sinking_yachts", "phishing", 0.5),
       verdict_from("virustotal", "clean", 0.95),
       verdict_from("walshy", "clean", 0.95)
-    ).check_domain("good.com")
+    ).check(Phish::Domain, "good.com")
 
     assert_equal "clean", result[:verdict]
     assert_nil result[:details][:authoritative_source]
@@ -80,7 +73,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     result = aggregator(
       verdict_from("virustotal", "phishing", 0.9),
       verdict_from("walshy", "phishing", 0.8)
-    ).check_domain("bad.com")
+    ).check(Phish::Domain, "bad.com")
 
     assert_equal "phishing", result[:verdict]
     assert result[:confidence] >= 0.3
@@ -90,7 +83,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     result = aggregator(
       verdict_from("virustotal", "clean", 0.9),
       verdict_from("walshy", "clean", 0.8)
-    ).check_domain("good.com")
+    ).check(Phish::Domain, "good.com")
 
     assert_equal "clean", result[:verdict]
   end
@@ -99,19 +92,48 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     result = aggregator(
       verdict_from("virustotal", "phishing", 0.8),
       verdict_from("walshy", "clean", 0.8)
-    ).check_domain("unclear.com")
+    ).check(Phish::Domain, "unclear.com")
 
     assert_equal "suspicious", result[:verdict]
   end
 
   test "results below the confidence threshold do not decide the verdict" do
     result = aggregator(
-      verdict_from("virustotal", "phishing", 0.1),
-      verdict_from("walshy", "clean", 0.1)
-    ).check_domain("noisy.com")
+      verdict_from("virustotal", "clean", 0.1),
+      verdict_from("walshy", "clean", 0.2)
+    ).check(Phish::Domain, "noisy.com")
 
     assert_equal "unknown", result[:verdict]
     assert_match(/confidence threshold/, result[:details][:reason])
+  end
+
+  test "a weak phishing answer that nothing outweighs makes the record suspicious" do
+    result = aggregator(
+      verdict_from("virustotal", "phishing", 0.1),
+      verdict_from("walshy", "clean", 0.1)
+    ).check(Phish::Domain, "noisy.com")
+
+    assert_equal "suspicious", result[:verdict]
+    assert_equal 0.1, result[:confidence]
+  end
+
+  test "a confident clean answer outweighs a weak phishing answer" do
+    result = aggregator(
+      verdict_from("virustotal", "phishing", 0.2),
+      verdict_from("walshy", "clean", 0.9)
+    ).check(Phish::Domain, "fine.com")
+
+    assert_equal "clean", result[:verdict]
+  end
+
+  test "a suspicious answer gives the suspicious verdict its confidence" do
+    result = aggregator(
+      verdict_from("virustotal", "suspicious", 0.6),
+      verdict_from("walshy", "clean", 0.2)
+    ).check(Phish::Domain, "odd.com")
+
+    assert_equal "suspicious", result[:verdict]
+    assert_equal 0.6, result[:confidence]
   end
 
   # ===========================================
@@ -127,7 +149,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
       failing("virustotal", NoMethodError.new("undefined method 'dig' for nil")),
       verdict_from("walshy", "phishing", 0.9),
       verdict_from("google_safe_browsing", "phishing", 0.9)
-    ).check_domain("bad.com")
+    ).check(Phish::Domain, "bad.com")
 
     assert_equal "phishing", result[:verdict],
                  "the two healthy services should still decide the verdict"
@@ -141,7 +163,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     result = aggregator(
       failing("virustotal", Phish::BaseService::ServiceError.new("upstream 502")),
       verdict_from("walshy", "clean", 0.9)
-    ).check_domain("good.com")
+    ).check(Phish::Domain, "good.com")
 
     assert_equal "clean", result[:verdict]
     assert_equal 1, result[:details][:failed_services].size
@@ -151,7 +173,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     result = aggregator(
       failing("virustotal", Phish::BaseService::ServiceError.new("upstream 502")),
       failing("walshy", NoMethodError.new("boom"))
-    ).check_domain("nobody-knows.com")
+    ).check(Phish::Domain, "nobody-knows.com")
 
     assert_equal "unknown", result[:verdict]
     assert result[:details][:all_services_failed],
@@ -160,7 +182,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
   end
 
   test "no services at all reports unknown without flagging a failure" do
-    result = aggregator.check_domain("nothing.com")
+    result = aggregator.check(Phish::Domain, "nothing.com")
 
     assert_equal "unknown", result[:verdict]
     assert_nil result[:details][:all_services_failed]
@@ -171,7 +193,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     result = aggregator(
       failing("virustotal", Phish::BaseService::RateLimitError.new("slow down", retry_after: 30)),
       verdict_from("walshy", "clean", 0.9)
-    ).check_domain("good.com")
+    ).check(Phish::Domain, "good.com")
 
     assert_equal "clean", result[:verdict]
     assert_nil result[:details][:failed_services]
@@ -193,7 +215,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
 
     result = aggregator(
       failing("virustotal", NoMethodError.new("should never be called"))
-    ).check_domain(domain)
+    ).check(Phish::Domain, domain)
 
     assert_equal "protected", result[:verdict]
     assert_equal 1.0, result[:confidence]
@@ -208,7 +230,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
       failing("virustotal", NoMethodError.new("boom")),
       verdict_from("walshy", "phishing", 0.9),
       verdict_from("google_safe_browsing", "phishing", 0.85)
-    ).check_url("https://bad.com/login")
+    ).check(Phish::Url, "https://bad.com/login")
 
     assert_equal "phishing", result[:verdict]
     assert_equal 1, result[:details][:failed_services].size
@@ -241,7 +263,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
       )
     end
 
-    elapsed = Benchmark.realtime { aggregator(*slow).check_domain("slow.com") }
+    elapsed = Benchmark.realtime { aggregator(*slow).check(Phish::Domain, "slow.com") }
 
     assert_operator elapsed, :<, 0.75,
                     "three 0.3s services should overlap, not sum to 0.9s"
@@ -256,7 +278,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
       )
     end
 
-    result = aggregator(*slow).check_domain("slow.com")
+    result = aggregator(*slow).check(Phish::Domain, "slow.com")
 
     assert_equal "phishing", result[:verdict]
     assert_equal 3, result[:details][:services_checked]
@@ -267,7 +289,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
       SlowService.new("slow", delay: 0.05,
                       result: { service: "slow", verdict: "clean", confidence: 0.9, details: {} }),
       failing("boom", NoMethodError.new("bang"))
-    ).check_domain("mixed.com")
+    ).check(Phish::Domain, "mixed.com")
 
     assert_equal "clean", result[:verdict]
     assert_equal 1, result[:details][:failed_services].size
@@ -283,7 +305,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
       verdict_from("virustotal", "clean", 0.95),
       verdict_from("google_safe_browsing", "clean", 0.95),
       verdict_from("walshy", "clean", 0.95)
-    ).check_domain("contested.com")
+    ).check(Phish::Domain, "contested.com")
 
     assert_nil result[:details][:authoritative_source],
                "one stale list entry should not override every other source"
@@ -295,7 +317,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
       verdict_from("fish_fish", "phishing", 0.99),
       verdict_from("sinking_yachts", "phishing", 0.95),
       verdict_from("virustotal", "clean", 0.95)
-    ).check_domain("corroborated.com")
+    ).check(Phish::Domain, "corroborated.com")
 
     assert_equal "phishing", result[:verdict]
     assert_equal "fish_fish", result[:details][:authoritative_source]
@@ -305,7 +327,7 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     result = aggregator(
       verdict_from("fish_fish", "phishing", 0.99),
       verdict_from("virustotal", "suspicious", 0.5)
-    ).check_domain("uncontested.com")
+    ).check(Phish::Domain, "uncontested.com")
 
     assert_equal "phishing", result[:verdict]
     assert_equal "fish_fish", result[:details][:authoritative_source]
@@ -315,8 +337,114 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     result = aggregator(
       verdict_from("fish_fish", "phishing", 0.99),
       verdict_from("virustotal", "clean", 0.1)
-    ).check_domain("weak.com")
+    ).check(Phish::Domain, "weak.com")
 
     assert_equal "phishing", result[:verdict]
+  end
+
+  # ===========================================
+  # Kinds
+  # ===========================================
+
+  class FakeEmailService
+    def service_name = "ipqualityscore"
+
+    def check_email(_value)
+      { service: "ipqualityscore", verdict: "phishing", confidence: 0.9, details: { disposable: true, fraud_score: 90 } }
+    end
+  end
+
+  test "an email is scored by the same algorithm and keeps the attributes its vendors found" do
+    result = aggregator(FakeEmailService.new).check(Phish::Email, " Bad@Example.COM ")
+
+    assert_equal "phishing", result[:verdict]
+    assert_equal "bad@example.com", result[:details][:email]
+    assert_equal true, result[:details][:attributes][:disposable]
+  end
+
+  class FakeSingleVendor
+    def initialize(verdict, confidence)
+      @answer = { service: "ipqualityscore", verdict: verdict, confidence: confidence, details: {} }
+    end
+
+    def service_name = "ipqualityscore"
+    def check_email(_value) = @answer
+    def check_phone(_value) = @answer
+  end
+
+  # Emails and phone numbers have one vendor, so its weak warnings are all
+  # there is to go on.
+  [ [ Phish::Email, "someone@example.com" ], [ Phish::PhoneNumber, "+15555550123" ] ].each do |model, value|
+    test "a lone weak #{model.kind} warning is suspicious at the vendor's confidence" do
+      { [ "suspicious", 0.0 ] => 0.0, [ "phishing", 0.2 ] => 0.2, [ "suspicious", 0.5 ] => 0.5 }.each do |(verdict, confidence), expected|
+        result = aggregator(FakeSingleVendor.new(verdict, confidence)).check(model, value)
+
+        assert_equal "suspicious", result[:verdict], "#{verdict} at #{confidence}"
+        assert_equal expected, result[:confidence], "#{verdict} at #{confidence}"
+      end
+    end
+
+    test "a lone confident #{model.kind} answer decides" do
+      assert_equal "phishing", aggregator(FakeSingleVendor.new("phishing", 0.8)).check(model, value)[:verdict]
+      assert_equal "clean", aggregator(FakeSingleVendor.new("clean", 0.9)).check(model, value)[:verdict]
+    end
+  end
+
+  test "a vendor that does not understand a kind is not asked about it" do
+    result = aggregator(FakeEmailService.new).check(Phish::Domain, "example.com")
+
+    assert_equal "No services returned results", result[:details][:reason]
+    assert_nil result[:details][:failed_services]
+  end
+
+  test "each kind has its own default vendors" do
+    assert_includes Phish::AggregatorService::DEFAULT_SERVICES.fetch("url"), :virustotal
+    assert_equal %i[ipqualityscore], Phish::AggregatorService::DEFAULT_SERVICES.fetch("phone_number")
+  end
+
+  # ===========================================
+  # Recheck
+  # ===========================================
+
+  test "a recheck scores the new answer together with the stored ones" do
+    service = verdict_from("virustotal", "phishing", 0.9)
+    previous = [
+      { service: "walshy", verdict: "phishing", confidence: 0.8 },
+      { service: "virustotal", verdict: "clean", confidence: 0.9 }
+    ]
+
+    result = Phish::AggregatorService.new(scoring: Phish::Scoring.new(SCORING)).then do |agg|
+      Phish::ServiceFactory.stub(:build, service) do
+        agg.recheck(Phish::Domain, "bad.com", "virustotal", previous_results: previous)
+      end
+    end
+
+    assert_equal "phishing", result[:verdict]
+    assert_equal %w[walshy virustotal], result[:details][:service_results].map { |r| r[:service] }
+    assert_equal "virustotal", result[:details][:retried_service]
+  end
+
+  test "a recheck with nothing new to say changes nothing" do
+    service = FakeService.new("virustotal", result: nil)
+
+    result = Phish::ServiceFactory.stub(:build, service) do
+      Phish::AggregatorService.new.recheck(Phish::Domain, "quiet.com", "virustotal", previous_results: [])
+    end
+
+    assert_nil result
+  end
+
+  test "a vendor that does not answer in time counts as failed" do
+    hung = FakeService.new("walshy")
+    hung.define_singleton_method(:check_domain) { |_value| sleep 5 }
+    original = Phish::AggregatorService::OVERALL_TIMEOUT
+    silence_warnings { Phish::AggregatorService.const_set(:OVERALL_TIMEOUT, 0.2) }
+
+    result = aggregator(hung).check(Phish::Domain, "hung.com")
+
+    assert result[:details][:all_services_failed]
+    assert_equal "Timeout", result[:details][:failed_services].first[:error]
+  ensure
+    silence_warnings { Phish::AggregatorService.const_set(:OVERALL_TIMEOUT, original) }
   end
 end

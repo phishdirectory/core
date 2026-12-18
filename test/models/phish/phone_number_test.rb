@@ -58,34 +58,18 @@ class Phish::PhoneNumberTest < ActiveSupport::TestCase
     end
   end
 
-  test "type helper methods work correctly" do
-    phone = Phish::PhoneNumber.new(phone_number: "+14155551234")
-
-    phone.phone_type = "mobile"
-    assert phone.mobile?
-    assert_not phone.voip?
-
-    phone.phone_type = "voip"
-    assert phone.voip?
-    assert_not phone.mobile?
-
-    phone.phone_type = "toll_free"
-    assert phone.toll_free?
-  end
-
   test "check status helpers work correctly" do
     phone = Phish::PhoneNumber.create!(phone_number: "+14155551234")
 
     assert_not phone.checked?
-    assert phone.needs_check?
+    assert phone.stale?
 
     phone.update!(last_checked_at: Time.current)
     assert phone.checked?
-    assert_not phone.needs_check?
+    assert_not phone.stale?
 
-    phone.update!(last_checked_at: 25.hours.ago)
+    phone.update!(last_checked_at: 5.hours.ago)
     assert phone.stale?
-    assert phone.needs_check?
   end
 
   test "touch_last_seen! updates last_seen_at" do
@@ -97,13 +81,12 @@ class Phish::PhoneNumberTest < ActiveSupport::TestCase
     assert_in_delta Time.current, phone.last_seen_at, 1.second
   end
 
-  test "update_verdict! sets verdict and last_checked_at" do
+  test "record_check! sets verdict and last_checked_at" do
     phone = Phish::PhoneNumber.create!(phone_number: "+14155551234")
-    verdict = Verdict.create!(classification: "phishing", confidence_score: 0.9)
 
-    phone.update_verdict!(verdict)
+    phone.record_check!(verdict: "phishing", confidence: 0.9, details: {})
 
-    assert_equal verdict, phone.verdict
+    assert_equal "phishing", phone.verdict.classification
     assert_not_nil phone.last_checked_at
   end
 
@@ -113,23 +96,10 @@ class Phish::PhoneNumberTest < ActiveSupport::TestCase
     phone.update!(verdict: verdict)
 
     assert phone.phishing?
-    assert phone.dangerous?
     assert_not phone.clean?
-    assert_not phone.safe?
     assert_equal 0.9, phone.confidence_score
   end
 
-  test "scopes filter correctly" do
-    checked = Phish::PhoneNumber.create!(phone_number: "+14155551234", last_checked_at: Time.current)
-    unchecked = Phish::PhoneNumber.create!(phone_number: "+14155555678")
-    stale = Phish::PhoneNumber.create!(phone_number: "+14155559999", last_checked_at: 25.hours.ago)
-
-    assert_includes Phish::PhoneNumber.checked, checked
-    assert_includes Phish::PhoneNumber.unchecked, unchecked
-    assert_includes Phish::PhoneNumber.stale, stale
-    assert_includes Phish::PhoneNumber.needs_check, unchecked
-    assert_includes Phish::PhoneNumber.needs_check, stale
-  end
 
   test "carrier association with counter_cache" do
     carrier = Phish::Carrier.create!(name: "Test Carrier")
@@ -154,44 +124,57 @@ class Phish::PhoneNumberTest < ActiveSupport::TestCase
 
     assert phone.discarded?
     assert_not_includes Phish::PhoneNumber.kept, phone
-    # Need to use with_discarded to bypass default scope
     assert_includes Phish::PhoneNumber.with_discarded.discarded, phone
   end
 
-  test "class method find_or_create_for_check creates new record" do
-    # Create a unique number that definitely doesn't exist
+  test "class method find_or_create_for creates new record" do
     loop do
       @unique_number = "+1#{SecureRandom.random_number(9_000_000) + 1_000_000}"
-      normalized = Phish::PhoneNumber.normalize_phone_number(@unique_number)
+      normalized = Phish::PhoneNumber.normalize(@unique_number)
       break unless Phish::PhoneNumber.exists?(phone_number: normalized)
     end
 
     assert_difference "Phish::PhoneNumber.count", 1 do
-      phone = Phish::PhoneNumber.find_or_create_for_check(@unique_number)
-      normalized = Phish::PhoneNumber.normalize_phone_number(@unique_number)
+      phone = Phish::PhoneNumber.find_or_create_for(@unique_number)
+      normalized = Phish::PhoneNumber.normalize(@unique_number)
       assert_equal normalized, phone.phone_number
     end
   end
 
-  test "class method normalize_phone_number" do
-    assert_equal "+14155551234", Phish::PhoneNumber.normalize_phone_number("+1 (415) 555-1234")
-    assert_equal "+442071234567", Phish::PhoneNumber.normalize_phone_number("+44 20 7123 4567")
+  test "class method normalize" do
+    assert_equal "+14155551234", Phish::PhoneNumber.normalize("+1 (415) 555-1234")
+    assert_equal "+442071234567", Phish::PhoneNumber.normalize("+44 20 7123 4567")
   end
 
-  test "class method valid_e164?" do
-    assert Phish::PhoneNumber.valid_e164?("+14155551234")
-    assert Phish::PhoneNumber.valid_e164?("+442071234567")
-    assert_not Phish::PhoneNumber.valid_e164?("4155551234")
-    assert_not Phish::PhoneNumber.valid_e164?("+0123456789")
-    assert_not Phish::PhoneNumber.valid_e164?("")
-    assert_not Phish::PhoneNumber.valid_e164?(nil)
+  test "class method valid_value?" do
+    assert Phish::PhoneNumber.valid_value?("+14155551234")
+    assert Phish::PhoneNumber.valid_value?("+442071234567")
+    assert_not Phish::PhoneNumber.valid_value?("4155551234")
+    assert_not Phish::PhoneNumber.valid_value?("+0123456789")
+    assert_not Phish::PhoneNumber.valid_value?("")
+    assert_not Phish::PhoneNumber.valid_value?(nil)
   end
 
-  test "parsed phone helpers" do
+  test "a vendor's line type is stored in our own vocabulary" do
+    results = [ { service: "ipqualityscore", details: { line_type: "Toll Free", country: "US" } } ]
+
+    assert_equal "toll_free", Phish::PhoneNumber.attributes_from_check(results)[:phone_type]
+  end
+
+  test "a check links the carrier the vendor named" do
     phone = Phish::PhoneNumber.create!(phone_number: "+14155551234")
+    results = [ { service: "ipqualityscore", details: { carrier: "Example Wireless", line_type: "Wireless" } } ]
 
-    assert phone.valid_phone?
-    assert_match(/\d{3}.*\d{3}.*\d{4}/, phone.national_format)
-    assert_match(/\+1.*\d{3}.*\d{3}.*\d{4}/, phone.international_format)
+    phone.record_check!(verdict: "clean", confidence: 0.8,
+                        details: { attributes: Phish::PhoneNumber.attributes_from_check(results) })
+
+    assert_equal "Example Wireless", phone.reload.carrier&.name
+    assert_equal 1, phone.carrier.reload.phone_numbers_count
+  end
+
+  test "a check without a carrier links none" do
+    results = [ { service: "ipqualityscore", details: { line_type: "Wireless" } } ]
+
+    assert_not Phish::PhoneNumber.attributes_from_check(results).key?(:carrier_id)
   end
 end

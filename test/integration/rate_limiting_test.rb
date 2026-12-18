@@ -14,6 +14,12 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
   CLIENT_IP = "203.0.113.10"
 
   setup do
+    # Rack::Attack counts in fixed windows that start at multiples of the
+    # period, so requests that cross a boundary land in two buckets and never
+    # reach the limit. Start every test at the top of an hour, which is a
+    # boundary of every period below.
+    travel_to Time.zone.at((Time.now.to_i / 1.hour.to_i + 1) * 1.hour.to_i)
+
     # The suite runs on a null store, which cannot count. Rack::Attack holds
     # its own handle on the store, so both have to be swapped.
     @original_rails_cache = Rails.cache
@@ -123,6 +129,17 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
                     "per-key buckets do not bound an attacker who sends a new bogus key each time"
   end
 
+  test "api key buckets are named by a digest of the key, not the key" do
+    plaintext_key = @user.user_api_keys.create!(name: "Test Key").plaintext_key
+
+    get api_v1_domain_check_path, params: { domain: "x.com" },
+                                  headers: from.merge(api_headers(api_key: plaintext_key))
+
+    keys = Rails.cache.instance_variable_get(:@data).keys
+    assert keys.any? { |key| key.include?(SecretDigest.call(plaintext_key)) }
+    assert keys.none? { |key| key.include?(plaintext_key) }
+  end
+
   # ===========================================
   # The store
   # ===========================================
@@ -130,5 +147,12 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
   test "the throttle store is the shared cache, not a per-process one" do
     assert_not_instance_of ActiveSupport::Cache::MemoryStore, @original_attack_store,
                            "an in-process store multiplies every limit by the worker count"
+  end
+
+  test "every throttled path is a real POST route" do
+    Rack::Attack::THROTTLED_POST_PATHS.each do |path|
+      route = Rails.application.routes.recognize_path(path, method: :post)
+      assert route[:controller].present?, "#{path} matches no POST route"
+    end
   end
 end

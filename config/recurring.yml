@@ -13,7 +13,7 @@ clear_solid_queue_finished_jobs:
   command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
   schedule: every hour at minute 12
 
-# Sync FishFish domain list weekly
+# FishFish domain list
 fishfish_sync:
   class: FishFishSyncJob
   queue: maintenance
@@ -23,7 +23,7 @@ session_cleanup:
   class: SessionCleanupJob
   schedule: every 1 hour
 
-# Unverified account cleanup - remove stale signups
+# Remove stale unverified signups
 unverified_cleanup:
   class: CleanupUnverifiedAccountsJob
   schedule: every 6 hours
@@ -35,35 +35,33 @@ api_request_prune:
   queue: maintenance
   schedule: every day at 4:15am
 
-# Heartbeat for monitoring
 heartbeat:
   class: HeartbeatJob
   schedule: every 5 minutes
 
-# Batch API metrics for analytics
 api_metrics_batch:
   class: ApiMetricsBatchJob
   schedule: every 15 minutes
 
-# Domain availability checks - check if domains are still active
+# Check if tracked domains are still active
 domain_availability_check:
   class: DomainAvailabilityCheckJob
   queue: maintenance
   schedule: every hour at minute 30
 
-# Sync TLD support data from CleanDNS API
+# TLD support data from CleanDNS
 cleandns_tld_sync:
   class: CleandnsTldSyncJob
   queue: maintenance
   schedule: every day at 3am
 
-# Sinking Yachts - poll every 10 minutes for near-real-time updates
+# Sinking Yachts: frequent poll for near-real-time updates
 sinking_yachts_sync:
   class: SinkingYachtsSyncJob
   queue: maintenance
   schedule: every 10 minutes
 
-# Sinking Yachts - full sync weekly (catch any missed updates)
+# Sinking Yachts: full sync to catch any missed updates
 sinking_yachts_full_sync:
   class: SinkingYachtsSyncJob
   queue: maintenance
@@ -71,25 +69,25 @@ sinking_yachts_full_sync:
     - full_sync: true
   schedule: every sunday at 4am
 
-# OpenPhish - sync every 12 hours (matches feed update frequency)
+# OpenPhish: every 12 hours matches the feed's update frequency
 openphish_sync:
   class: OpenphishSyncJob
   queue: maintenance
   schedule: every 12 hours at minute 15
 
-# Reddit - scrape phishing subreddits every 6 hours
+# Scrape phishing subreddits
 reddit_sync:
   class: RedditSyncJob
   queue: maintenance
   schedule: every 6 hours at minute 45
 
-# IOK indicators - sync the phish-report/IOK rule corpus daily
+# IOK rule corpus from phish-report/IOK
 iok_sync:
   class: IokSyncJob
   queue: maintenance
   schedule: every day at 5:20am
 
-# PhishDestroy - sync destroylist every 6 hours
+# PhishDestroy destroylist
 phishdestroy_sync:
   class: PhishdestroySyncJob
   queue: maintenance
@@ -101,7 +99,7 @@ digitalocean_range_sync:
   queue: maintenance
   schedule: every sunday at 5am
 
-# Blazer checks - run scheduled query checks
+# Blazer scheduled query checks
 blazer_run_checks_5_minutes:
   command: "Blazer.run_checks(schedule: '5 minutes')"
   schedule: every 5 minutes

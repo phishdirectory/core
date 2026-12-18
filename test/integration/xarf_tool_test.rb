@@ -17,10 +17,14 @@ class XarfToolTest < ActionDispatch::IntegrationTest
   # The check calls external threat intelligence services synchronously. Tests
   # that are about the page, not the lookup, stub them out.
   def with_lookups_stubbed(&block)
-    noop = ->(record) { record }
-    VerdictService.stub(:check_domain!, noop) do
-      VerdictService.stub(:check_url!, noop, &block)
-    end
+    with_aggregator(->(_model, _value) { { verdict: "unknown", confidence: 0.0, details: {} } }, &block)
+  end
+
+  # Stands in for Phish::AggregatorService: answers every check with the lambda.
+  def with_aggregator(answer, &block)
+    aggregator = Object.new
+    aggregator.define_singleton_method(:check) { |model, value| answer.call(model, value) }
+    Phish::AggregatorService.stub(:new, aggregator, &block)
   end
 
   # Opening a case looks up WHOIS/RDAP for the domain, which is a real network
@@ -140,7 +144,7 @@ class XarfToolTest < ActionDispatch::IntegrationTest
   test "a source outage is reported as an outage, not as a verdict" do
     record = Phish::Url.find_or_create_by_natural_key!(url: "https://down-#{SecureRandom.hex(4)}.example.com/")
 
-    VerdictService.stub(:check_url!, ->(_r) { raise StandardError, "upstream is down" }) do
+    with_aggregator(->(_model, _value) { { verdict: "unknown", confidence: 0.0, details: { all_services_failed: true } } }) do
       post xarf_path, params: { type: "url", value: record.url }
     end
 
@@ -150,7 +154,7 @@ class XarfToolTest < ActionDispatch::IntegrationTest
   end
 
   test "an unparseable value is rejected without touching any source" do
-    VerdictService.stub(:check_url!, ->(_r) { raise "should not be called" }) do
+    with_aggregator(->(_model, _value) { raise "should not be called" }) do
       post xarf_path, params: { type: "url", value: "not a url at all" }
     end
 

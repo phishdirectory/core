@@ -62,6 +62,29 @@ class SamlIdpTest < ActionDispatch::IntegrationTest
     assert_equal "Invalid SAML request", response.body
   end
 
+  test "a LogoutRequest whose signature does not verify is a logged client error" do
+    tampered = Object.new
+    def tampered.logout_request? = true
+    def tampered.valid? = raise(SamlIdp::XMLSecurity::SignedDocument::ValidationError, "Digest mismatch")
+
+    log = StringIO.new
+    SamlIdp::Request.stub(:from_deflated_request, tampered) do
+      with_logger(Logger.new(log)) { post saml_logout_path, params: { SAMLRequest: encoded_logout_request } }
+    end
+
+    assert_response :bad_request
+    assert_includes log.string, "could not decode LogoutRequest"
+  end
+
+  test "a bug while reading a LogoutRequest is not hidden as a bad request" do
+    broken = Object.new
+    def broken.logout_request? = raise(NoMethodError, "bug")
+
+    SamlIdp::Request.stub(:from_deflated_request, broken) do
+      assert_raises(NoMethodError) { post saml_logout_path, params: { SAMLRequest: encoded_logout_request } }
+    end
+  end
+
   test "a LogoutRequest sent to the auth endpoint is rejected" do
     get saml_auth_path(SAMLRequest: encoded_logout_request)
 
@@ -163,6 +186,48 @@ class SamlIdpTest < ActionDispatch::IntegrationTest
     assert_equal @user.pd_id, asserted_attribute("pd_id")
     assert_equal "Sam", asserted_attribute("first_name")
     assert_equal "Ell", asserted_attribute("last_name")
+  end
+
+  test "a custom attribute is sent only when its source is allowlisted" do
+    @service_provider.update!(attribute_statement: {
+      "handle" => "username",
+      "digest" => "password_digest",
+      "wipe" => "destroy"
+    })
+
+    attributes = @service_provider.attributes_for(@user)
+
+    assert_equal @user.username, attributes["handle"]
+    assert_not attributes.key?("digest")
+    assert_not attributes.key?("wipe")
+    assert User.exists?(@user.id)
+  end
+
+  test "a dropped custom attribute is logged with its provider" do
+    @service_provider.update!(attribute_statement: { "digest" => "password_digest" })
+    log = StringIO.new
+    logger = ActiveSupport::Logger.new(log)
+
+    Rails.stub(:logger, logger) { @service_provider.attributes_for(@user) }
+
+    assert_match(/Example SP .*dropped attribute digest: source "password_digest"/, log.string)
+  end
+
+  test "identity attributes the old open lookup sent are still allowlisted" do
+    @service_provider.update!(attribute_statement: { "uid" => "id", "verified" => "email_verified" })
+    @user.update!(email_verified: true)
+
+    attributes = @service_provider.attributes_for(@user)
+
+    assert_equal @user.id, attributes["uid"]
+    assert_equal true, attributes["verified"]
+  end
+
+  test "a disabled provider is not usable" do
+    assert_equal @service_provider, Saml::ServiceProvider.find_usable(ENTITY_ID)
+
+    @service_provider.update!(enabled: false)
+    assert_nil Saml::ServiceProvider.find_usable(ENTITY_ID)
   end
 
   test "the response refers back to the request it answers" do
@@ -411,5 +476,13 @@ class SamlIdpTest < ActionDispatch::IntegrationTest
     doc = saml_response_document
     attribute = doc.at_xpath("//saml:Attribute[@FriendlyName='#{friendly_name}']", saml: assertion_namespace)
     attribute&.at_xpath("saml:AttributeValue", saml: assertion_namespace)&.content
+  end
+
+  def with_logger(logger)
+    original = Rails.logger
+    Rails.logger = logger
+    yield
+  ensure
+    Rails.logger = original
   end
 end

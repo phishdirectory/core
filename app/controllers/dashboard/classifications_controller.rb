@@ -5,6 +5,9 @@ module Dashboard
     before_action :require_trusted!
     before_action :set_classifiable, only: [ :show, :create, :mark_clean, :skip ]
 
+    # Scam categories exist for web content only.
+    CLASSIFIABLE_KINDS = %w[domain url].freeze
+
     # GET /dashboard/classifications
     # Shows the classification queue for the current user
     def index
@@ -112,23 +115,18 @@ module Dashboard
       type = params[:type]
       id = params[:id]
 
-      @classifiable = case type
-      when "domain"
-        Phish::Domain.find_by_public_id!(id)
-      when "url"
-        Phish::Url.find_by_public_id!(id)
-      else
+      unless CLASSIFIABLE_KINDS.include?(type)
         raise ActiveRecord::RecordNotFound, "Unknown classifiable type: #{type}"
       end
+
+      @classifiable = Phish::Observable.kind(type).find_by_public_id!(id)
     end
 
-    def classification_queue
-      # Get both domains and URLs that need classification
-      domains = Phish::Domain.classification_queue_for(current_user, limit: 5)
-      urls = Phish::Url.classification_queue_for(current_user, limit: 5)
+    def classifiable_models = CLASSIFIABLE_KINDS.map { |kind| Phish::Observable.kind(kind) }
 
-      # Combine and sort by created_at
-      (domains.to_a + urls.to_a).sort_by(&:created_at).first(10)
+    def classification_queue
+      classifiable_models.flat_map { |model| model.classification_queue_for(current_user, limit: 5).to_a }
+                         .sort_by(&:created_at).first(10)
     end
 
     def classification_stats
@@ -140,19 +138,15 @@ module Dashboard
       }
     end
 
+    # Domains come before URLs.
     def next_item
-      # Get the next item from the queue (prioritize domains, then URLs)
-      domain = Phish::Domain.classification_queue_for(current_user, limit: 1).first
-      return domain if domain
-
-      Phish::Url.classification_queue_for(current_user, limit: 1).first
+      classifiable_models.lazy.filter_map { |model| model.classification_queue_for(current_user, limit: 1).first }.first
     end
 
     def next_or_index
       item = next_item
       if item
-        type = item.is_a?(Phish::Domain) ? "domain" : "url"
-        dashboard_classification_path(type: type, id: item.public_id)
+        dashboard_classification_path(type: item.class.kind, id: item.public_id)
       else
         dashboard_classifications_path
       end

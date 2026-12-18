@@ -1,0 +1,15 @@
+<%= render "admin/shared/field", label: "Public ID" do %>
+  <code class="text-xs text-surface-600 font-mono break-all"><%= record.public_id %></code>
+<% end %>
+<%= render "admin/shared/field", label: "First Seen", value: record.created_at.strftime("%B %d, %Y at %I:%M %p") %>
+<%= render "admin/shared/field", label: "Last Checked",
+      value: record.last_checked_at ? record.last_checked_at.strftime("%B %d, %Y at %I:%M %p") : "Never" %>
+<%= render "admin/shared/field", label: "Status" do %>
+  <% if record.stale? %>
+    <%= render "shared/badge", label: "Stale", tone: :warning %>
+  <% elsif record.checked? %>
+    <%= render "shared/badge", label: "Current", tone: :success %>
+  <% else %>
+    <%= render "shared/badge", label: "Unchecked", tone: :neutral %>
+  <% end %>
+<% end %>

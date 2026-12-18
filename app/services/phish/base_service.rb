@@ -1,20 +1,18 @@
 # frozen_string_literal: true
 
-require "faraday"
-
 module Phish
-  # Base service for all phishing detection services
-  # Provides common HTTP client functionality using Faraday
-  #
-  # Subclasses should:
-  # 1. Include RateLimitable and define their rate limits
-  # 2. Wrap API calls in with_rate_limit blocks
-  #
+  # What every vendor integration shares: an HTTP client with sane timeouts and
+  # certificate handling, one error vocabulary, rate limiting and credentials.
+  # A vendor implements check_domain, check_url, check_email or check_phone for
+  # the kinds it understands and answers with #build_result.
   class BaseService
     include RateLimitable
 
     class ServiceError < StandardError; end
     class TimeoutError < ServiceError; end
+    class AuthenticationError < ServiceError; end
+    # The vendor has no record of the value, which is an answer rather than a failure.
+    class NotFoundError < ServiceError; end
     class RateLimitError < ServiceError
       attr_reader :retry_after
 
@@ -23,20 +21,6 @@ module Phish
         super(message)
       end
     end
-    class AuthenticationError < ServiceError; end
-
-    DEFAULT_TIMEOUT = 30
-    DEFAULT_OPEN_TIMEOUT = 10
-
-    # Request body encodings #connection knows how to install
-    REQUEST_ENCODINGS = %i[json url_encoded].freeze
-
-    # Built once. OpenSSL 3 turns on CRL checking by default and the
-    # distribution points are frequently unreachable, which turns a working
-    # certificate into a connection failure. Peer verification stays on.
-    def self.certificate_store
-      @certificate_store ||= OpenSSL::X509::Store.new.tap(&:set_default_paths)
-    end
 
     attr_reader :logger
 
@@ -44,79 +28,22 @@ module Phish
       @logger = logger
     end
 
-    # Subclasses must implement this method
-    def check_domain(_domain)
-      raise NotImplementedError, "Subclasses must implement #check_domain"
-    end
-
-    # Subclasses must implement this method
-    def check_url(_url)
-      raise NotImplementedError, "Subclasses must implement #check_url"
-    end
-
-    # Service name for logging and metrics
     def service_name
       self.class.name.demodulize.underscore.sub("_service", "")
     end
 
     protected
 
-    # Create a Faraday connection with standard configuration
-    #
-    # @param request_encoding [Symbol] How request bodies are encoded, :json or
-    #   :url_encoded. Most vendors take JSON, but some (Hybrid Analysis) only
-    #   accept application/x-www-form-urlencoded and answer a JSON body with a
-    #   400 error.
-    def connection(base_url:, timeout: DEFAULT_TIMEOUT, headers: {}, request_encoding: :json)
-      unless REQUEST_ENCODINGS.include?(request_encoding)
-        raise ArgumentError, "Unsupported request encoding: #{request_encoding}"
-      end
+    def connection(base_url: nil, **options) = HttpClient.connection(base_url: base_url, **options)
 
-      Faraday.new(url: base_url) do |conn|
-        conn.options.timeout = timeout
-        conn.options.open_timeout = DEFAULT_OPEN_TIMEOUT
-
-        # Set standard headers
-        conn.headers["User-Agent"] = user_agent
-        conn.headers["Accept"] = "application/json"
-        headers.each { |key, value| conn.headers[key] = value }
-
-        # Request middleware
-        conn.request request_encoding
-
-        # Response middleware
-        conn.response :json, content_type: /\bjson$/
-        conn.response :raise_error
-
-        # Certificate verification is configured per connection here rather
-        # than by patching Net::HTTP globally, which is what
-        # config/initializers/ssl_crl_fix.rb used to do for every HTTPS call in
-        # the process, Postmark and Active Storage included.
-        conn.ssl.verify = true
-        conn.ssl.cert_store = self.class.certificate_store
-
-        # Adapter (must be last)
-        conn.adapter Faraday.default_adapter
-      end
-    end
-
-    # Make a GET request with error handling
     def get(conn, path, params = {})
-      with_error_handling do
-        response = conn.get(path, params)
-        response.body
-      end
+      with_error_handling { conn.get(path, params).body }
     end
 
-    # Make a POST request with error handling
     def post(conn, path, body = {})
-      with_error_handling do
-        response = conn.post(path, body)
-        response.body
-      end
+      with_error_handling { conn.post(path, body).body }
     end
 
-    # Standard error handling wrapper
     def with_error_handling
       yield
     rescue Faraday::TimeoutError => e
@@ -127,12 +54,11 @@ module Phish
     rescue Faraday::ServerError => e
       log_error("Server error", e)
       raise ServiceError, "#{service_name} server error: #{e.response[:status]}"
-    rescue StandardError => e
-      log_error("Unexpected error", e)
+    rescue Faraday::Error => e
+      log_error("Request failed", e)
       raise ServiceError, "#{service_name} error: #{e.message}"
     end
 
-    # Handle client errors (4xx responses)
     def handle_client_error(error)
       status = error.response[:status]
 
@@ -140,8 +66,10 @@ module Phish
       when 401, 403
         log_error("Authentication failed", error)
         raise AuthenticationError, "#{service_name} authentication failed"
+      when 404
+        raise NotFoundError, "#{service_name} has no record"
       when 429
-        retry_after = extract_retry_after(error.response)
+        retry_after = HttpClient.retry_after_seconds(error.response[:headers])
         log_error("Rate limited (retry after #{retry_after}s)", error)
         raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: retry_after)
       else
@@ -150,49 +78,52 @@ module Phish
       end
     end
 
-    # Extract retry-after from response headers
-    def extract_retry_after(response)
-      headers = response[:headers] || {}
-      retry_after = headers["retry-after"] || headers["Retry-After"]
-
-      return 60 unless retry_after
-
-      # Can be seconds or HTTP-date
-      if retry_after.match?(/^\d+$/)
-        retry_after.to_i
-      else
-        begin
-          (Time.parse(retry_after) - Time.current).to_i.clamp(1, 3600)
-        rescue ArgumentError
-          60
-        end
-      end
+    # Our own quota ran out before the request was made, which callers treat
+    # the same as the vendor refusing it.
+    def with_rate_limit(...)
+      super
+    rescue RateLimitable::RateLimitExceeded => e
+      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
-    # Normalize domain (remove protocol, path, etc.)
-    def normalize_domain(domain)
-      domain = domain.to_s.strip.downcase
-      domain = domain.sub(%r{\Ahttps?://}, "")
-      domain = domain.split("/").first
-      domain = domain.split(":").first
-      domain
+    def normalize_domain(value) = Phish::Domain.normalize(value)
+
+    def normalize_url(value) = Phish::Url.normalize(value)
+
+    def normalize_email(value) = Phish::Email.normalize(value)
+
+    def normalize_phone(value) = Phish::PhoneNumber.normalize(value)
+
+    def credentials = Rails.application.credentials.public_send(service_name) || {}
+
+    def api_key = credentials[:api_key].presence
+
+    def api_key!
+      api_key || raise(AuthenticationError, "#{service_name} API key not configured")
     end
 
-    # Normalize URL
-    def normalize_url(url)
-      url = url.to_s.strip
-      # Schemes are case insensitive. Matching only lowercase here meant
-      # "HTTP://evil.com" was treated as scheme-less and got a second scheme
-      # prefixed, so every upstream service received "https://HTTP://evil.com".
-      url = "https://#{url}" unless url.match?(%r{\Ahttps?://}i)
-      uri = URI.parse(url)
-      uri.host = uri.host&.downcase
-      uri.to_s
-    rescue URI::InvalidURIError
-      url
+    # Some vendors answer with a JSON body labelled as text.
+    def ensure_hash_response(response)
+      return response if response.is_a?(Hash)
+
+      JSON.parse(response.to_s)
+    rescue JSON::ParserError
+      log_error("Failed to parse response as JSON", StandardError.new(response.to_s.truncate(200)))
+      {}
     end
 
-    # Create a verdict result hash
+    # Feeds list domains they have judged. A domain we have not judged yet gets
+    # a check of its own. Returns true when a check was queued.
+    def import_domain(value)
+      record = Phish::Domain.find_or_create_for(value)
+      return false unless record.verdict_id.nil?
+
+      record.enqueue_check
+      true
+    rescue ActiveRecord::RecordInvalid
+      false
+    end
+
     def build_result(verdict:, confidence: nil, details: {})
       {
         service: service_name,
@@ -204,10 +135,6 @@ module Phish
     end
 
     private
-
-    def user_agent
-      "@phishdirectory/core/#{ENV.fetch('RELEASE_VERSION', '1.0.0')} (https://phish.directory)"
-    end
 
     def log_error(message, error)
       logger.error("[#{service_name}] #{message}: #{error.message}")

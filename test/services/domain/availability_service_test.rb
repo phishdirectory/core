@@ -3,59 +3,52 @@
 require "test_helper"
 
 class Domain::AvailabilityServiceTest < ActiveSupport::TestCase
-  test "check returns structured result" do
-    # Using a well-known domain that should be resolvable
-    result = Domain::AvailabilityService.check("google.com")
-
-    assert result.is_a?(Hash)
-    assert_equal "google.com", result[:domain]
-    assert result[:dns].is_a?(Hash)
-    assert result[:http].is_a?(Hash)
-    assert_includes [ true, false ], result[:available]
-    assert result[:checked_at].is_a?(Time)
+  FakeResolver = Struct.new(:addresses) do
+    def getaddresses(_name) = addresses
   end
 
-  test "normalizes domain input" do
-    result = Domain::AvailabilityService.check("HTTPS://EXAMPLE.COM/path?query=1")
-
-    assert_equal "example.com", result[:domain]
+  def with_dns(*addresses, &block)
+    Resolv::DNS.stub(:new, FakeResolver.new(addresses.map { |address| Resolv::IPv4.create(address) }), &block)
   end
 
-  test "dns result includes addresses when resolvable" do
-    result = Domain::AvailabilityService.check("google.com")
+  test "a domain that resolves and answers is available" do
+    stub_request(:head, "https://up.example.test/")
+      .with(headers: { "User-Agent" => PhishDirectory::USER_AGENT })
+      .to_return(status: 200)
 
-    assert result[:dns].key?(:resolvable)
-    assert result[:dns].key?(:addresses)
-    assert result[:dns].key?(:error)
+    result = with_dns("192.0.2.10") { Domain::AvailabilityService.check("HTTPS://UP.example.test/path?query=1") }
+
+    assert_equal "up.example.test", result[:domain]
+    assert_equal [ "192.0.2.10" ], result[:dns][:addresses]
+    assert_equal({ reachable: true, status: 200, error: nil }, result[:http])
+    assert result[:available]
+    assert_kind_of Time, result[:checked_at]
   end
 
-  test "http result includes status when reachable" do
-    result = Domain::AvailabilityService.check("google.com")
+  test "a redirect counts as an answer" do
+    stub_request(:head, "https://moved.example.test/").to_return(status: 301, headers: { "Location" => "https://elsewhere.example.test/" })
 
-    assert result[:http].key?(:reachable)
-    assert result[:http].key?(:status)
-    assert result[:http].key?(:error)
+    result = with_dns("192.0.2.11") { Domain::AvailabilityService.check("moved.example.test") }
+
+    assert_equal 301, result[:http][:status]
+    assert result[:available]
   end
 
-  test "handles non-existent domain gracefully" do
-    result = Domain::AvailabilityService.check("this-domain-definitely-does-not-exist-12345.invalid")
+  test "plain HTTP is tried when HTTPS fails" do
+    stub_request(:head, "https://plain.example.test/").to_raise(Faraday::ConnectionFailed.new("refused"))
+    stub_request(:head, "http://plain.example.test/").to_return(status: 200)
+
+    result = with_dns("192.0.2.12") { Domain::AvailabilityService.check("plain.example.test") }
+
+    assert result[:available]
+  end
+
+  test "a domain that does not resolve is not asked over HTTP" do
+    result = with_dns { Domain::AvailabilityService.check("gone.example.test") }
 
     assert_not result[:dns][:resolvable]
-    assert_not result[:available]
     assert_empty result[:dns][:addresses]
-  end
-
-  test "skips http check when dns fails" do
-    result = Domain::AvailabilityService.check("this-domain-definitely-does-not-exist-12345.invalid")
-
-    assert_not result[:http][:reachable]
-    assert_equal "DNS not resolvable", result[:http][:error]
-  end
-
-  test "class method check works" do
-    result = Domain::AvailabilityService.check("google.com", dns_timeout: 3, http_timeout: 5)
-
-    assert result.is_a?(Hash)
-    assert result[:checked_at].present?
+    assert_equal({ reachable: false, status: nil, error: "DNS not resolvable" }, result[:http])
+    assert_not result[:available]
   end
 end

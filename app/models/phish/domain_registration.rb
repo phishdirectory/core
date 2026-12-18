@@ -7,43 +7,20 @@ class Phish::DomainRegistration < ApplicationRecord
   self.table_name = "phish_domain_registrations"
   set_public_id_prefix "dreg"
 
-  # Cache TTL for fresh data
+  # How long registration data stays fresh, for the WHOIS API and for the
+  # lookups behind abuse reports (Report::DomainLookup).
   CACHE_TTL = 24.hours
 
-  # Validations
   validates :domain, presence: true, uniqueness: { conditions: -> { kept } }
-  validates :domain, format: {
-    with: /\A[a-z0-9]+([\-\.]{1}[a-z0-9]+)*\.[a-z]{2,}\z/i,
-    message: "must be a valid domain format"
-  }
+  validates :domain, format: { with: Phish::Domain::FORMAT, message: Phish::Domain.invalid_value_message }
   validates :queried_at, presence: true
   validates :source, inclusion: { in: %w[rdap whois], allow_nil: true }
 
-  # Normalizations
-  normalizes :domain, with: ->(domain) { domain.strip.downcase }
+  normalizes :domain, with: ->(domain) { Phish::Domain.normalize(domain) }
 
-  # Scopes
-  scope :fresh, ->(threshold = CACHE_TTL) { where("queried_at > ?", threshold.ago) }
-  scope :stale, ->(threshold = CACHE_TTL) { where("queried_at <= ?", threshold.ago) }
-  scope :expiring_soon, ->(days = 30) { where("expires_at < ?", days.days.from_now).where("expires_at > ?", Time.current) }
-  scope :expired, -> { where("expires_at < ?", Time.current) }
-  scope :recently_registered, ->(days = 30) { where("registered_at > ?", days.days.ago) }
-
-  # ===========================================
-  # Cache management
-  # ===========================================
-
-  def fresh?(threshold = CACHE_TTL)
-    queried_at > threshold.ago
+  def fresh?
+    queried_at > CACHE_TTL.ago
   end
-
-  def stale?(threshold = CACHE_TTL)
-    !fresh?(threshold)
-  end
-
-  # ===========================================
-  # Calculated fields
-  # ===========================================
 
   def domain_age_days
     return nil unless registered_at
@@ -57,33 +34,32 @@ class Phish::DomainRegistration < ApplicationRecord
     ((expires_at - Time.current) / 1.day).to_i
   end
 
-  def expired?
-    expires_at.present? && expires_at < Time.current
+  # The registration as the WHOIS API shows it, and as the lookup cache keeps it.
+  def to_lookup_hash
+    {
+      domain: domain,
+      registrar: registrar,
+      registrar_url: registrar_url,
+      registered_at: registered_at&.iso8601,
+      updated_at: updated_at_registry&.iso8601,
+      expires_at: expires_at&.iso8601,
+      domain_age_days: domain_age_days,
+      days_until_expiry: days_until_expiry,
+      nameservers: nameservers,
+      status: status,
+      dnssec: dnssec,
+      source: source,
+      queried_at: queried_at.iso8601
+    }
   end
-
-  def expiring_soon?(days = 30)
-    return false unless expires_at
-
-    expires_at > Time.current && expires_at < days.days.from_now
-  end
-
-  def recently_registered?(days = 30)
-    return false unless registered_at
-
-    registered_at > days.days.ago
-  end
-
-  # ===========================================
-  # Class methods
-  # ===========================================
 
   class << self
     def find_fresh(domain)
-      find_by(domain: domain.strip.downcase)&.then { |r| r.fresh? ? r : nil }
+      find_by(domain: domain)&.then { |record| record.fresh? ? record : nil }
     end
 
     def cache_key_for(domain)
-      "phish/domain_registration/#{domain.strip.downcase}"
+      "phish/domain_registration/#{Phish::Domain.normalize(domain)}"
     end
   end
 end

@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 module Report
-  # Base service for all report-related services
-  # Provides common HTTP client functionality using Faraday
+  # Faraday plumbing for the report services. Every HTTP failure leaves here
+  # as a ServiceError, and a 429 as a RateLimitError that says how long to
+  # wait.
   class BaseService
+    include Report::Logging
+
     class ServiceError < StandardError; end
     class TimeoutError < ServiceError; end
     class RateLimitError < ServiceError
@@ -15,9 +18,6 @@ module Report
       end
     end
 
-    DEFAULT_TIMEOUT = 30
-    DEFAULT_OPEN_TIMEOUT = 10
-
     attr_reader :logger
 
     def initialize(logger: Rails.logger)
@@ -25,39 +25,15 @@ module Report
     end
 
     def service_name
-      self.class.name.demodulize.underscore.sub("_service", "")
+      self.class.name.demodulize.underscore.delete_suffix("_service")
     end
 
-    protected
+    private
 
-    # Create a Faraday connection with standard configuration
-    def connection(base_url:, timeout: DEFAULT_TIMEOUT, headers: {})
-      Faraday.new(url: base_url) do |conn|
-        conn.options.timeout = timeout
-        conn.options.open_timeout = DEFAULT_OPEN_TIMEOUT
-
-        conn.headers["User-Agent"] = user_agent
-        conn.headers["Accept"] = "application/json"
-        headers.each { |key, value| conn.headers[key] = value }
-
-        conn.request :json
-        conn.response :json, content_type: /\bjson$/
-        conn.adapter Faraday.default_adapter
-      end
-    end
+    def connection(base_url:, **options) = HttpClient.connection(base_url: base_url, **options)
 
     def get(conn, path, params = {})
-      with_error_handling do
-        response = conn.get(path, params)
-        response.body
-      end
-    end
-
-    def post(conn, path, body = {})
-      with_error_handling do
-        response = conn.post(path, body)
-        response.body
-      end
+      with_error_handling { conn.get(path, params).body }
     end
 
     def with_error_handling
@@ -65,63 +41,13 @@ module Report
     rescue Faraday::TimeoutError => e
       log_error("Request timed out", e)
       raise TimeoutError, "Request to #{service_name} timed out"
-    rescue Faraday::ClientError => e
-      handle_client_error(e)
-    rescue Faraday::ServerError => e
-      log_error("Server error", e)
-      raise ServiceError, "#{service_name} server error: #{e.response[:status]}"
-    rescue StandardError => e
-      log_error("Unexpected error", e)
-      raise ServiceError, "#{service_name} error: #{e.message}"
-    end
-
-    def handle_client_error(error)
-      status = error.response[:status]
-
-      case status
-      when 429
-        retry_after = extract_retry_after(error.response)
-        log_error("Rate limited (retry after #{retry_after}s)", error)
-        raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: retry_after)
-      else
-        log_error("Client error", error)
-        raise ServiceError, "#{service_name} client error: #{status}"
-      end
-    end
-
-    def extract_retry_after(response)
-      headers = response[:headers] || {}
-      retry_after = headers["retry-after"] || headers["Retry-After"]
-
-      return 60 unless retry_after
-
-      if retry_after.match?(/^\d+$/)
-        retry_after.to_i
-      else
-        begin
-          (Time.parse(retry_after) - Time.current).to_i.clamp(1, 3600)
-        rescue ArgumentError
-          60
-        end
-      end
-    end
-
-    private
-
-    def user_agent
-      "@phishdirectory/core/#{ENV.fetch('RELEASE_VERSION', '1.0.0')} (https://phish.directory)"
-    end
-
-    def log_error(message, error)
-      logger.error("[#{service_name}] #{message}: #{error.message}")
-    end
-
-    def log_info(message)
-      logger.info("[#{service_name}] #{message}")
-    end
-
-    def log_debug(message)
-      logger.debug("[#{service_name}] #{message}")
+    rescue Faraday::TooManyRequestsError => e
+      retry_after = HttpClient.retry_after_seconds(e.response_headers)
+      log_error("Rate limited (retry after #{retry_after}s)", e)
+      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: retry_after)
+    rescue Faraday::Error => e
+      log_error("Request failed", e)
+      raise ServiceError, "#{service_name} error: #{e.response_status || e.message}"
     end
   end
 end

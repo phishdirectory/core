@@ -12,8 +12,6 @@ module Dashboard
     class Base
       class CheckFailed < StandardError; end
 
-      TYPES = %w[domain url email phone].freeze
-
       # Resolved through an explicit map rather than const_get: this class
       # lives under Dashboard::Checks, but constant lookup walks up to Object,
       # where "Domain" is the unrelated Domain::AvailabilityService namespace.
@@ -52,11 +50,9 @@ module Dashboard
 
       # Behaviour -----------------------------------------------------------
 
-      # Returns the value we will actually look up. Subclasses that discard
+      # The Phish::Observable model this page looks up. A model that discards
       # part of the input must say so through normalization_note.
-      def normalize(input) = input.to_s.strip
-
-      def valid?(_value) = raise(NotImplementedError)
+      def model = raise(NotImplementedError)
 
       def invalid_message = "That does not look like a valid #{field_label.downcase}."
 
@@ -64,10 +60,6 @@ module Dashboard
       # nothing. Silently checking something other than what was typed is how
       # a pasted link turned into a bare domain with no indication.
       def normalization_note(_original, _normalized) = nil
-
-      def find_or_create(_value) = raise(NotImplementedError)
-
-      def run(_record) = raise(NotImplementedError)
 
       # Extra fields for this type, as [{ label:, value:, tone: }].
       def details(_record) = []

@@ -18,13 +18,14 @@ class Rack::Attack
 
   ### Prevent Brute-Force Login Attacks ###
   #
-  # These used to point at the wrong paths. POST /auth/login is the magic link
-  # request, not the password check, so the "logins" rules throttled magic
-  # links; and /auth/send_magic_link matches no route at all, so the
-  # "magic_links" rules never fired. The actual password endpoint,
-  # POST /auth/password_login, had nothing on it but the blanket per-IP rule.
+  # The POST paths the throttles below watch. A throttle on a path that no
+  # route serves never fires, so test/integration/rate_limiting_test.rb checks
+  # each one against the routes.
   PASSWORD_LOGIN_PATH = "/auth/password_login"
   MAGIC_LINK_PATH = "/auth/login"
+  FORGOT_PASSWORD_PATH = "/auth/password/forgot"
+  SIGNUP_PATH = "/signup"
+  THROTTLED_POST_PATHS = [ PASSWORD_LOGIN_PATH, MAGIC_LINK_PATH, FORGOT_PASSWORD_PATH, SIGNUP_PATH ].freeze
 
   def self.normalized_email(req)
     req.params["email"].to_s.downcase.gsub(/\s+/, "")
@@ -58,11 +59,11 @@ class Rack::Attack
   # Also unthrottled until now, and it sends mail to an address the caller
   # chooses.
   throttle("password_resets/ip", limit: 5, period: 1.hour) do |req|
-    req.ip if req.path == "/auth/password/forgot" && req.post?
+    req.ip if req.path == FORGOT_PASSWORD_PATH && req.post?
   end
 
   throttle("password_resets/email", limit: 3, period: 1.hour) do |req|
-    normalized_email(req).presence if req.path == "/auth/password/forgot" && req.post?
+    normalized_email(req).presence if req.path == FORGOT_PASSWORD_PATH && req.post?
   end
 
   ### API Rate Limiting (Sliding Window with Burst Support) ###
@@ -84,37 +85,42 @@ class Rack::Attack
   # results from available services. Responses include rate_limited_services
   # when applicable.
 
+  # Buckets on the key read from the same places the API controllers read it,
+  # so a key sent as ?api_key= gets its own bucket instead of counting as
+  # unauthenticated.
+  def self.api_request?(req)
+    req.path.start_with?("/api/") && !req.path.start_with?("/api/v1/health")
+  end
+
+  # The bucket for an API request: a digest of its key, so the plaintext key
+  # never becomes part of a cache key.
+  def self.api_key_bucket(req)
+    return unless api_request?(req)
+
+    key = ApiCredential.from(req)
+    SecretDigest.call(key) if key
+  end
+
   # Burst limit - allows quick bursts of requests
   throttle("api/burst", limit: 60, period: 10.seconds) do |req|
-    if req.path.start_with?("/api/") && !req.path.start_with?("/api/v1/health")
-      req.get_header("HTTP_X_API_KEY") || req.get_header("HTTP_AUTHORIZATION")&.gsub(/^Bearer\s+/, "")
-    end
+    api_key_bucket(req)
   end
 
   # Short-term limit - smooths out request patterns
   throttle("api/minute", limit: 200, period: 1.minute) do |req|
-    if req.path.start_with?("/api/") && !req.path.start_with?("/api/v1/health")
-      req.get_header("HTTP_X_API_KEY") || req.get_header("HTTP_AUTHORIZATION")&.gsub(/^Bearer\s+/, "")
-    end
+    api_key_bucket(req)
   end
 
   # Hourly limit - overall cap per API key
   throttle("api/hour", limit: 1000, period: 1.hour) do |req|
-    if req.path.start_with?("/api/") && !req.path.start_with?("/api/v1/health")
-      req.get_header("HTTP_X_API_KEY") || req.get_header("HTTP_AUTHORIZATION")&.gsub(/^Bearer\s+/, "")
-    end
+    api_key_bucket(req)
   end
 
   # The per-key limits above bucket on the credential itself, so probing with a
   # different invalid key each time lands in a fresh bucket every request. This
   # bounds unauthenticated API traffic by source instead.
   throttle("api/unauthenticated/ip", limit: 30, period: 1.minute) do |req|
-    next unless req.path.start_with?("/api/")
-    next if req.path.start_with?("/api/v1/health")
-
-    credential = req.get_header("HTTP_X_API_KEY") ||
-                 req.get_header("HTTP_AUTHORIZATION")&.gsub(/^Bearer\s+/, "")
-    req.ip if credential.blank?
+    req.ip if api_request?(req) && ApiCredential.from(req).blank?
   end
 
   ### Public XARF Utility ###
@@ -140,7 +146,7 @@ class Rack::Attack
 
   ### Signup Throttling ###
   throttle("signups/ip", limit: 5, period: 1.hour) do |req|
-    req.ip if req.path == "/signup" && req.post?
+    req.ip if req.path == SIGNUP_PATH && req.post?
   end
 
   ### Blocklist Bad Actors ###

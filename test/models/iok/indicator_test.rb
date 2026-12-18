@@ -69,11 +69,6 @@ class Iok::IndicatorTest < ActiveSupport::TestCase
     assert_not indicator.matches?("html" => "nothing here")
   end
 
-  test "reports whether the stored rule still compiles" do
-    assert build_indicator.valid_rule?
-    assert_not build_indicator(detection: {}).valid_rule?
-  end
-
   test "summarises itself for verdict details" do
     indicator = build_indicator(tags: %w[kit target.example]).tap(&:save!)
     summary = indicator.to_match_summary

@@ -14,14 +14,14 @@ class DashboardChecksTest < ActionDispatch::IntegrationTest
   # The check calls external threat intelligence services synchronously. Tests
   # that are about the page, not the lookup, stub them out.
   def with_lookups_stubbed(&block)
-    noop = ->(record) { record }
-    VerdictService.stub(:check_domain!, noop) do
-      VerdictService.stub(:check_url!, noop) do
-        VerdictService.stub(:check_email!, noop) do
-          VerdictService.stub(:check_phone!, noop, &block)
-        end
-      end
-    end
+    with_aggregator(->(_model, _value) { { verdict: "unknown", confidence: 0.0, details: {} } }, &block)
+  end
+
+  # Stands in for Phish::AggregatorService: answers every check with the lambda.
+  def with_aggregator(answer, &block)
+    aggregator = Object.new
+    aggregator.define_singleton_method(:check) { |model, value| answer.call(model, value) }
+    Phish::AggregatorService.stub(:new, aggregator, &block)
   end
 
   # ===========================================
@@ -120,7 +120,7 @@ class DashboardChecksTest < ActionDispatch::IntegrationTest
   # ===========================================
 
   test "a check that errors says so instead of showing unknown" do
-    VerdictService.stub(:check_domain!, ->(_record) { raise Phish::BaseService::ServiceError, "upstream down" }) do
+    with_aggregator(->(_model, _value) { { verdict: "unknown", confidence: 0.0, details: { all_services_failed: true } } }) do
       post dashboard_check_path, params: { domain: "broken.example.com" }
     end
 
@@ -131,7 +131,7 @@ class DashboardChecksTest < ActionDispatch::IntegrationTest
   end
 
   test "a genuine no-data result is reported as unknown, not as an error" do
-    VerdictService.stub(:check_domain!, ->(record) { record }) do
+    with_aggregator(->(_model, _value) { { verdict: "unknown", confidence: 0.0, details: {} } }) do
       post dashboard_check_path, params: { domain: "nodata.example.com" }
     end
 

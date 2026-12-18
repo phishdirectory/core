@@ -4,25 +4,23 @@ module Oauth
   class UserinfoController < ActionController::API
     before_action :doorkeeper_authorize!
 
-    # GET /oauth/userinfo
-    # OpenID Connect UserInfo endpoint (RFC 7662)
+    # The OpenID Connect UserInfo endpoint (OpenID Connect Core, section 5.3).
     def show
-      user = User.find(doorkeeper_token.resource_owner_id)
+      user = User.find_by(id: doorkeeper_token.resource_owner_id)
+      return render json: { error: "invalid_token" }, status: :unauthorized unless user&.can_authenticate?
+
       scopes = doorkeeper_token.scopes
 
       response = { sub: user.pd_id }
 
-      # Profile scope - basic identity info
       if scopes.include?("profile") || scopes.include?("read")
         response.merge!(profile_claims(user))
       end
 
-      # Email scope
       if scopes.include?("email") || scopes.include?("read")
         response.merge!(email_claims(user))
       end
 
-      # Admin scope - admin/staff info
       if scopes.include?("admin")
         response.merge!(admin_claims(user))
       end
@@ -44,28 +42,19 @@ module Oauth
     end
 
     def email_claims(user)
-      {
-        email: user.email,
-        email_verified: user.email_verified?
-      }
+      user.api_attributes(:email, :email_verified)
     end
 
     def admin_claims(user)
-      {
-        admin: user.admin?,
-        superadmin: user.superadmin?,
-        owner: user.owner?,
-        staff: user.staff?,
-        pd_dev: user.pd_dev?,
-        access_level: user.access_level
-      }
+      user.api_attributes(:admin, :superadmin, :owner, :staff, :pd_dev, :access_level)
     end
 
     def public_avatar_url(user)
       return nil unless user.has_profile_photo?
 
       Rails.application.routes.url_helpers.user_avatar_url(pd_id: user.pd_id, host: default_url_options[:host])
-    rescue StandardError
+    rescue ActionController::UrlGenerationError, ArgumentError => e
+      Rails.logger.warn("[userinfo] no avatar URL for #{user.pd_id}: #{e.message}")
       nil
     end
 

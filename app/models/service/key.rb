@@ -6,32 +6,26 @@ class Service::Key < ApplicationRecord
   include AASM
   include SoftDeletable
   include EncodedIds::UuidIdentifiable
+  include DigestedKey
 
   set_public_id_prefix "sak"
 
   has_paper_trail
 
-  # Associations
   belongs_to :service, counter_cache: :keys_count
-  has_many :usages, class_name: "Service::KeyUsage", foreign_key: :key_id, dependent: :destroy
+  # Nothing writes usages any more. The association stays so deleting a key
+  # also deletes its old rows, which a foreign key still points at.
+  has_many :usages, class_name: "Service::KeyUsage", foreign_key: :key_id, dependent: :delete_all
   has_many :api_requests, as: :authenticatable, dependent: :destroy
 
-  # Scopes
   scope :trusted_sources, -> { where(trusted_source: true) }
 
-  # API key prefix-free by design: service keys are distinguished from user
-  # keys (pdat_*) by the absence of a prefix.
+  # Service keys have no prefix: that is what tells them apart from user keys
+  # (UserApiKey::KEY_PREFIX).
   KEY_BYTES = 24
+  PLAINTEXT_PATTERN = /\b\h{#{KEY_BYTES * 2}}\b/
 
-  # Callbacks
   before_validation :generate_credentials, on: :create
-
-  # Validations
-  validates :key_digest, presence: true, uniqueness: true
-
-  # Holds the plaintext key for the one request in which it is created. It is
-  # never stored, so this is the only chance to show it to anyone.
-  attr_accessor :plaintext_key
 
   # State machine for key status (uses PostgreSQL enum, not Rails enum)
   aasm column: :status do
@@ -52,10 +46,6 @@ class Service::Key < ApplicationRecord
     end
   end
 
-  # ===========================================
-  # Key state helpers
-  # ===========================================
-
   def usable?
     active? && service.operational?
   end
@@ -75,69 +65,10 @@ class Service::Key < ApplicationRecord
     update!(trusted_source: false)
   end
 
-  # ===========================================
-  # Usage logging
-  # ===========================================
-
-  def log_usage(
-    user: nil,
-    request_path: nil,
-    request_method: nil,
-    ip_address: nil,
-    user_agent: nil,
-    request_headers: nil,
-    request_body: nil,
-    response_code: nil,
-    response_body: nil,
-    response_headers: nil,
-    duration_ms: nil
-  )
-    usages.create!(
-      user: user,
-      request_path: request_path,
-      request_method: request_method,
-      ip_address: ip_address,
-      user_agent: user_agent,
-      request_headers: request_headers,
-      request_body: request_body,
-      requested_at: Time.current,
-      response_code: response_code,
-      response_body: response_body,
-      response_headers: response_headers,
-      duration_ms: duration_ms
-    )
-  end
-
-  # ===========================================
-  # Class methods
-  # ===========================================
-
-  class << self
-    def find_by_key(plaintext_key)
-      return nil if plaintext_key.blank?
-
-      find_by(key_digest: digest_key(plaintext_key))
-    end
-
-    def authenticate(plaintext_key)
-      key = find_by_key(plaintext_key)
-      return nil unless key&.usable?
-
-      key
-    end
-
-    def digest_key(plaintext_key)
-      Digest::SHA256.hexdigest(plaintext_key)
-    end
-  end
-
   private
 
   def generate_credentials
-    return if key_digest.present?
-
-    self.plaintext_key = SecureRandom.hex(KEY_BYTES)
-    self.key_digest = self.class.digest_key(plaintext_key)
-    self.key_hint = plaintext_key.last(4)
+    assign_new_key(SecureRandom.hex(KEY_BYTES))
+    self.key_hint ||= plaintext_key&.last(4)
   end
 end

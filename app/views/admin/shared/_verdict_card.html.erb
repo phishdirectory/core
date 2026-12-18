@@ -1,0 +1,51 @@
+<%#
+  A verdict: classification, confidence, scam category, sources, metadata.
+
+  Accepts:
+    verdict:  a Verdict, or nil when the record has not been checked
+    singular: what to call the record when it has no verdict yet
+%>
+<%= render "shared/card", title: "Verdict" do %>
+  <div class="p-5">
+    <% if verdict %>
+      <div class="flex items-center gap-6 mb-6">
+        <div>
+          <div class="text-xs font-medium text-surface-500 mb-1.5">Classification</div>
+          <%= verdict_badge(verdict.classification, size: :lg) %>
+        </div>
+        <div>
+          <div class="text-xs font-medium text-surface-500 mb-1.5">Confidence</div>
+          <%= render "shared/confidence", score: verdict.confidence_score, size: :lg %>
+        </div>
+      </div>
+
+      <% if verdict.scam_category.present? %>
+        <div class="border-t border-surface-200/50 pt-5 mb-5 flex items-center gap-6">
+          <%= render "admin/shared/field", label: "Scam Category", value: verdict.scam_category %>
+          <% if verdict.scam_subcategory.present? %>
+            <%= render "admin/shared/field", label: "Subcategory", value: verdict.scam_subcategory %>
+          <% end %>
+        </div>
+      <% end %>
+
+      <% if verdict.sources_list.any? %>
+        <div class="border-t border-surface-200/50 pt-5">
+          <div class="text-xs font-medium text-surface-500 mb-3">Detection Sources (<%= verdict.sources_list.size %>)</div>
+          <%= render "admin/shared/sources_list", sources: verdict.source_entries %>
+        </div>
+      <% end %>
+
+      <% if verdict.metadata_hash.any? %>
+        <div class="border-t border-surface-200/50 pt-5 mt-5">
+          <div class="text-xs font-medium text-surface-500 mb-3">Additional Metadata</div>
+          <%= render "admin/shared/metadata", metadata: verdict.metadata_hash %>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="text-center py-10">
+        <div class="text-sm font-medium text-surface-600 mb-1">No verdict yet</div>
+        <p class="text-xs text-surface-500">This <%= singular %> has not been checked by any detection services</p>
+      </div>
+    <% end %>
+  </div>
+<% end %>

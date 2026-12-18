@@ -1,16 +1,11 @@
 # frozen_string_literal: true
 
 require "resolv"
-require "faraday"
 
 module Domain
-  # Service to check if a domain is currently available (DNS resolvable and HTTP reachable)
-  # Used for tracking domain takedowns and uptime monitoring
-  #
-  # @example
-  #   result = Domain::AvailabilityService.check("example.com")
-  #   # => { domain: "example.com", dns: { resolvable: true, ... }, http: { reachable: true, ... }, ... }
-  #
+  # Whether a domain still resolves and answers HTTP, for tracking takedowns.
+  # HTTPS is tried first, then plain HTTP. Any HTTP answer, a redirect
+  # included, means the site is up.
   class AvailabilityService
     DEFAULT_DNS_TIMEOUT = 5
     DEFAULT_HTTP_TIMEOUT = 10
@@ -22,7 +17,7 @@ module Domain
     end
 
     def initialize(domain, dns_timeout: DEFAULT_DNS_TIMEOUT, http_timeout: DEFAULT_HTTP_TIMEOUT)
-      @domain = normalize_domain(domain)
+      @domain = Phish::Domain.normalize(domain)
       @dns_timeout = dns_timeout
       @http_timeout = http_timeout
     end
@@ -41,14 +36,6 @@ module Domain
     end
 
     private
-
-    def normalize_domain(domain)
-      domain = domain.to_s.strip.downcase
-      domain = domain.sub(%r{\Ahttps?://}, "")
-      domain = domain.split("/").first
-      domain = domain.split(":").first
-      domain
-    end
 
     def check_dns
       Timeout.timeout(@dns_timeout) do
@@ -70,14 +57,8 @@ module Domain
     end
 
     def check_http
-      conn = Faraday.new do |f|
-        f.options.timeout = @http_timeout
-        f.options.open_timeout = 5
-        f.response :follow_redirects, limit: 3
-        f.adapter Faraday.default_adapter
-      end
+      conn = HttpClient.site_connection(timeout: @http_timeout, open_timeout: 5)
 
-      # Try HTTPS first, fall back to HTTP
       response = begin
         conn.head("https://#{@domain}")
       rescue Faraday::Error

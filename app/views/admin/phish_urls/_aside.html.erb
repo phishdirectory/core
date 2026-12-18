@@ -1,0 +1,15 @@
+<%= render "shared/card", title: "URL Parts" do %>
+  <div class="p-5 space-y-4">
+    <%= render "admin/shared/field", label: "Domain", value: record.domain, code: true %>
+    <% if record.path.present? %>
+      <%= render "admin/shared/field", label: "Path" do %>
+        <code class="text-xs text-surface-700 font-mono break-all"><%= record.path %></code>
+      <% end %>
+    <% end %>
+    <% if record.query_string.present? %>
+      <%= render "admin/shared/field", label: "Query String" do %>
+        <code class="text-xs text-surface-600 font-mono break-all"><%= record.query_string %></code>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

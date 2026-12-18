@@ -2,26 +2,16 @@ import { Controller } from "@hotwired/stimulus"
 
 // Quick search palette, opened with Cmd/Ctrl-K or the search button.
 //
-// This was previously an IIFE inline in the partial. With Turbo Drive running,
-// that script re-executes on every navigation and each run added another
-// keydown listener to `document`, so the shortcut would fire N times after N
-// page visits. A controller gets torn down on disconnect, which is the whole
-// reason this needs to be one.
+// Navigation items and the tone-to-class map are embedded in the page by the
+// server. Admins also get record results from the search URL.
 export default class extends Controller {
   static targets = ["modal", "container", "input", "content", "empty", "loading"]
-  static values = { searchUrl: String, isAdmin: Boolean }
-
-  BADGE_COLORS = {
-    emerald: "bg-success/10 text-success",
-    amber: "bg-warning/10 text-warning",
-    red: "bg-danger/10 text-danger",
-    cyan: "bg-accent/10 text-accent",
-    purple: "bg-purple-500/10 text-purple-400",
-    slate: "bg-surface-300 text-surface-600"
-  }
+  static values = { searchUrl: String }
 
   connect() {
-    this.items = this.#loadItems()
+    const data = this.#loadData()
+    this.items = data.items
+    this.tones = data.tones
     this.filtered = this.items
     this.selectedIndex = 0
     this.searchTimeout = null
@@ -137,7 +127,7 @@ export default class extends Controller {
 
     const local = this.#filterLocal(query)
 
-    if (!this.isAdminValue || !this.searchUrlValue) return this.#render(local)
+    if (!this.searchUrlValue) return this.#render(local)
 
     this.loadingTarget.classList.remove("hidden")
     this.contentTarget.classList.add("hidden")
@@ -197,30 +187,25 @@ export default class extends Controller {
     return header
   }
 
+  #badge(label, tone) {
+    const badge = document.createElement("span")
+    badge.className = `px-1.5 py-0.5 text-[10px] rounded font-medium ${this.tones[tone] || this.tones.neutral}`
+    badge.textContent = label
+    return badge
+  }
+
   #itemElement(item, index) {
     const el = document.createElement("div")
     const base = "command-k-item flex items-center gap-3 py-2.5 cursor-pointer transition-colors"
 
-    if (item.role === "admin") {
-      el.className = `${base} pl-3 pr-4 border-l-2 border-purple-500`
-    } else if (item.role === "trusted") {
-      el.className = `${base} pl-3 pr-4 border-l-2 border-cyan-500`
-    } else {
-      el.className = `${base} px-4`
-    }
+    el.className = item.role ? `${base} pl-3 pr-4 border-l-2 border-surface-300` : `${base} px-4`
 
     el.setAttribute("role", "option")
     el.setAttribute("aria-selected", "false")
     el.dataset.index = index
 
-    if (item.role === "admin" || item.role === "trusted") {
-      const badge = document.createElement("span")
-      const admin = item.role === "admin"
-      badge.className = `px-1.5 py-0.5 text-[10px] rounded font-medium ${
-        admin ? "bg-purple-500/20 text-purple-400" : "bg-cyan-500/20 text-cyan-400"
-      }`
-      badge.textContent = admin ? "Admin" : "Trusted"
-      el.appendChild(badge)
+    if (item.role) {
+      el.appendChild(this.#badge(item.role.charAt(0).toUpperCase() + item.role.slice(1), item.role_tone))
     }
 
     const text = document.createElement("div")
@@ -241,12 +226,7 @@ export default class extends Controller {
     el.appendChild(text)
 
     if (item.badge) {
-      const badge = document.createElement("span")
-      badge.className = `px-1.5 py-0.5 text-[10px] rounded font-medium ${
-        this.BADGE_COLORS[item.badge_color] || this.BADGE_COLORS.slate
-      }`
-      badge.textContent = item.badge
-      el.appendChild(badge)
+      el.appendChild(this.#badge(item.badge, item.tone))
     }
 
     el.addEventListener("mouseenter", () => {
@@ -303,15 +283,8 @@ export default class extends Controller {
     form.requestSubmit()
   }
 
-  #loadItems() {
-    const script = this.element.querySelector('[data-command-palette-data]')
-    if (!script) return []
-
-    const data = JSON.parse(script.textContent)
-    return [
-      ...(data.navigation || []),
-      ...(data.trusted_navigation || []),
-      ...(data.admin_navigation || [])
-    ]
+  #loadData() {
+    const script = this.element.querySelector("[data-command-palette-data]")
+    return script ? JSON.parse(script.textContent) : { items: [], tones: {} }
   }
 }

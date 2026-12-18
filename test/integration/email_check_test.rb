@@ -180,4 +180,12 @@ class EmailCheckTest < ActionDispatch::IntegrationTest
     assert_equal "user@mail.company.co.uk", json["email"]
     assert_equal "mail.company.co.uk", json["domain"]
   end
+
+  # The API used a looser pattern than the model, so an address the API
+  # accepted could fail the model's validation and raise.
+  test "an address the model would reject is a bad request, not a server error" do
+    get api_v1_email_check_path, params: { email: "a..b@example.com" }, headers: @headers
+
+    assert_response :bad_request
+  end
 end

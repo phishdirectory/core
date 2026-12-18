@@ -12,19 +12,15 @@ class BulkDomainImportJob < ApplicationJob
     invalid = 0
 
     domains.each do |domain|
-      normalized = normalize_domain(domain)
-
-      unless valid_domain?(normalized)
+      unless Phish::Domain.valid_value?(Phish::Domain.normalize(domain))
         invalid += 1
         next
       end
 
-      phish_domain = Phish::Domain.find_or_create_by_natural_key!(domain: normalized)
+      phish_domain = Phish::Domain.find_or_create_for(domain)
       phish_domain.touch_last_seen!
 
-      # Queue individual check if needed
-      if phish_domain.needs_check?(Phish::Domain::ACTIVE_QUERY_THRESHOLD) &&
-         PhishDomainCheckJob.enqueue_once(phish_domain.id, key: phish_domain.id)
+      if phish_domain.stale? && phish_domain.enqueue_check
         imported += 1
       else
         skipped += 1
@@ -37,18 +33,5 @@ class BulkDomainImportJob < ApplicationJob
     Rails.logger.info("[BulkDomainImport] Complete: #{imported} queued, #{skipped} skipped, #{invalid} invalid")
 
     { imported: imported, skipped: skipped, invalid: invalid }
-  end
-
-  private
-
-  def normalize_domain(domain)
-    domain = domain.sub(%r{\Ahttps?://}, "")
-    domain = domain.split("/").first
-    domain = domain.split(":").first
-    domain
-  end
-
-  def valid_domain?(domain)
-    domain.present? && domain.match?(/\A[a-z0-9]+([\-\.]{1}[a-z0-9]+)*\.[a-z]{2,}\z/i)
   end
 end
