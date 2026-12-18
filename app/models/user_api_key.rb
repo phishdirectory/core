@@ -35,7 +35,7 @@ class UserApiKey < ApplicationRecord
 
   # A key acts as its user, so it stops working while the user cannot sign in.
   def usable?
-    active? && !expired? && user.can_authenticate?
+    active? && !expired? && user&.can_authenticate?
   end
 
   def touch_last_used
