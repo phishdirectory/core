@@ -41,11 +41,6 @@ class Iok::Indicator < ApplicationRecord
     severity_override.present?
   end
 
-  # An identification rule (which website builder a page uses, say) matching
-  # tells us nothing about whether the page is malicious.
-  def informational?
-    effective_severity == Iok::Severity::INFORMATIONAL
-  end
   scope :tagged, ->(tag) { where("tags @> ?", [ tag ].to_json) }
 
   # The compiled matcher for this indicator.

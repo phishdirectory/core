@@ -30,17 +30,14 @@ module FlakeIdentifiable
   end
 
   class_methods do
-    # Set the prefix for flake IDs (e.g., "case")
     def set_flake_prefix(prefix)
       self.flake_prefix = prefix.to_s.downcase.freeze
     end
 
-    # Set which column stores the flake ID
     def set_flake_column(column)
       self.flake_column = column.to_sym
     end
 
-    # Get the configured prefix
     def get_flake_prefix
       raise "Flake prefix not set for #{name}. Call set_flake_prefix in your model." if flake_prefix.blank?
       flake_prefix
@@ -50,7 +47,6 @@ module FlakeIdentifiable
     def find_by_flake_id(flake_id)
       return nil if flake_id.blank?
 
-      # Normalize to lowercase for comparison
       normalized = flake_id.to_s.downcase
       prefix = get_flake_prefix
 
@@ -61,12 +57,6 @@ module FlakeIdentifiable
       where(column.lower.eq(normalized)).first
     end
 
-    # Find a record by flake ID, raising if not found
-    def find_by_flake_id!(flake_id)
-      find_by_flake_id(flake_id) || raise(ActiveRecord::RecordNotFound, "Couldn't find #{name} with #{flake_column}=#{flake_id}")
-    end
-
-    # Generate a new flake ID
     def generate_flake_id_value
       prefix = get_flake_prefix
 

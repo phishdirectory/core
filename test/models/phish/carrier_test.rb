@@ -55,35 +55,6 @@ class Phish::CarrierTest < ActiveSupport::TestCase
     end
   end
 
-  test "type helper methods work correctly" do
-    carrier = Phish::Carrier.new(name: "Test")
-
-    carrier.carrier_type = "mobile"
-    assert carrier.mobile?
-    assert_not carrier.voip?
-
-    carrier.carrier_type = "voip"
-    assert carrier.voip?
-    assert_not carrier.mobile?
-
-    carrier.carrier_type = "landline"
-    assert carrier.landline?
-
-    carrier.carrier_type = "toll_free"
-    assert carrier.toll_free?
-  end
-
-  test "scopes filter by carrier_type" do
-    mobile = Phish::Carrier.create!(name: "Mobile Carrier", carrier_type: "mobile")
-    voip = Phish::Carrier.create!(name: "VOIP Carrier", carrier_type: "voip")
-
-    assert_includes Phish::Carrier.mobile, mobile
-    assert_not_includes Phish::Carrier.mobile, voip
-
-    assert_includes Phish::Carrier.voip, voip
-    assert_not_includes Phish::Carrier.voip, mobile
-  end
-
   test "supports soft delete" do
     carrier = Phish::Carrier.create!(name: "To Delete")
     carrier.discard

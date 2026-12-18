@@ -16,11 +16,6 @@ class Phish::Carrier < ApplicationRecord
 
   normalizes :name, with: ->(name) { name.strip }
 
-  scope :voip, -> { where(carrier_type: "voip") }
-  scope :mobile, -> { where(carrier_type: "mobile") }
-  scope :landline, -> { where(carrier_type: "landline") }
-  scope :toll_free, -> { where(carrier_type: "toll_free") }
-
   class << self
     # An upsert, so two checks naming a new carrier at once both get the one row.
     def find_or_create_by_name(carrier_name)
@@ -34,21 +29,5 @@ class Phish::Carrier < ApplicationRecord
 
       find(result.rows.first.first)
     end
-  end
-
-  def voip?
-    carrier_type == "voip"
-  end
-
-  def mobile?
-    carrier_type == "mobile"
-  end
-
-  def landline?
-    carrier_type == "landline"
-  end
-
-  def toll_free?
-    carrier_type == "toll_free"
   end
 end

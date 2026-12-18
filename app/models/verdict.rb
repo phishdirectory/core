@@ -28,22 +28,14 @@ class Verdict < ApplicationRecord
   validates :classification, presence: true, inclusion: { in: CLASSIFICATIONS }
   validates :confidence_score, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }, allow_nil: true
 
-  scope :phishing, -> { where(classification: "phishing") }
-  scope :suspicious, -> { where(classification: "suspicious") }
-  scope :clean, -> { where(classification: "clean") }
-  scope :unknown, -> { where(classification: "unknown") }
-  scope :protected_classification, -> { where(classification: "protected") }
   scope :high_confidence, -> { where(confidence_score: HIGH_CONFIDENCE..) }
   scope :low_confidence, -> { where(confidence_score: ...MEDIUM_CONFIDENCE) }
-  scope :dangerous, -> { where(classification: THREATS) }
 
   def phishing? = classification == "phishing"
 
   def suspicious? = classification == "suspicious"
 
   def clean? = classification == "clean"
-
-  def unknown? = classification == "unknown"
 
   def protected_classification? = classification == "protected"
 
