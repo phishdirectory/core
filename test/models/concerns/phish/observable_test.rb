@@ -211,6 +211,17 @@ class Phish::ObservableTest < ActiveSupport::TestCase
     assert_equal "phishing", @domain.reload.verdict.classification
   end
 
+  test "recheck! leaves a verdict from a trusted source alone" do
+    @domain.record_trusted_verdict!(classification: "phishing", confidence: 1.0, source: "trusted-feed")
+    aggregator = FakeAggregator.new(result_for("clean"))
+
+    assert_nil @domain.reload.recheck!("virustotal", aggregator: aggregator)
+
+    assert_empty aggregator.calls
+    assert_equal "phishing", @domain.reload.verdict.classification
+    assert_equal "trusted-feed", @domain.verdict.trusted_source
+  end
+
   # ===========================================
   # Normalization
   # ===========================================

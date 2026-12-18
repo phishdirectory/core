@@ -126,8 +126,11 @@ module Phish::Observable
   end
 
   # Asks one vendor again after it was rate limited during a check. Returns
-  # nil when the vendor still has nothing to say.
+  # nil when the vendor still has nothing to say, and when a trusted source set
+  # the verdict since: its classification stands until the next full check.
   def recheck!(service_name, aggregator: Phish::AggregatorService.new)
+    return if verdict&.trusted_source
+
     previous_results = verdict&.source_entries&.map(&:to_h) || []
     result = aggregator.recheck(self.class, observed_value, service_name, previous_results: previous_results)
     apply_check!(result) if result

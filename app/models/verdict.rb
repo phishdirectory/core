@@ -68,4 +68,7 @@ class Verdict < ApplicationRecord
   end
 
   def metadata_hash = metadata || {}
+
+  # The trusted source that set this verdict, or nil when a check set it.
+  def trusted_source = metadata_hash["trusted_source"].presence
 end
