@@ -57,7 +57,7 @@ module Phish
       return unless hit
 
       outcome(hit[:verdict], hit[:confidence], context.merge(
-        service_results: results.map { |result| summary(result) },
+        service_results: results.map { |result| summary(result, context) },
         services_checked: results.size,
         authoritative_source: hit[:service],
         reason: "Authoritative source detection"
@@ -91,7 +91,7 @@ module Phish
       weak_risk = weak(results) { |verdict| RISK_VERDICTS.include?(verdict) }
       weak_clean = weak(results) { |verdict| verdict == "clean" }
       service_results = results.select { |result| counted.include?(result) || weak_risk.include?(result) }
-                               .map { |result| summary(result) }
+                               .map { |result| summary(result, context) }
 
       total_weight = counted.sum { |result| weight(result[:service]) }
       if total_weight.zero? && weak_risk.empty?
@@ -158,8 +158,15 @@ module Phish
              .sum { |result| result[:confidence] * weight(result[:service]) }
     end
 
-    def summary(result)
-      { service: result[:service], verdict: result[:verdict], confidence: result[:confidence] }
+    # One entry of Verdict#sources. A result read back from a stored verdict
+    # (a recheck) keeps the evidence link it was stored with.
+    def summary(result, context)
+      stored = result.slice(:reference, :url, :link_kind).compact
+      link = stored.presence || EvidenceLink.for(
+        service: result[:service], details: result[:details], domain: context[:domain], url: context[:url]
+      )
+
+      { service: result[:service], verdict: result[:verdict], confidence: result[:confidence], **link.to_h }
     end
 
     def unknown(context, reason)
