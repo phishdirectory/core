@@ -73,7 +73,7 @@ module Report
         content_disposition "inline"
         body [
           "Feedback-Type: xarf",
-          "User-Agent: phish.directory/#{ENV.fetch('RELEASE_VERSION', '1.0.0')}",
+          "User-Agent: phish.directory/#{PhishDirectory::VERSION}",
           "Version: 1"
         ].join("\r\n")
       end

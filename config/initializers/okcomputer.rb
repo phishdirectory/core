@@ -52,15 +52,9 @@ class SolidQueueCheck < OkComputer::Check
 end
 OkComputer::Registry.register "queue", SolidQueueCheck.new
 
-# Custom app version check
-# Resolved once at boot rather than shelling out per request. `git` is not
-# installed in the production image, so the old fallback spawned a process that
-# could only ever fail.
-APP_VERSION = ENV["RELEASE_VERSION"].presence || "unknown"
-
 class AppVersionCheck < OkComputer::Check
   def check
-    mark_message "Version: #{APP_VERSION}"
+    mark_message "Version: #{PhishDirectory::VERSION}"
   end
 end
 OkComputer::Registry.register "version", AppVersionCheck.new

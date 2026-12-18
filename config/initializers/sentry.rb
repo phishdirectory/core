@@ -23,7 +23,7 @@ if dsn.present?
     # manageable and the traces are useful.
     config.traces_sample_rate = (ENV["SENTRY_TRACES_SAMPLE_RATE"] || 0.1).to_f
 
-    config.release = ENV["RELEASE_VERSION"].presence
+    config.release = PhishDirectory::RELEASE
 
     # The same list that keeps secrets out of the Rails log and out of
     # api_requests. Error reports are one more place a password could land.

@@ -117,7 +117,7 @@ module Phish
       {
         client: {
           clientId: "phish-directory",
-          clientVersion: ENV.fetch("RELEASE_VERSION", "1.0.0")
+          clientVersion: PhishDirectory::VERSION
         },
         threatInfo: {
           threatTypes: THREAT_TYPES,

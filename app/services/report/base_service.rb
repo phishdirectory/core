@@ -109,7 +109,7 @@ module Report
     private
 
     def user_agent
-      "@phishdirectory/core/#{ENV.fetch('RELEASE_VERSION', '1.0.0')} (https://phish.directory)"
+      PhishDirectory::USER_AGENT
     end
 
     def log_error(message, error)
