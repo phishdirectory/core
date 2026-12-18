@@ -87,7 +87,7 @@ module Seeds
         end
 
         puts "  Created #{votes_created} classification votes"
-        puts "  Domains with classifications: #{Phish::Domain.categorized.count}"
+        puts "  Domains with classifications: #{Phish::Domain.where.not(scam_category: nil).count}"
         puts "  Domains still needing classification: #{Phish::Domain.needs_classification.count}"
       end
     end

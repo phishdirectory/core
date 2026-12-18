@@ -47,7 +47,7 @@ module Seeds
         end
 
         puts "  Users by access level:"
-        User::ACCESS_LEVELS.each do |level|
+        AccessLevel::NAMES.each do |level|
           count = User.where(access_level: level).count
           puts "    - #{level}: #{count}" if count > 0
         end
