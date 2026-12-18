@@ -124,26 +124,13 @@ module Report
       Array(Report::AbuseContact.find_for_hostnames([ reportable.domain ]))
     end
 
-    # A shortened link has two sites in it. The shortener hears about its own
-    # link and where it leads. Everyone else hears about the destination, which
-    # is the site they run, and the link that led there.
-    def shortened_link_facts(to_shortener)
-      destination = reportable.try(:expanded_url)
-      return {} if !shortened? || destination.blank?
-      return { destination_url: destination } if to_shortener
-
-      { domain: reportable.destination_domain, url: destination, shortened_url: reportable.url }
-    end
-
     # Hosting provider submissions wait for the registrar's to go out first.
     def create_submissions(report_case, contacts)
       registrar_submission = nil
-      shorteners = shortener_contacts
 
       contacts.sort_by(&:priority).each do |contact|
         depends_on = registrar_submission if contact.contact_type_hosting?
-        submission = report_case.add_submission!(contact, depends_on: depends_on,
-                                                 **shortened_link_facts(shorteners.include?(contact)))
+        submission = report_case.add_submission!(contact, depends_on: depends_on)
         registrar_submission = submission if contact.contact_type_registrar?
       end
     end

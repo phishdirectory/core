@@ -119,6 +119,20 @@ class Report::CaseCreationServiceTest < ActiveJob::TestCase
     assert_equal "https://#{destination}/login", to_shortener[:destination_url]
   end
 
+  test "a host found after the case opened also hears about the destination" do
+    destination = "bad-#{SecureRandom.hex(4)}.com"
+    cache_lookup(destination)
+    url = phishing_short_link(expanded_url: "https://#{destination}/login")
+    report_case = Report::CaseCreationService.new(url, url.verdict).create_case!
+    origin = create_test_abuse_contact(name: "Origin Host")
+
+    payload = report_case.add_submission!(origin, discovered_via: "Cloudflare abuse response").report_payload
+
+    assert_equal destination, payload.domain
+    assert_equal url.url, payload[:shortened_url]
+    assert_equal "Cloudflare abuse response", payload[:discovered_via]
+  end
+
   test "a shortened link reaches the seeded contact of its shortener" do
     require Rails.root.join("db/seeds/abuse_contacts")
     attrs = Seeds::AbuseContacts::CONTACTS.find { |contact| contact[:name] == "bit.ly" }

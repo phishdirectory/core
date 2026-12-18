@@ -84,14 +84,21 @@ class Phish::LinkShortenerTest < ActiveSupport::TestCase
 
   test "gives up when the shorteners take too long in total" do
     redirect("https://bit.ly/a", "https://tinyurl.com/b")
-    clock = [ 0, 0, Phish::LinkShortener::DEADLINE + 1 ]
+    shortener = Phish::LinkShortener.new
+    clock = [ 0, 0, 0, 0, Phish::LinkShortener::DEADLINE + 1 ]
 
-    expansion = Process.stub(:clock_gettime, ->(*) { clock.shift || 100 }) do
-      Phish::LinkShortener.expand("https://bit.ly/a")
-    end
+    expansion = shortener.stub(:now, -> { clock.shift || 100 }) { shortener.expand("https://bit.ly/a") }
 
     assert_not expansion.expanded?
     assert_match "gave up", expansion.error
+    assert_equal %w[https://bit.ly/a https://tinyurl.com/b], expansion.hops
+  end
+
+  test "expands a Location with a pipe, braces and a stray percent sign" do
+    stub_request(:get, "https://bit.ly/abc")
+      .to_return(status: 301, headers: { "Location" => "https://evil.test/a|b/{x}/100%off?q=%41" })
+
+    assert_equal "https://evil.test/a%7Cb/%7Bx%7D/100%25off?q=%41", Phish::LinkShortener.expand("https://bit.ly/abc").destination
   end
 
   test "every seeded link shortener contact names its host, and the host is known" do

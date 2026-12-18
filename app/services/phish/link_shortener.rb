@@ -32,6 +32,8 @@ class Phish::LinkShortener
     dlvr.it
     qrco.de
     short.gy
+    shorturl.com
+    tiny.one
     urlz.fr
     clck.ru
     gg.gg
@@ -87,10 +89,10 @@ class Phish::LinkShortener
   def expand(url)
     current = url.to_s
     hops = [ current ]
-    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + DEADLINE
+    @deadline = now + DEADLINE
 
     MAX_REDIRECTS.times do
-      return failure(hops, "gave up after #{DEADLINE} seconds") if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      return failure(hops, "gave up after #{DEADLINE} seconds") if remaining <= 0
       return failure(hops, "refusing to fetch internal address #{current}") if WebhookAddressPolicy.internal?(current)
 
       location = redirect_target(current)
@@ -114,7 +116,10 @@ class Phish::LinkShortener
   # A shortener that answers 200 shows a preview, a warning or an error page.
   # Only TinyURL's preview names the destination in a form we can trust.
   def redirect_target(url)
-    response = connection.get(url)
+    response = connection.get(url) do |request|
+      request.options.timeout = [ TIMEOUT, remaining ].min
+      request.options.open_timeout = [ OPEN_TIMEOUT, remaining ].min
+    end
     location = (300..399).cover?(response.status) ? response.headers["location"] : preview_target(url, response)
     location = location.to_s.strip
     return nil if location.blank?
@@ -124,10 +129,17 @@ class Phish::LinkShortener
   end
 
   # Shorteners pass the destination through as it was given, so a Location can
-  # hold raw UTF-8 or spaces, which URI will not parse.
+  # hold raw UTF-8, spaces, pipes, braces or a stray %, which URI will not parse.
+  UNSAFE = /[^\x21-\x7e]|["<>\\^`{|}]|%(?![0-9A-Fa-f]{2})/n
+
   def escape(location)
-    location.gsub(/[^\x21-\x7e]/) { |char| char.bytes.map { |byte| format("%%%02X", byte) }.join }
+    location.b.gsub(UNSAFE) { |char| format("%%%02X", char.ord) }
   end
+
+  def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+  # Seconds left before the expansion gives up.
+  def remaining = @deadline - now
 
   # TinyURL sends some links to a preview page instead of redirecting. The
   # page names the destination in one known link.
