@@ -30,7 +30,7 @@ class PublicCasesController < ApplicationController
 
   def show
     @report_case = Report::Case.find_by_public_token(params[:token])
-    return render(:not_found, status: :not_found) unless @report_case
+    return render(:not_found, status: :not_found) unless @report_case&.public_page_visible?
 
     @verdict = @report_case.verdict_snapshot
     @scam_type = scam_type

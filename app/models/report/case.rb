@@ -137,6 +137,16 @@ class Report::Case < ApplicationRecord
     Rails.application.routes.url_helpers.public_case_url(public_token, host: Rails.application.config.x.app_host)
   end
 
+  # A mistaken report stops being public once its site is removed, cleared
+  # or put on the protected list.
+  def public_page_visible?
+    record = reportable
+    return false if record.nil? || record.discarded?
+    return false if %w[clean protected].include?(record.classification)
+
+    !record.protected?
+  end
+
   # A row written by code that predates the token has none until it is saved.
   def ensure_public_token!
     return if public_token.present?

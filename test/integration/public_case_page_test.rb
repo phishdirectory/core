@@ -137,6 +137,43 @@ class PublicCasePageTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a case whose site was removed is a 404" do
+    @domain.discard!
+
+    visit_case
+
+    assert_response :not_found
+  end
+
+  test "a case whose site is now clean or protected is a 404" do
+    @domain.update!(verdict: Verdict.create!(classification: "clean", confidence_score: 0.9))
+    visit_case
+    assert_response :not_found
+
+    @domain.update!(verdict: Verdict.create!(classification: "protected", confidence_score: 1.0))
+    visit_case
+    assert_response :not_found
+  end
+
+  test "a case whose site is on the protected list is a 404" do
+    Phish::Protection.create!(protectable_type: "Phish::Domain", protectable_value: @domain.domain,
+                              reason: "ours", protected_by: create_test_user(access_level: :admin))
+
+    visit_case
+
+    assert_response :not_found
+  end
+
+  test "only an admin can rotate the link" do
+    token = @report_case.public_token
+
+    post rotate_public_link_admin_report_case_path(@report_case)
+    sign_in(create_test_user(access_level: :user))
+    post rotate_public_link_admin_report_case_path(@report_case)
+
+    assert_equal token, @report_case.reload.public_token
+  end
+
   test "a rotated token stops working" do
     old_token = @report_case.public_token
     @report_case.rotate_public_token!

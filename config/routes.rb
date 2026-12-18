@@ -236,6 +236,7 @@ Rails.application.routes.draw do
           post :retry_submission
           post :escalate
           post :resolve
+          post :rotate_public_link
         end
       end
     end

@@ -96,6 +96,27 @@
   </div>
 
   <div class="mb-6">
+    <%= render "shared/card", title: "Public evidence page" do %>
+      <div class="p-4 flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <%= link_to @case.public_url, @case.public_url, class: "link text-sm font-mono break-all",
+                target: "_blank", rel: "noopener noreferrer" %>
+          <p class="text-xs text-secondary mt-1">
+            <% if @case.public_page_visible? %>
+              Anyone with this link can see the evidence. Replace the link to take the page down.
+            <% else %>
+              The page shows "not found", because the site was removed, cleared or protected.
+            <% end %>
+          </p>
+        </div>
+        <%= button_to "Replace link", rotate_public_link_admin_report_case_path(@case), method: :post,
+              class: "btn btn-outline shrink-0",
+              form: { data: { turbo_confirm: "The current link will stop working. Reports already sent keep it." } } %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="mb-6">
     <%= render "shared/card", title: "Submissions" do %>
       <% if @submissions.any? %>
         <div class="overflow-x-auto">
