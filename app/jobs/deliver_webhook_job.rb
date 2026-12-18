@@ -11,11 +11,10 @@ class DeliverWebhookJob < ApplicationJob
   OPEN_TIMEOUT = 5
   READ_TIMEOUT = 10
 
-  # legacy_secret is only passed by jobs queued before deliveries knew their
-  # webhook. Every delivery is signed: without a secret, because the webhook
-  # is gone or an old retry carried none, nothing is sent.
-  def perform(delivery, legacy_secret = nil)
-    secret = legacy_secret || delivery.service_webhook&.secret
+  # Every delivery is signed with its webhook's secret. Without a webhook,
+  # because it was removed or the delivery predates the link, nothing is sent.
+  def perform(delivery)
+    secret = delivery.service_webhook&.secret
     return delivery.mark_failed!(error: "No signing secret: the webhook was removed") if secret.nil?
 
     # Re-check at delivery time, not just at save time: a hostname that was

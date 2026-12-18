@@ -83,12 +83,4 @@ class PhishCheckJobTest < ActiveJob::TestCase
     assert_equal "suspicious", email.verdict.classification
     assert email.disposable
   end
-
-  test "a job queued under the old class name still checks its record" do
-    with_aggregator_returning({ verdict: "clean", confidence: 0.9, details: {} }) do
-      PhishUrlCheckJob.perform_now(@url.id)
-    end
-
-    assert_equal "clean", @url.reload.verdict.classification
-  end
 end

@@ -47,14 +47,13 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
     assert_requested(:post, @delivery.url, times: 2) { |req| signed_with?(req, @webhook.secret) }
   end
 
-  test "a job queued before the deploy still signs with the secret it carries" do
-    legacy = WebhookDelivery.create!(url: @webhook.url, event: "domain.verdict", payload: @delivery.payload)
-    secret = SecureRandom.hex(32)
-    stub_request(:post, legacy.url).to_return(status: 200)
+  test "a delivery with no webhook, as old rows have, is failed without a request" do
+    orphan = WebhookDelivery.create!(url: @webhook.url, event: "domain.verdict", payload: @delivery.payload)
 
-    DeliverWebhookJob.perform_now(legacy, secret)
+    DeliverWebhookJob.perform_now(orphan)
 
-    assert_requested(:post, legacy.url) { |req| signed_with?(req, secret) }
+    assert_equal "failed", orphan.reload.status
+    assert_not_requested :post, orphan.url
   end
 
   test "nothing is sent once the webhook is removed" do
