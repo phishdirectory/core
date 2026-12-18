@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 class OpsMailer < ApplicationMailer
-  default from: email_address_with_name("ops@transactional.phish.directory", "phish.directory Ops"),
-          to: "ops@phish.directory"
+  default from: email_address_with_name(SiteIdentity.sender_address("ops"), "#{SiteIdentity::ORG} Ops"),
+          to: SiteIdentity::OPS_EMAIL
 
   def new_user_notification
     @user = params[:user]

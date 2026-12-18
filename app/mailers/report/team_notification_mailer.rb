@@ -3,7 +3,7 @@
 module Report
   # Tells the phish.directory team when a report needs a person.
   class TeamNotificationMailer < ApplicationMailer
-    default from: email_address_with_name(Report::Identity::SENDER_EMAIL, "phish.directory Reports"),
+    default from: email_address_with_name(Report::Identity::SENDER_EMAIL, "#{Report::Identity::ORG} Reports"),
             to: -> { Report::Identity.team_email }
 
     # No abuse contact matched, so the case has to be reported by hand.

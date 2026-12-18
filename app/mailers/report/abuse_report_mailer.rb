@@ -2,7 +2,7 @@
 
 module Report
   class AbuseReportMailer < ApplicationMailer
-    default from: email_address_with_name(Report::Identity::SENDER_EMAIL, "phish.directory Abuse Reports")
+    default from: email_address_with_name(Report::Identity::SENDER_EMAIL, "#{Report::Identity::ORG} Abuse Reports")
 
     def abuse_report
       @submission = params[:submission]
