@@ -49,4 +49,16 @@ class Report::CheckCleandnsStatusJobTest < ActiveJob::TestCase
 
     assert @submission.reload.sent?
   end
+
+  test "a timeout or a refused connection only waits for the next check" do
+    [ :timeout, Errno::ECONNREFUSED, Faraday::SSLError ].each do |failure|
+      request = stub_request(:get, "https://api.cleandns.dev/v2/abuse/status/cdns-42")
+      failure == :timeout ? request.to_timeout : request.to_raise(failure)
+
+      assert_enqueued_with(job: Report::CheckCleandnsStatusJob) do
+        Report::CheckCleandnsStatusJob.perform_now(@submission.id)
+      end
+      assert @submission.reload.sent?, failure.to_s
+    end
+  end
 end
