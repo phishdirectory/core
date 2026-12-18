@@ -38,7 +38,7 @@ module Api
           user.assign_attributes(user.email_verification_changes) if params[:skip_confirmation]
 
           if user.save
-            WebhookService.notify_user_created(user)
+            WebhookService.notify_user_created(user, service: current_service)
             render json: serialize_user(user), status: :created
           else
             render json: { error: user.errors.full_messages.to_sentence }, status: :unprocessable_entity

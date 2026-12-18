@@ -32,9 +32,9 @@ class WebhookServiceTest < ActiveSupport::TestCase
   end
 
   test "a user's email is not broadcast to endpoints that did not ask for it" do
-    uninterested = webhook_for(@other_service, events: [ "domain.verdict" ])
+    uninterested = webhook_for(@service, events: [ "domain.verdict" ])
 
-    WebhookService.notify_user_created(create_test_user)
+    WebhookService.notify_user_created(create_test_user, service: @service)
 
     assert_equal 0, WebhookDelivery.where(url: uninterested.url).count
   end
@@ -42,9 +42,19 @@ class WebhookServiceTest < ActiveSupport::TestCase
   test "an endpoint subscribed to everything still receives everything" do
     everything = webhook_for(@service, events: Service::Webhook::EVENTS)
 
-    WebhookService.notify_user_created(create_test_user)
+    WebhookService.notify_user_created(create_test_user, service: @service)
 
     assert_equal 1, WebhookDelivery.where(url: everything.url, event: "user.created").count
+  end
+
+  test "user.created reaches only the service that created the user" do
+    own = webhook_for(@service, events: [ "user.created" ])
+    other = webhook_for(@other_service, events: [ "user.created" ])
+
+    WebhookService.notify_user_created(create_test_user, service: @service)
+
+    assert_equal 1, WebhookDelivery.where(url: own.url, event: "user.created").count
+    assert_equal 0, WebhookDelivery.where(url: other.url).count
   end
 
   test "broadcasting an event nobody defined is a programming error" do
@@ -57,7 +67,7 @@ class WebhookServiceTest < ActiveSupport::TestCase
     gone = webhook_for(@service, events: Service::Webhook::EVENTS)
     gone.discard!
 
-    WebhookService.notify_user_created(create_test_user)
+    WebhookService.notify_user_created(create_test_user, service: @service)
 
     assert_equal 0, WebhookDelivery.where(url: gone.url).count
   end
