@@ -160,4 +160,21 @@ class Phish::PhoneNumberTest < ActiveSupport::TestCase
 
     assert_equal "toll_free", Phish::PhoneNumber.attributes_from_check(results)[:phone_type]
   end
+
+  test "a check links the carrier the vendor named" do
+    phone = Phish::PhoneNumber.create!(phone_number: "+14155551234")
+    results = [ { service: "ipqualityscore", details: { carrier: "Example Wireless", line_type: "Wireless" } } ]
+
+    phone.record_check!(verdict: "clean", confidence: 0.8,
+                        details: { attributes: Phish::PhoneNumber.attributes_from_check(results) })
+
+    assert_equal "Example Wireless", phone.reload.carrier&.name
+    assert_equal 1, phone.carrier.reload.phone_numbers_count
+  end
+
+  test "a check without a carrier links none" do
+    results = [ { service: "ipqualityscore", details: { line_type: "Wireless" } } ]
+
+    assert_not Phish::PhoneNumber.attributes_from_check(results).key?(:carrier_id)
+  end
 end

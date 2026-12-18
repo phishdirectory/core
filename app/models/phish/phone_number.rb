@@ -42,7 +42,8 @@ class Phish::PhoneNumber < ApplicationRecord
 
     {
       phone_type: line_type && VENDOR_LINE_TYPES.fetch(line_type.to_s.downcase, "unknown"),
-      country_code: details.filter_map { |d| d[:country].presence }.first
+      country_code: details.filter_map { |d| d[:country].presence }.first,
+      carrier_id: Phish::Carrier.find_or_create_by_name(details.filter_map { |d| d[:carrier].presence }.first)&.id
     }.compact
   end
 
