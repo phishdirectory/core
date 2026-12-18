@@ -15,9 +15,13 @@ module Phish::Observable
   # How old a verdict may be before a lookup of the record checks it again.
   RECHECK_AFTER = 4.hours
 
-  # A scan that finished after its check only counts when it found something
-  # out. "unknown" there means it learned nothing.
-  LATE_SCAN_VERDICTS = %w[phishing suspicious clean].freeze
+  # A late answer only counts when it found something out. "unknown" or
+  # "pending" there means it learned nothing.
+  ANSWER_VERDICTS = %w[phishing suspicious clean].freeze
+
+  # How much a classification says is wrong with a record. A late scan may
+  # not move a verdict down this order.
+  SEVERITY = { "unknown" => 0, "clean" => 1, "suspicious" => 2, "phishing" => 3 }.freeze
 
   # Every kind, keyed by the name the API, the jobs and the dashboard use for it.
   def self.kinds
@@ -132,9 +136,12 @@ module Phish::Observable
   # Scores one vendor's late answer together with the answers stored from the
   # last check. Without an answer it asks the vendor again, after a rate
   # limit. With one, it takes a scan the vendor finished after the check.
-  # Returns nil when nothing was written: the vendor still has nothing to say,
-  # a trusted source set the verdict since (its classification stands until
-  # the next full check), or the late scan adds nothing.
+  #
+  # A late answer writes only when it adds something: not when it is unknown
+  # or pending, not when the verdict already holds it, and not for a record
+  # that a trusted source set or that is protected. A late scan also may not
+  # lower the verdict: a scanner that saw nothing does not undo a detection.
+  # Returns the outcome written, or nil.
   #
   # The vendor is asked outside the lock. Reading, scoring and writing happen
   # inside it, so two late answers cannot erase each other.
@@ -142,16 +149,21 @@ module Phish::Observable
     return if verdict&.trusted_source
 
     late_scan = !answer.nil?
-    return if late_scan && !LATE_SCAN_VERDICTS.include?(answer[:verdict])
+    if protected?
+      return if late_scan
 
-    answer ||= aggregator.ask(self.class, observed_value, service_name) unless protected?
-    return unless answer || protected?
+      return rescore!(service_name, nil, late_scan: false, aggregator: aggregator)
+    end
 
-    outcome, before = with_lock { rescore_locked(service_name, answer, late_scan: late_scan, aggregator: aggregator) }
-    return unless outcome
+    answer ||= aggregator.ask(self.class, observed_value, service_name)
+    return unless answer
 
-    late_scan ? after_late_scan(outcome, before) : after_check(outcome)
-    outcome
+    unless ANSWER_VERDICTS.include?(answer[:verdict])
+      schedule_scan_collections(pending_scans_in(answer)) unless late_scan
+      return
+    end
+
+    rescore!(service_name, answer, late_scan: late_scan, aggregator: aggregator)
   end
 
   # Stores the outcome of a check as this record's verdict.
@@ -230,34 +242,44 @@ module Phish::Observable
     after_phishing_verdict if result[:verdict] == "phishing"
   end
 
-  # A late scan tells anyone only when it turned the record into phishing.
-  # The check that made it phishing already did.
-  def after_late_scan(result, before)
-    count_check(result)
-    after_phishing_verdict if result[:verdict] == "phishing" && before != "phishing"
-  end
-
   def count_check(result)
     StatsD.increment("phish.checks", tags: { type: self.class.kind.to_s, verdict: result[:verdict].to_s, cached: "false" })
   end
 
+  # A late answer tells anyone only when it turned the record into phishing.
+  # The check that made it phishing already did.
+  def rescore!(service_name, answer, late_scan:, aggregator:)
+    outcome, before = with_lock { rescore_locked(service_name, answer, late_scan: late_scan, aggregator: aggregator) }
+    return unless outcome
+
+    count_check(outcome)
+    after_phishing_verdict if outcome[:verdict] == "phishing" && before != "phishing"
+    outcome
+  end
+
   # Runs inside the row lock, which reloaded the record and its verdict.
   # Returns the outcome and the classification before it, or nil when
-  # nothing was written. A late scan may not turn phishing into clean: a
-  # scanner that saw nothing does not undo a detection.
+  # nothing was written.
   def rescore_locked(service_name, answer, late_scan:, aggregator:)
     return if verdict&.trusted_source
 
     previous_results = verdict&.source_entries&.map(&:to_h) || []
-    return if late_scan && already_recorded?(previous_results, answer)
+    return if answer && already_recorded?(previous_results, answer)
 
     before = verdict&.classification
     outcome = aggregator.recheck(self.class, observed_value, service_name, previous_results: previous_results, answer: answer)
     return unless outcome
-    return if late_scan && before == "phishing" && outcome[:verdict] == "clean"
+    return if late_scan && SEVERITY.fetch(outcome[:verdict], 0) < SEVERITY.fetch(before, 0)
 
     record_check!(outcome)
     [ outcome, before ]
+  end
+
+  def pending_scans_in(answer)
+    details = answer[:details] || {}
+    return [] unless details[:status] == "pending" && details[:scan_id].present?
+
+    [ { service: answer[:service], scan_id: details[:scan_id] } ]
   end
 
   def already_recorded?(previous_results, answer)

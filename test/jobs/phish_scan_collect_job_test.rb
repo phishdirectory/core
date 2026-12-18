@@ -251,4 +251,21 @@ class PhishScanCollectJobTest < ActiveJob::TestCase
       collect(CollectableService.new(Phish::BaseService::AuthenticationError.new("no key")))
     end
   end
+
+  # A scanner's lesser finding does not lower a detection either.
+  test "a late clean does not lower a weak phishing verdict" do
+    store([ "walshy", "phishing", 0.55 ])
+
+    scoring { collect(CollectableService.new(scan_result("clean", 0.6))) }
+
+    assert_equal "phishing", @domain.reload.verdict.classification
+  end
+
+  test "a late suspicious does not lower a phishing verdict" do
+    store([ "walshy", "phishing", 0.55 ])
+
+    scoring { collect(CollectableService.new(scan_result("suspicious", 0.75))) }
+
+    assert_equal "phishing", @domain.reload.verdict.classification
+  end
 end

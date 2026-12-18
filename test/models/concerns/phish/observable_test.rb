@@ -229,6 +229,18 @@ class Phish::ObservableTest < ActiveSupport::TestCase
     assert_equal "clean", @domain.reload.verdict.classification
   end
 
+  test "recheck! with a late answer writes nothing for a protected record" do
+    admin = create_test_user(access_level: :admin)
+    Phish::Protection.create!(protectable_type: "Phish::Domain", protectable_value: @domain.domain, protected_by: admin)
+    answer = { service: "cloudflare_radar", verdict: "phishing", confidence: 0.9, details: {} }
+    aggregator = FakeAggregator.new(result_for("phishing"))
+
+    assert_nil @domain.recheck!("cloudflare_radar", answer: answer, aggregator: aggregator)
+
+    assert_empty aggregator.calls
+    assert_nil @domain.reload.verdict
+  end
+
   test "check! tells the record when the outcome is phishing" do
     notified = false
     @domain.define_singleton_method(:after_phishing_verdict) { notified = true }
