@@ -34,4 +34,32 @@ class Phish::ScoringTest < ActiveSupport::TestCase
 
     assert_equal [ "phishing" ], services
   end
+
+  def score_from(answers, config = SCORING)
+    results = answers.map { |service, verdict, confidence| { service: service, verdict: verdict, confidence: confidence } }
+    Phish::Scoring.new(config).score(results, domain: "example.com")
+  end
+
+  test "one weak phishing answer does not outweigh weak clean answers" do
+    outcome = score_from([ [ "virustotal", "phishing", 0.1 ], [ "urlscan", "clean", 0.2 ], [ "pulsedive", "clean", 0.2 ] ])
+
+    assert_equal "unknown", outcome[:verdict]
+  end
+
+  test "a confident clean answer does not beat a larger suspicious score" do
+    outcome = score_from([ [ "urlscan", "suspicious", 0.8 ], [ "pulsedive", "clean", 0.7 ] ])
+
+    assert_equal({ verdict: "suspicious", confidence: 0.4 }, outcome.slice(:verdict, :confidence))
+  end
+
+  test "a weak warning from a vendor weighted to zero has no say" do
+    config = SCORING.merge(weights: { virustotal: 0.0 })
+    outcome = score_from([ [ "virustotal", "phishing", 0.2 ] ], config)
+
+    assert_equal({ verdict: "unknown", confidence: 0.0 }, outcome.slice(:verdict, :confidence))
+  end
+
+  test "a warning without a confidence is not a signal" do
+    assert_equal "unknown", score_from([ [ "virustotal", "phishing", nil ] ])[:verdict]
+  end
 end

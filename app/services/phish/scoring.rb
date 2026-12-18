@@ -85,7 +85,8 @@ module Phish
 
     def weighted_outcome(results, context)
       counted = results.select { |result| confident?(result) }
-      weak_risk = results.select { |result| !confident?(result) && RISK_VERDICTS.include?(result[:verdict]) }
+      weak_risk = weak(results) { |verdict| RISK_VERDICTS.include?(verdict) }
+      weak_clean = weak(results) { |verdict| verdict == "clean" }
       service_results = results.select { |result| counted.include?(result) || weak_risk.include?(result) }
                                .map { |result| summary(result) }
 
@@ -99,14 +100,15 @@ module Phish
         total_weight.zero? ? 0.0 : side_score(counted, verdict) / total_weight
       end
 
+      risk = [ phishing, suspicious ].max
       verdict, confidence =
         if phishing > clean && phishing >= min_confidence
           [ "phishing", phishing ]
-        elsif clean > phishing && clean >= min_confidence
+        elsif clean > risk && clean >= min_confidence
           [ "clean", clean ]
-        elsif (risk = [ phishing, suspicious ].max).positive?
+        elsif risk.positive?
           [ "suspicious", risk ]
-        elsif weak_risk.any?
+        elsif weak_risk.any? && weighted_sum(weak_risk) >= weighted_sum(weak_clean)
           [ "suspicious", mean_confidence(weak_risk) ]
         end
 
@@ -127,9 +129,22 @@ module Phish
       result[:confidence] && result[:confidence] >= min_confidence
     end
 
+    # Answers below the confidence bar that still say something. A vendor
+    # weighted to zero has no say, and an answer without a confidence is not
+    # a signal.
+    def weak(results)
+      results.select do |result|
+        !confident?(result) && result[:confidence].is_a?(Numeric) &&
+          weight(result[:service]).positive? && yield(result[:verdict])
+      end
+    end
+
+    def weighted_sum(results)
+      results.sum { |result| result[:confidence] * weight(result[:service]) }
+    end
+
     def mean_confidence(results)
-      total_weight = results.sum { |result| weight(result[:service]) }
-      results.sum { |result| result[:confidence].to_f * weight(result[:service]) } / total_weight
+      weighted_sum(results) / results.sum { |result| weight(result[:service]) }
     end
 
     def side_score(results, verdict)
