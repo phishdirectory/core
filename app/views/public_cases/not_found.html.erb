@@ -1,0 +1,14 @@
+<% content_for :title, "Case not found" %>
+
+<div class="min-h-screen flex items-center justify-center p-6">
+  <div class="w-full max-w-sm text-center">
+    <a href="<%= root_path %>" class="inline-flex items-center gap-2.5 text-ink text-xl font-semibold tracking-[-0.05em] mb-6">
+      <%= render "shared/logo_mark", size: "w-6 h-6" %>phish.directory
+    </a>
+    <h1 class="text-2xl font-medium tracking-tight mb-2">Case not found</h1>
+    <p class="text-secondary text-sm mb-6">
+      This case link is not valid. The link may have changed, or the case may have been withdrawn.
+    </p>
+    <%= link_to "Go to phish.directory", root_path, class: "btn btn-solid" %>
+  </div>
+</div>

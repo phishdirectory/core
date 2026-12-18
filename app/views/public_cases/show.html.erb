@@ -1,0 +1,158 @@
+<% content_for :title, "Case #{@report_case.case_number}" %>
+<% content_for :description, "Phishing detection evidence for #{@report_case.domain_name}." %>
+
+<nav class="px-6 lg:px-12 py-4 flex items-center justify-between gap-4 bg-paper border-b border-line">
+  <a href="<%= root_path %>" class="flex items-center gap-2.5 text-ink text-xl font-semibold tracking-[-0.05em]">
+    <%= render "shared/logo_mark", size: "w-6 h-6" %>phish.directory
+  </a>
+  <span class="font-mono text-xs text-secondary truncate"><%= @report_case.case_number %></span>
+</nav>
+
+<main class="py-12 px-6 max-w-3xl mx-auto">
+  <header class="mb-10">
+    <p class="label-mono mb-3">Detection evidence</p>
+    <h1 class="text-2xl font-medium tracking-tight break-all mb-4">
+      <%= @report_case.url_value.presence || @report_case.domain_name %>
+    </h1>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <%= verdict_badge(@verdict&.classification, size: :lg) %>
+      <% if @verdict&.confidence_score %>
+        <span class="text-sm text-secondary tabular-nums"><%= (@verdict.confidence_score * 100).round %>% confidence</span>
+      <% end %>
+      <span class="text-sm text-secondary">Case <%= @report_case.status.humanize(capitalize: false) %></span>
+    </div>
+
+    <% if @report_case.url_value.present? %>
+      <p class="text-sm text-secondary mt-4">Domain: <span class="font-mono text-ink"><%= @report_case.domain_name %></span></p>
+    <% end %>
+  </header>
+
+  <div class="space-y-6">
+    <% if @scam_type %>
+      <%= render "shared/card", title: "Type" do %>
+        <div class="p-4">
+          <p class="text-sm font-medium mb-1"><%= @scam_type[:name] %></p>
+          <p class="text-sm text-secondary"><%= @scam_type[:description] %></p>
+        </div>
+      <% end %>
+    <% end %>
+
+    <%= render "shared/card", title: "Detection sources", meta: (pluralize(@sources.size, "source") if @sources.any?) do %>
+      <% if @sources.any? %>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col">Result</th>
+              <th scope="col" class="text-right">Confidence</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @sources.each do |source| %>
+              <tr>
+                <td>
+                  <div class="font-medium"><%= source.name %></div>
+                  <% if source.url %>
+                    <%= link_to (source.exact ? "View this scan" : "Look up on #{source.name}"), source.url,
+                          class: "link text-xs", target: "_blank", rel: "noopener noreferrer nofollow" %>
+                  <% end %>
+                </td>
+                <td><%= source.verdict.present? ? verdict_label(source.verdict) : "No answer" %></td>
+                <td class="text-right font-mono tabular-nums">
+                  <%= source.confidence ? "#{(source.confidence * 100).round}%" : "None" %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+        <p class="px-4 py-3 border-t border-line text-xs text-secondary">
+          Each confidence is the source's own score. The verdict above weighs them together.
+          A "look up" link opens the source's public page for the domain, not the scan we ran.
+        </p>
+      <% else %>
+        <p class="p-4 text-sm text-secondary">No per-source results were recorded for this case.</p>
+      <% end %>
+    <% end %>
+
+    <% if @infrastructure.any? %>
+      <%= render "shared/card", title: "Infrastructure" do %>
+        <dl class="divide-y divide-line">
+          <% @infrastructure.each do |label, values| %>
+            <div class="px-4 py-3 flex flex-col sm:flex-row gap-1 sm:gap-4">
+              <dt class="text-sm text-secondary sm:w-40 shrink-0"><%= label %></dt>
+              <dd class="text-sm font-mono break-all">
+                <% values.each do |value| %>
+                  <div><%= value %></div>
+                <% end %>
+              </dd>
+            </div>
+          <% end %>
+        </dl>
+      <% end %>
+    <% end %>
+
+    <% if @submissions.any? %>
+      <%= render "shared/card", title: "Takedown progress" do %>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Reported to</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="text-right">Updated</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @submissions.each do |submission| %>
+              <tr>
+                <td>
+                  <div class="font-medium"><%= submission.contact || "Unnamed contact" %></div>
+                  <% if submission.contact_type.present? %>
+                    <div class="text-xs text-secondary"><%= submission.contact_type.humanize %></div>
+                  <% end %>
+                </td>
+                <td><%= submission_status_badge(submission) %></td>
+                <td class="text-right font-mono text-xs text-secondary">
+                  <%= submission.updated_at&.utc&.strftime("%Y-%m-%d") %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+    <% end %>
+
+    <% timeline = [
+         [ "Detected", @verdict&.created_at ],
+         [ "Case opened", @report_case.created_at ],
+         [ "First reported", @report_case.first_submitted_at ],
+         [ "Last seen online", @report_case.reportable.try(:last_seen_at) ],
+         [ "Resolved", @report_case.resolved_at ]
+       ].select { |_, at| at } %>
+    <%= render "shared/card", title: "Timeline" do %>
+      <dl class="divide-y divide-line">
+        <% timeline.each do |label, at| %>
+          <div class="px-4 py-3 flex flex-col sm:flex-row gap-1 sm:gap-4">
+            <dt class="text-sm text-secondary sm:w-40 shrink-0"><%= label %></dt>
+            <dd class="text-sm font-mono"><%= at.utc.strftime("%Y-%m-%d %H:%M UTC") %></dd>
+          </div>
+        <% end %>
+      </dl>
+    <% end %>
+  </div>
+
+  <section class="mt-10 text-sm text-secondary">
+    <p class="mb-2">
+      <%= SiteIdentity::ORG %> made this page from its automated detection. It shows the evidence behind
+      case <span class="font-mono text-ink"><%= @report_case.case_number %></span>.
+    </p>
+    <p>
+      To dispute this classification, email
+      <%= mail_to @report_case.email_address, @report_case.email_address, class: "link" %>.
+    </p>
+  </section>
+</main>
+
+<footer class="py-12 px-6 text-center">
+  <p class="text-secondary text-sm">&copy; <%= Date.current.year %> phish.directory</p>
+</footer>

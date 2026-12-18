@@ -16,9 +16,16 @@ class Report::Case < ApplicationRecord
   # base36, so the address survives mail systems that change its case.
   INBOUND_ADDRESS = /\A(#{flake_prefix}_[a-z0-9]+)@#{Regexp.escape(Report::Identity::CASES_DOMAIN)}\z/i
 
+  # 128 random bits, as 32 hex characters. The token is the only credential
+  # for the public evidence page.
+  PUBLIC_TOKEN_BYTES = 16
+  PUBLIC_TOKEN_FORMAT = /\A\h{#{PUBLIC_TOKEN_BYTES * 2}}\z/
+
   has_paper_trail
 
   has_one_attached :manual_review_pdf
+
+  before_validation :generate_public_token, on: :create
 
   belongs_to :reportable, polymorphic: true
   belongs_to :verdict_snapshot, class_name: "Verdict"
@@ -37,6 +44,7 @@ class Report::Case < ApplicationRecord
   has_many :abuse_contacts, through: :submissions
 
   validates :case_number, presence: true, uniqueness: true
+  validates :public_token, presence: true, uniqueness: true
   validates :confidence_at_creation, presence: true,
             numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }
   validates :reportable_type, inclusion: { in: %w[Phish::Domain Phish::Url] }
@@ -97,6 +105,17 @@ class Report::Case < ApplicationRecord
     find_by_flake_id(case_number)
   end
 
+  def self.generate_public_token
+    SecureRandom.hex(PUBLIC_TOKEN_BYTES)
+  end
+
+  # Nil for anything that is not a well-formed token, so a malformed one
+  # never reaches the database.
+  def self.find_by_public_token(token)
+    token = token.to_s
+    find_by(public_token: token) if token.match?(PUBLIC_TOKEN_FORMAT)
+  end
+
   def domain_name
     reportable&.domain
   end
@@ -108,6 +127,29 @@ class Report::Case < ApplicationRecord
   # CC'd on every report so that replies thread back onto the case.
   def email_address
     "#{case_number}@#{Report::Identity::CASES_DOMAIN}"
+  end
+
+  # The evidence page we send to registrars, hosts and vendors. It is kept
+  # apart from case_number so the link can be rotated without changing the
+  # reference printed on every report.
+  def public_url
+    Rails.application.routes.url_helpers.public_case_url(public_token, host: Rails.application.config.x.app_host)
+  end
+
+  def rotate_public_token!
+    update!(public_token: self.class.generate_public_token)
+  end
+
+  # The verdict snapshot does not copy the scam classification, so the
+  # reported record's own classification fills in.
+  def scam_category
+    verdict_snapshot&.scam_category.presence || reportable.try(:scam_category).presence
+  end
+
+  def scam_subcategory
+    return verdict_snapshot.scam_subcategory.presence if verdict_snapshot&.scam_category.present?
+
+    reportable.try(:scam_subcategory).presence
   end
 
   # What every submission of this case reports. The facts come from the
@@ -169,5 +211,11 @@ class Report::Case < ApplicationRecord
       requires_manual_review: true,
       notes: [ notes, "Manual review required: #{reason}" ].compact.join("\n")
     )
+  end
+
+  private
+
+  def generate_public_token
+    self.public_token ||= self.class.generate_public_token
   end
 end
