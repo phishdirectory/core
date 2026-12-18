@@ -34,6 +34,25 @@ class Phish::DomainRegistration < ApplicationRecord
     ((expires_at - Time.current) / 1.day).to_i
   end
 
+  # The registration as the WHOIS API shows it, and as the lookup cache keeps it.
+  def to_lookup_hash
+    {
+      domain: domain,
+      registrar: registrar,
+      registrar_url: registrar_url,
+      registered_at: registered_at&.iso8601,
+      updated_at: updated_at_registry&.iso8601,
+      expires_at: expires_at&.iso8601,
+      domain_age_days: domain_age_days,
+      days_until_expiry: days_until_expiry,
+      nameservers: nameservers,
+      status: status,
+      dnssec: dnssec,
+      source: source,
+      queried_at: queried_at.iso8601
+    }
+  end
+
   class << self
     def find_fresh(domain)
       find_by(domain: domain)&.then { |record| record.fresh? ? record : nil }

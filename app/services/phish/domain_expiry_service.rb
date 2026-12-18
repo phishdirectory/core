@@ -28,17 +28,8 @@ module Phish
       cached = read_cache(normalized)
       return cached if cached
 
-      db_record = DomainRegistration.find_fresh(normalized)
-      if db_record
-        write_cache(normalized, serialize_record(db_record))
-        return serialize_record(db_record)
-      end
-
-      with_rate_limit do
-        result = perform_lookup(normalized)
-        save_result(normalized, result)
-        result
-      end
+      record = DomainRegistration.find_fresh(normalized) || with_rate_limit { save_registration(normalized) }
+      record.to_lookup_hash.tap { |result| write_cache(normalized, result) }
     end
 
     # Stops at the first rate limit: every later domain would hit it too.
@@ -60,6 +51,17 @@ module Phish
 
     private
 
+    def save_registration(domain)
+      record = DomainRegistration.find_or_initialize_by(domain: domain)
+      record.assign_attributes(**perform_lookup(domain), queried_at: Time.current)
+      record.save!
+      record
+    rescue ActiveRecord::RecordInvalid => e
+      log_error("Failed to save domain registration", e)
+      record
+    end
+
+    # The registration attributes, in DomainRegistration's column names.
     def perform_lookup(domain)
       failures = []
 
@@ -81,18 +83,17 @@ module Phish
       record = RdapRecord.fetch(domain)
       return nil unless record
 
-      build_lookup_result(
-        domain: domain,
+      {
         registrar: record.registrar_name,
         registrar_url: record.registrar_url,
         registered_at: record.registered_at,
-        updated_at: record.updated_at,
+        updated_at_registry: record.updated_at,
         expires_at: record.expires_at,
-        nameservers: record.nameservers,
-        status: record.status,
+        nameservers: record.nameservers.compact.uniq,
+        status: record.status.compact.uniq,
         dnssec: record.dnssec?,
         source: "rdap"
-      )
+      }
     end
 
     # A TLD with no WHOIS server we can use has no answer here.
@@ -104,18 +105,17 @@ module Phish
       parser = record.parser
       registrar = whois_value(parser, :registrar)
 
-      build_lookup_result(
-        domain: domain,
+      {
         registrar: registrar&.name,
         registrar_url: registrar&.url,
         registered_at: whois_value(parser, :created_on),
-        updated_at: whois_value(parser, :updated_on),
+        updated_at_registry: whois_value(parser, :updated_on),
         expires_at: whois_value(parser, :expires_on),
-        nameservers: Array(whois_value(parser, :nameservers)).map { |ns| ns.respond_to?(:name) ? ns.name : ns.to_s },
-        status: Array(whois_value(parser, :status)),
+        nameservers: Array(whois_value(parser, :nameservers)).map { |ns| ns.respond_to?(:name) ? ns.name : ns.to_s }.compact.uniq,
+        status: Array(whois_value(parser, :status)).compact.uniq,
         dnssec: false,
         source: "whois"
-      )
+      }
     rescue Whois::ServerError => e
       log_info("WHOIS: no usable server for #{domain} (#{e.class.name.demodulize})")
       nil
@@ -129,70 +129,6 @@ module Phish
       nil
     end
 
-    def build_lookup_result(domain:, registrar:, registrar_url:, registered_at:, updated_at:, expires_at:,
-                            nameservers:, status:, dnssec:, source:)
-      registered_at = parse_datetime(registered_at)
-      updated_at = parse_datetime(updated_at)
-      expires_at = parse_datetime(expires_at)
-
-      {
-        domain: domain,
-        registrar: registrar,
-        registrar_url: registrar_url,
-        registered_at: registered_at&.iso8601,
-        updated_at: updated_at&.iso8601,
-        expires_at: expires_at&.iso8601,
-        domain_age_days: registered_at ? ((Time.current - registered_at) / 1.day).to_i : nil,
-        days_until_expiry: expires_at ? ((expires_at - Time.current) / 1.day).to_i : nil,
-        nameservers: nameservers.compact.uniq,
-        status: status.compact.uniq,
-        dnssec: dnssec,
-        source: source,
-        queried_at: Time.current.iso8601
-      }
-    end
-
-    def save_result(domain, result)
-      record = DomainRegistration.find_or_initialize_by(domain: domain)
-      record.assign_attributes(
-        registrar: result[:registrar],
-        registrar_url: result[:registrar_url],
-        registered_at: parse_datetime(result[:registered_at]),
-        updated_at_registry: parse_datetime(result[:updated_at]),
-        expires_at: parse_datetime(result[:expires_at]),
-        nameservers: result[:nameservers],
-        status: result[:status],
-        dnssec: result[:dnssec],
-        source: result[:source],
-        queried_at: Time.current
-      )
-      record.save!
-
-      write_cache(domain, result)
-      result
-    rescue ActiveRecord::RecordInvalid => e
-      log_error("Failed to save domain registration", e)
-      result
-    end
-
-    def serialize_record(record)
-      {
-        domain: record.domain,
-        registrar: record.registrar,
-        registrar_url: record.registrar_url,
-        registered_at: record.registered_at&.iso8601,
-        updated_at: record.updated_at_registry&.iso8601,
-        expires_at: record.expires_at&.iso8601,
-        domain_age_days: record.domain_age_days,
-        days_until_expiry: record.days_until_expiry,
-        nameservers: record.nameservers,
-        status: record.status,
-        dnssec: record.dnssec,
-        source: record.source,
-        queried_at: record.queried_at.iso8601
-      }
-    end
-
     def cache_key(domain)
       DomainRegistration.cache_key_for(domain)
     end
@@ -203,15 +139,6 @@ module Phish
 
     def write_cache(domain, result)
       Rails.cache.write(cache_key(domain), result, expires_in: DomainRegistration::CACHE_TTL)
-    end
-
-    def parse_datetime(value)
-      return nil if value.blank?
-      return value if value.is_a?(Time) || value.is_a?(DateTime)
-
-      Time.parse(value.to_s)
-    rescue ArgumentError
-      nil
     end
   end
 end
