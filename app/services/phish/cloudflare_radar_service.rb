@@ -79,7 +79,7 @@ module Phish
       normalized = normalize_url(url)
       log_info("Checking URL: #{normalized}")
 
-      scan(without_query(normalized), kind: :url, key: normalized)
+      scan(scan_target(normalized), kind: :url, key: normalized)
     end
 
     # Reads a scan that an earlier check left pending. This is the only way the
@@ -160,11 +160,14 @@ module Phish
       Rails.cache.write(report_cache_key(kind, key), result, expires_in: CACHE_TTL)
     end
 
-    # A query string or fragment can hold a magic link or a reset token. The
-    # scanner's browser visit would use it up, and Cloudflare would keep it.
-    def without_query(url)
-      url.split(/[?#]/, 2).first
+    # User info, a query string or a fragment can hold a password, a magic
+    # link or a reset token. The scanner's browser visit would use it up, and
+    # Cloudflare would keep it. The path is still sent.
+    def scan_target(url)
+      url.split(/[?#]/, 2).first.sub(%r{\A([a-z][a-z0-9+.-]*://)[^/]*@}i, '\\1')
     end
+
+    def query?(url) = url.to_s.split("#", 2).first.include?("?")
 
     # ===========================================
     # API calls
@@ -272,7 +275,7 @@ module Phish
       ranking = ranking_signal(key) if kind == :domain
       return build_pending_result(kind: kind, key: key, ranking: ranking, scan_id: scan_id) if report.nil?
 
-      verdict, confidence = classify(report, ranking)
+      verdict, confidence = classify(report, ranking, decoy_possible: kind == :url && query?(key))
       uuid = report[:uuid] || scan_id
 
       build_result(
@@ -305,12 +308,15 @@ module Phish
     # A clean verdict needs hasVerdicts. The scanner reports malicious=false
     # for everything it has no opinion about, which is most of the internet.
     # A clean vote still counts in the weighted vote, so it has to be earned.
-    def classify(report, ranking)
+    #
+    # A URL is scanned without its query. A kit can serve a decoy page to a
+    # visit without its parameter, so a clean scan of such a URL is unknown.
+    def classify(report, ranking, decoy_possible: false)
       if report[:phishing].any?
         [ "phishing", PHISHING_CONFIDENCE ]
       elsif report[:malicious]
         [ "suspicious", MALICIOUS_CONFIDENCE ]
-      elsif report[:has_verdicts] && report[:malicious] == false
+      elsif report[:has_verdicts] && report[:malicious] == false && !decoy_possible
         [ "clean", CLEAN_CONFIDENCE.fetch(ranking&.dig(:tier), DEFAULT_CLEAN_CONFIDENCE) ]
       else
         [ "unknown", 0.0 ]

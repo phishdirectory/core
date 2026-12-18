@@ -408,6 +408,39 @@ class Phish::CloudflareRadarServiceTest < ActiveSupport::TestCase
     assert_requested :post, scan_url, body: hash_including("url" => "https://example.com/reset")
   end
 
+  # Phish::Url.normalize already drops user info; the scanner does not rely on it.
+  test "the scan target drops user info, the query and the fragment" do
+    assert_equal "https://example.com/login",
+                 @service.send(:scan_target, "https://admin:hunter2@example.com/login?token=x#y")
+  end
+
+  # A kit can serve a decoy page to a visit without its parameter, so a clean
+  # scan of the bare path says nothing about the URL that was asked about.
+  test "check_url reports a clean scan of a url without its query as unknown" do
+    stub_submit("scan-decoy")
+    stub_report("scan-decoy", report_body(uuid: "scan-decoy", url: "https://example.com/login", malicious: false))
+
+    result = @service.check_url("https://example.com/login?victim=abc")
+
+    assert_equal "unknown", result[:verdict]
+    assert_equal 0.0, result[:confidence]
+  end
+
+  test "check_url still reports phishing found on a url without its query" do
+    stub_submit("scan-kit")
+    stub_report("scan-kit", report_body(uuid: "scan-kit", url: "https://example.com/login", malicious: true, phishing: [ "phishing" ]))
+
+    assert_equal "phishing", @service.check_url("https://example.com/login?victim=abc")[:verdict]
+  end
+
+  test "collect reports a clean scan of a url without its query as unknown" do
+    stub_report("scan-decoy", report_body(uuid: "scan-decoy", url: "https://example.com/login", malicious: false))
+
+    result = @service.collect(scan_id: "scan-decoy", kind: "url", key: "https://example.com/login?victim=abc")
+
+    assert_equal "unknown", result[:verdict]
+  end
+
   test "a report without verdicts is not cached" do
     original_cache = Rails.cache
     Rails.cache = ActiveSupport::Cache::MemoryStore.new
