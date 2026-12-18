@@ -9,6 +9,7 @@ module Report
   # out with.
   class Payload
     DEFAULT_SOURCES = "phish.directory aggregated threat intelligence"
+    RISK_VERDICTS = %w[phishing suspicious].freeze
 
     # A report about a domain or URL record that has no case yet.
     def self.for_record(record)
@@ -54,8 +55,24 @@ module Report
     # rather than "service".
     def source_names
       sources.filter_map do |source|
-        source.is_a?(Hash) ? source.with_indifferent_access.values_at(:service, :name).compact.first : source.to_s.presence
+        name = source.is_a?(Hash) ? source.with_indifferent_access.values_at(:service, :name).compact.first : source.to_s.presence
+        Phish::ServiceFactory.display_name(name) if name.present?
+      end.uniq
+    end
+
+    # The sources that called the site phishing or suspicious. A source
+    # stored without its own verdict counts, because it was only stored
+    # for what it found.
+    def flagging_source_names
+      flagging = sources.select do |source|
+        next true unless source.is_a?(Hash)
+
+        source = source.with_indifferent_access
+        result = source[:result]
+        verdict = source[:verdict] || (result.is_a?(Hash) ? result.with_indifferent_access[:verdict] : result)
+        verdict.blank? || RISK_VERDICTS.include?(verdict.to_s)
       end
+      self.class.new(sources: flagging).source_names
     end
 
     def sources_text

@@ -121,16 +121,27 @@ module Report
       response = post(conn, "/phish/report", {
         thread: "Phish.Directory Automation",
         url: payload.target_url,
-        reason: "Reported by #{Report::Identity::ORG}. " \
-                "Confidence: #{payload.confidence_percent}%. " \
-                "Sources: #{payload.sources_text}. " \
-                "Case: #{payload.case_reference}"
+        reason: yuri_reason
       })
 
       # A report yuri does not accept (already known, or protected) still
       # reached FishFish, so it counts as sent.
       log_info("FishFish report not accepted: #{response['reason']}") unless response.is_a?(Hash) && response["accepted"]
       nil
+    end
+
+    # Yuri shows this after "Reason:" in the FishFish review channel, where a
+    # moderator reads it at a glance. The thread already says who sent it.
+    def yuri_reason
+      classification = (payload.classification.presence || "phishing").to_s.humanize
+      flagged = payload.flagging_source_names
+      flagged_by = flagged.any? ? flagged.to_sentence : Report::Identity::ORG
+
+      [
+        "#{classification}, #{payload.confidence_percent}% confidence",
+        "Flagged by #{flagged_by}",
+        ("Case #{payload.case_reference}" if payload.case_reference.present?)
+      ].compact.join(". ")
     end
 
     def domain_already_on_fishfish?(domain)
