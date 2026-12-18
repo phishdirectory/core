@@ -106,6 +106,16 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
     assert_match "Flagged by FishFish and urlscan.io.", service.send(:yuri_reason)
   end
 
+  test "the Yuri reason reads the older name and result source shape" do
+    @case = create_test_report_case(sources: [
+      { "name" => "openphish", "result" => "phishing" },
+      { "name" => "pulsedive", "result" => { "verdict" => "clean" } }
+    ])
+    service = Report::ApiSubmissionService.new(submission_for(name: "FishFish"))
+
+    assert_match "Flagged by OpenPhish.", service.send(:yuri_reason)
+  end
+
   test "with no sources the Yuri reason says phish.directory flagged it" do
     @case = create_test_report_case(sources: [])
     service = Report::ApiSubmissionService.new(submission_for(name: "FishFish"))
