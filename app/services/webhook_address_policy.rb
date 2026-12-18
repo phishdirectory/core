@@ -21,10 +21,19 @@ class WebhookAddressPolicy
     IPAddr.new("172.16.0.0/12"),    # private
     IPAddr.new("192.168.0.0/16"),   # private
     IPAddr.new("100.64.0.0/10"),    # carrier grade NAT
+    IPAddr.new("192.0.0.0/24"),     # IETF protocol assignments
+    IPAddr.new("198.18.0.0/15"),    # benchmarking
+    IPAddr.new("224.0.0.0/4"),      # multicast
+    IPAddr.new("::/128"),           # unspecified, reaches localhost on Linux
     IPAddr.new("::1/128"),          # loopback
+    IPAddr.new("ff00::/8"),         # multicast
     IPAddr.new("fc00::/7"),         # unique local
     IPAddr.new("fe80::/10")         # link local
   ].freeze
+
+  # These IPv6 prefixes carry an IPv4 address that the traffic reaches.
+  NAT64 = IPAddr.new("64:ff9b::/96")
+  SIX_TO_FOUR = IPAddr.new("2002::/16")
 
   BLOCKED_HOSTNAMES = %w[localhost metadata.google.internal].freeze
 
@@ -61,14 +70,25 @@ class WebhookAddressPolicy
       addresses.any? { |address| blocked_ip?(address) }
     end
 
-    # An IPv4-mapped IPv6 address (::ffff:127.0.0.1) reaches the IPv4 host,
-    # so it is judged as that IPv4 address.
+    # An IPv6 address that carries an IPv4 address (::ffff:127.0.0.1,
+    # 64:ff9b::7f00:1, 2002:7f00:1::) reaches the IPv4 host, so it is judged
+    # as that IPv4 address.
     def blocked_ip?(address)
-      address = address.native if address.ipv4_mapped?
+      address = embedded_ipv4(address) || address
       BLOCKED_RANGES.any? { |range| range.include?(address) }
     end
 
     private
+
+    def embedded_ipv4(address)
+      return unless address.ipv6?
+
+      if address.ipv4_mapped? || NAT64.include?(address)
+        IPAddr.new(address.to_i & 0xffff_ffff, Socket::AF_INET)
+      elsif SIX_TO_FOUR.include?(address)
+        IPAddr.new((address.to_i >> 80) & 0xffff_ffff, Socket::AF_INET)
+      end
+    end
 
     def host_for(url)
       URI.parse(url.to_s).host

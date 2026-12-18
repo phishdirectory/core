@@ -53,6 +53,29 @@ class WebhookAddressPolicyTest < ActiveSupport::TestCase
     assert_not WebhookAddressPolicy.obviously_internal?("http://[::ffff:93.184.216.34]/hook")
   end
 
+  test "blocks the unspecified, multicast and special purpose ranges" do
+    %w[
+      http://[::]/hook
+      http://224.0.0.1/hook
+      http://239.255.255.250/hook
+      http://[ff02::1]/hook
+      http://192.0.0.8/hook
+      http://198.18.0.1/hook
+      http://198.19.255.254/hook
+    ].each do |url|
+      assert WebhookAddressPolicy.obviously_internal?(url), "#{url} should be blocked"
+    end
+  end
+
+  test "judges NAT64 and 6to4 addresses by the IPv4 address they carry" do
+    assert WebhookAddressPolicy.obviously_internal?("http://[64:ff9b::7f00:1]/hook")
+    assert WebhookAddressPolicy.obviously_internal?("http://[64:ff9b::a9fe:a9fe]/latest/meta-data/")
+    assert WebhookAddressPolicy.obviously_internal?("http://[2002:7f00:1::]/hook")
+    assert WebhookAddressPolicy.obviously_internal?("http://[2002:a00:5::1]/hook")
+    assert_not WebhookAddressPolicy.obviously_internal?("http://[64:ff9b::5db8:d822]/hook")
+    assert_not WebhookAddressPolicy.obviously_internal?("http://[2002:5db8:d822::1]/hook")
+  end
+
   test "internal? blocks a name that resolves to a blocked address" do
     with_resolver([ "::ffff:169.254.169.254" ]) do
       assert WebhookAddressPolicy.internal?("https://hooks.example.com/notify")
