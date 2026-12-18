@@ -76,14 +76,29 @@ module User::EmailedTokens
   # Spends the token and saves +changes+ with it, in one write. Returns false,
   # and changes nothing, if the token is not valid or the record does not
   # save (a password reset with a weak password, say).
+  #
+  # The digest is cleared with a conditional UPDATE first, so of two requests
+  # that redeem the same token at once, only one matches the row.
   def redeem_token(kind, **changes)
     return false unless token_valid?(kind)
 
     spec = KINDS.fetch(kind)
-    assign_attributes(changes)
-    self[self.class.digest_column(kind)] = nil
-    self[spec.redeemed_at] = Time.current if spec.redeemed_at
-    save
+    column = self.class.digest_column(kind)
+    redeemed = false
+
+    transaction(requires_new: true) do
+      claimed = self.class.where(id: id, column => self[column]).update_all(column => nil) == 1
+      raise ActiveRecord::Rollback unless claimed
+
+      assign_attributes(changes)
+      self[column] = nil
+      self[spec.redeemed_at] = Time.current if spec.redeemed_at
+      raise ActiveRecord::Rollback unless save
+
+      redeemed = true
+    end
+
+    redeemed
   end
 
   private

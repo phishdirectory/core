@@ -89,6 +89,19 @@ class UserAuthTokenTest < ActiveSupport::TestCase
     assert_nil User.find_by_token(:magic_link, token)
   end
 
+  test "a token loaded twice is redeemed only once" do
+    KINDS.each do |kind|
+      @user.issue_token!(kind)
+      first = User.find(@user.id)
+      second = User.find(@user.id)
+      changes = kind == :password_reset ? { password: "Str0ng-Passw0rd!", password_confirmation: "Str0ng-Passw0rd!" } : {}
+
+      assert first.redeem_token(kind, **changes), kind
+      assert second.token_valid?(kind), "#{kind}: the second copy is stale"
+      assert_not second.redeem_token(kind, **changes), kind
+    end
+  end
+
   test "a magic link used before redeeming cleared the digest cannot be reused" do
     token = @user.issue_token!(:magic_link)
     @user.update!(magic_link_used_at: Time.current)
