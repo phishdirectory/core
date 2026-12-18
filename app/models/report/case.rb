@@ -21,7 +21,11 @@ class Report::Case < ApplicationRecord
   PUBLIC_TOKEN_BYTES = 16
   PUBLIC_TOKEN_FORMAT = /\A\h{#{PUBLIC_TOKEN_BYTES * 2}}\z/
 
-  has_paper_trail
+  # The page's path in logs and error reports; the first group is kept.
+  PUBLIC_PATH = %r{(/case/)\h{#{PUBLIC_TOKEN_BYTES * 2}}}
+
+  # A version would keep every token the case ever had.
+  has_paper_trail skip: [ :public_token ]
 
   has_one_attached :manual_review_pdf
 

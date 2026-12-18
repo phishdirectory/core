@@ -30,8 +30,9 @@ if dsn.present?
     filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
     config.before_send = lambda do |event, _hint|
       event.request&.data = filter.filter(event.request.data) if event.request&.data.is_a?(Hash)
-      event
+      SentryEventScrubber.call(event)
     end
+    config.before_send_transaction = ->(event, _hint) { SentryEventScrubber.call(event) }
 
     # Health checks and asset requests are noise.
     config.excluded_exceptions += [

@@ -92,4 +92,15 @@ class Report::CaseTest < ActiveSupport::TestCase
 
     assert_match Report::Case::PUBLIC_TOKEN_FORMAT, token
   end
+
+  test "versions never store the token" do
+    report_case = create_test_report_case
+    report_case.rotate_public_token!
+    report_case.update!(notes: "changed")
+
+    stored = report_case.versions.flat_map { |version| [ version.object, version.object_changes ] }.compact.join
+
+    assert report_case.versions.any?
+    assert_not_includes stored, "public_token"
+  end
 end

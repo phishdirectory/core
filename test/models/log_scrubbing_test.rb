@@ -26,4 +26,13 @@ class LogScrubbingTest < ActiveSupport::TestCase
     assert_no_match token, scrub(%(Started GET "/auth/magic_link/#{token}" for 1.2.3.4))
     assert_no_match token, scrub(%(Started GET "/auth/password/reset/#{token}"))
   end
+
+  test "public case tokens in request paths are scrubbed" do
+    token = Report::Case.generate_public_token
+
+    line = scrub(%(Started GET "/case/#{token}" for 1.2.3.4))
+
+    assert_no_match token, line
+    assert_includes line, "/case/[FILTERED]"
+  end
 end
