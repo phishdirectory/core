@@ -118,7 +118,8 @@
   </ul>
 
   <p class="mb-8 font-light">
-    We use the match details to route each report to you. We do not send you domains that are not on your network.
+    We use the match details to send you the reports for domains on your network.
+    A security vendor can also ask to receive every case that we open.
     To change or stop the reports that you receive, write to the same address.
   </p>
 
@@ -173,8 +174,8 @@
     <h4 class="font-medium mb-2">Report a phishing site</h4>
     <p class="text-sm text-secondary mb-4">Found a phishing site? Make an X-ARF report for it, or use our API to check and report domains.</p>
     <div class="flex flex-wrap gap-3">
-      <%= link_to "Make an X-ARF report", xarf_path, class: "btn btn-solid inline-block" %>
-      <%= link_to "View the API docs", docs_page_path(page: "endpoints"), class: "btn btn-outline inline-block" %>
+      <%= link_to "Make an X-ARF report", xarf_path, class: "btn btn-solid" %>
+      <%= link_to "View the API docs", docs_page_path(page: "endpoints"), class: "btn btn-outline" %>
     </div>
   </div>
 </div>

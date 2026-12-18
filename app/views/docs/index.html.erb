@@ -97,9 +97,9 @@
     <h4 class="font-medium mb-2">Need an API key?</h4>
     <p class="text-sm text-secondary mb-4">Sign up for a free account to get your API key and start protecting your users.</p>
     <% if user_signed_in? %>
-      <%= link_to "Go to Dashboard", dashboard_api_keys_path, class: "btn btn-solid inline-block" %>
+      <%= link_to "Go to the dashboard", dashboard_api_keys_path, class: "btn btn-solid" %>
     <% else %>
-      <%= link_to "Get Started Free", signup_path, class: "btn btn-solid inline-block" %>
+      <%= link_to "Get started free", signup_path, class: "btn btn-solid" %>
     <% end %>
   </div>
 </div>
