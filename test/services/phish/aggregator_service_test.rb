@@ -456,20 +456,15 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     assert_nil result[:details][:pending_scans]
   end
 
-  test "a recheck with a scan id reads the scan instead of asking again" do
+  test "a recheck with an answer does not ask the vendor again" do
     service = FakeService.new("cloudflare_radar")
-    calls = []
-    service.define_singleton_method(:collect) do |scan_id:, kind:, key:|
-      calls << [ scan_id, kind, key ]
-      { service: "cloudflare_radar", verdict: "phishing", confidence: 0.9, details: {} }
-    end
     service.define_singleton_method(:check_domain) { |_value| flunk "the vendor was asked again" }
+    answer = { service: "cloudflare_radar", verdict: "phishing", confidence: 0.9, details: {} }
 
     result = Phish::ServiceFactory.stub(:build, service) do
-      aggregator.recheck(Phish::Domain, "Later.com", "cloudflare_radar", previous_results: [], scan_id: "scan-abc")
+      aggregator.recheck(Phish::Domain, "later.com", "cloudflare_radar", previous_results: [], answer: answer)
     end
 
-    assert_equal [ [ "scan-abc", "domain", "later.com" ] ], calls
     assert_equal "phishing", result[:verdict]
     assert_equal "cloudflare_radar", result[:details][:retried_service]
   end

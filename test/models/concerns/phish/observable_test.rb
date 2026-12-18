@@ -163,8 +163,13 @@ class Phish::ObservableTest < ActiveSupport::TestCase
       @result
     end
 
-    def recheck(model, value, service_name, previous_results:, scan_id: nil)
-      @calls << [ model, value, service_name, previous_results, scan_id ]
+    def ask(model, value, service_name)
+      @calls << [ :ask, model, value, service_name ]
+      { service: service_name, verdict: @result[:verdict], confidence: @result[:confidence], details: {} }
+    end
+
+    def recheck(model, value, service_name, previous_results:, answer: nil)
+      @calls << [ model, value, service_name, previous_results, answer ]
       @result
     end
   end
@@ -202,12 +207,26 @@ class Phish::ObservableTest < ActiveSupport::TestCase
     end
   end
 
-  test "recheck! passes the scan id to the aggregator" do
+  test "recheck! scores a late answer without asking the vendor again" do
     aggregator = FakeAggregator.new(result_for("phishing"))
+    answer = { service: "cloudflare_radar", verdict: "phishing", confidence: 0.9, details: {} }
 
-    @domain.recheck!("cloudflare_radar", scan_id: "scan-xyz", aggregator: aggregator)
+    @domain.recheck!("cloudflare_radar", answer: answer, aggregator: aggregator)
 
-    assert_equal "scan-xyz", aggregator.calls.first.last
+    assert_equal [ [ Phish::Domain, @domain.domain, "cloudflare_radar", [], answer ] ], aggregator.calls
+  end
+
+  # Another worker can write a verdict after this record was loaded. The
+  # recheck must score against what is stored now, not what it loaded.
+  test "recheck! reads the verdict again under the lock" do
+    stale = Phish::Domain.find(@domain.id)
+    stale.verdict
+    Phish::Domain.find(@domain.id).record_trusted_verdict!(classification: "clean", confidence: 1.0, source: "trusted-feed")
+    answer = { service: "cloudflare_radar", verdict: "phishing", confidence: 0.9, details: {} }
+
+    assert_nil stale.recheck!("cloudflare_radar", answer: answer, aggregator: FakeAggregator.new(result_for("phishing")))
+
+    assert_equal "clean", @domain.reload.verdict.classification
   end
 
   test "check! tells the record when the outcome is phishing" do
@@ -225,7 +244,7 @@ class Phish::ObservableTest < ActiveSupport::TestCase
 
     @domain.reload.recheck!("virustotal", aggregator: aggregator)
 
-    _model, _value, service_name, previous = aggregator.calls.first
+    _model, _value, service_name, previous = aggregator.calls.last
     assert_equal "virustotal", service_name
     assert_equal "fake", previous.first[:service]
     assert_equal "phishing", @domain.reload.verdict.classification

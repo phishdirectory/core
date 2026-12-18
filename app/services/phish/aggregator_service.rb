@@ -61,24 +61,22 @@ module Phish
       finish(@scoring.score(results, **context))
     end
 
-    # Asks one vendor again, after it was rate limited during a check, and
-    # scores its answer together with the answers stored from that check.
-    # With a scan_id it reads that vendor's pending scan instead of asking
-    # again. Errors are raised, so the caller can retry later. Returns nil
+    # Asks one vendor about value, for a recheck outside a full check.
+    # Errors are raised, so the caller can retry later.
+    def ask(model, value, service_name)
+      resolve(service_name).public_send(model.vendor_check_method, model.normalize(value))
+    end
+
+    # Scores one vendor's late answer together with the answers stored from
+    # the last check. Without an answer it asks the vendor first. Returns nil
     # when the vendor still has nothing to say.
-    def recheck(model, value, service_name, previous_results:, scan_id: nil)
+    def recheck(model, value, service_name, previous_results:, answer: nil)
       value = model.normalize(value)
       if (protection = model.protection_for(value))
         return protected_outcome(model, value, protection)
       end
 
-      service = resolve(service_name)
-      result =
-        if scan_id
-          service.collect(scan_id: scan_id, kind: model.kind, key: value)
-        else
-          service.public_send(model.vendor_check_method, value)
-        end
+      result = answer || ask(model, value, service_name)
       return unless result
 
       results = previous_results.reject { |previous| previous[:service] == result[:service] } + [ result ]

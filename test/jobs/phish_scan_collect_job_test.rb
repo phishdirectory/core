@@ -17,6 +17,8 @@ class PhishScanCollectJobTest < ActiveJob::TestCase
 
     def collect(scan_id:, kind:, key:)
       @calls << { scan_id: scan_id, kind: kind, key: key }
+      raise @result if @result.is_a?(Exception)
+
       @result
     end
   end
@@ -84,13 +86,19 @@ class PhishScanCollectJobTest < ActiveJob::TestCase
     assert_empty service.calls
   end
 
-  # Regression: a record with no verdict yet is the normal case for a first
-  # check, and "unknown" is the normal answer when Cloudflare holds no
-  # verdicts. The late result must still save a valid verdict.
+  # Regression (74ef746): a record with no verdict yet is the normal case for
+  # a first check. A late answer must save a verdict that has a
+  # classification, and a late "unknown" must not fail or write anything.
   test "gives a record that has no verdict a classification" do
-    collect(CollectableService.new(scan_result("unknown", 0.0)))
+    scoring { collect(CollectableService.new(scan_result("suspicious", 0.75))) }
 
-    assert_equal "unknown", @domain.reload.verdict&.classification
+    assert_equal "suspicious", @domain.reload.verdict&.classification
+  end
+
+  test "a late unknown on a record without a verdict writes nothing" do
+    assert_nothing_raised { collect(CollectableService.new(scan_result("unknown", 0.0))) }
+
+    assert_nil @domain.reload.verdict
   end
 
   # A late scan is scored with the answers the check stored, so it cannot
@@ -122,13 +130,125 @@ class PhishScanCollectJobTest < ActiveJob::TestCase
     assert_equal "clean", @domain.reload.verdict.classification
   end
 
-  test "leaves a verdict from a trusted source alone" do
+  test "leaves a verdict from a trusted source alone and does not come back" do
     @domain.record_trusted_verdict!(classification: "clean", confidence: 1.0, source: "trusted-feed")
     service = CollectableService.new(scan_result("phishing", 0.9))
 
-    collect(service)
+    assert_no_enqueued_jobs { collect(service) }
 
     assert_empty service.calls
     assert_equal "clean", @domain.reload.verdict.classification
+  end
+
+  # ===========================================
+  # A late answer that changes nothing
+  # ===========================================
+
+  def store(*answers, checked_at: 3.months.ago)
+    @domain.record_check!(
+      verdict: answers.first[1], confidence: answers.first[2],
+      details: { service_results: answers.map { |service, verdict, confidence| { service: service, verdict: verdict, confidence: confidence } } }
+    )
+    @domain.update_column(:last_checked_at, checked_at)
+    @domain.reload
+  end
+
+  def webhook_calls
+    calls = 0
+    WebhookService.stub(:notify_domain_verdict, ->(*) { calls += 1 }) { yield }
+    calls
+  end
+
+  test "a late unknown leaves an old phishing verdict as it was" do
+    store([ "fish_fish", "phishing", 0.95 ])
+    checked_at = @domain.last_checked_at
+
+    calls = webhook_calls { scoring { collect(CollectableService.new(scan_result("unknown", 0.0))) } }
+
+    @domain.reload
+    assert_equal "phishing", @domain.verdict.classification
+    assert_equal checked_at, @domain.last_checked_at
+    assert_equal 0, calls
+  end
+
+  test "a late answer the record already has changes nothing" do
+    store([ "cloudflare_radar", "phishing", 0.9 ])
+    checked_at = @domain.last_checked_at
+
+    calls = webhook_calls { scoring { collect(CollectableService.new(scan_result("phishing", 0.9))) } }
+
+    assert_equal checked_at, @domain.reload.last_checked_at
+    assert_equal 0, calls
+  end
+
+  test "a late phishing answer on a phishing record does not notify again" do
+    store([ "walshy", "phishing", 0.9 ])
+
+    calls = webhook_calls { scoring { collect(CollectableService.new(scan_result("phishing", 0.8))) } }
+
+    assert_equal "phishing", @domain.reload.verdict.classification
+    assert_equal 0, calls
+  end
+
+  test "a late phishing answer that makes the record phishing notifies once" do
+    store([ "walshy", "clean", 0.4 ])
+
+    calls = webhook_calls { scoring { collect(CollectableService.new(scan_result("phishing", 0.9))) } }
+
+    assert_equal "phishing", @domain.reload.verdict.classification
+    assert_equal 1, calls
+  end
+
+  # Without the late scan this record is phishing on Fish Fish alone, with a
+  # weak clean from VirusTotal. A scanner that saw nothing tips the vote to
+  # clean, and a late scan may not do that.
+  test "a late clean does not turn a phishing verdict clean" do
+    store([ "fish_fish", "phishing", 0.95 ], [ "virustotal", "clean", 0.5 ])
+
+    scoring { collect(CollectableService.new(scan_result("clean", 0.6))) }
+
+    assert_equal "phishing", @domain.reload.verdict.classification
+  end
+
+  # ===========================================
+  # Vendor failures
+  # ===========================================
+
+  def enqueued_collect
+    enqueued_jobs.select { |job| job["job_class"] == "PhishScanCollectJob" }
+  end
+
+  test "a vendor error reschedules the next attempt" do
+    collect(CollectableService.new(Phish::BaseService::ServiceError.new("boom")))
+
+    assert_equal 1, enqueued_collect.size
+    assert_equal 2, enqueued_collect.first["arguments"].first["attempt"]
+  end
+
+  test "a timeout reschedules the next attempt" do
+    collect(CollectableService.new(Phish::BaseService::TimeoutError.new("slow")))
+
+    assert_equal 1, enqueued_collect.size
+  end
+
+  test "a rate limit reschedules after the vendor's retry_after" do
+    freeze_time do
+      collect(CollectableService.new(Phish::BaseService::RateLimitError.new("slow down", retry_after: 600)))
+
+      assert_equal 1, enqueued_collect.size
+      assert_in_delta 600.seconds.from_now.to_f, Time.iso8601(enqueued_collect.first["scheduled_at"]).to_f, 1
+    end
+  end
+
+  test "a vendor error on the last attempt gives up" do
+    assert_no_enqueued_jobs do
+      collect(CollectableService.new(Phish::BaseService::ServiceError.new("boom")), attempt: PhishScanCollectJob::MAX_ATTEMPTS)
+    end
+  end
+
+  test "a missing key is discarded, not rescheduled" do
+    assert_no_enqueued_jobs do
+      collect(CollectableService.new(Phish::BaseService::AuthenticationError.new("no key")))
+    end
   end
 end
