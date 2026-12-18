@@ -14,6 +14,12 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
   CLIENT_IP = "203.0.113.10"
 
   setup do
+    # Rack::Attack counts in fixed windows that start at multiples of the
+    # period, so requests that cross a boundary land in two buckets and never
+    # reach the limit. Start every test at the top of an hour, which is a
+    # boundary of every period below.
+    travel_to Time.zone.at((Time.now.to_i / 1.hour.to_i + 1) * 1.hour.to_i)
+
     # The suite runs on a null store, which cannot count. Rack::Attack holds
     # its own handle on the store, so both have to be swapped.
     @original_rails_cache = Rails.cache
