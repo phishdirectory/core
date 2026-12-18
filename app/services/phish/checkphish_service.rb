@@ -15,8 +15,12 @@ module Phish
     rate_limit :minute, requests: 60,  period: 1.minute
     rate_limit :daily,  requests: 500, period: 1.day
 
-    PHISHING_DISPOSITIONS = %w[phish].freeze
-    SUSPICIOUS_DISPOSITIONS = %w[suspicious].freeze
+    # Bolster's dispositions. likely_phish is the scanner's weaker phishing
+    # call. A disposition not listed here (adult, mortgage, a new one) says
+    # nothing about phishing, so it is unknown, not a risk.
+    PHISHING_DISPOSITIONS = %w[phish scam cryptojacking].freeze
+    LIKELY_PHISHING_DISPOSITIONS = %w[likely_phish].freeze
+    SUSPICIOUS_DISPOSITIONS = %w[suspicious hacked_website drug_spam gambling streaming].freeze
     CLEAN_DISPOSITIONS = %w[clean].freeze
 
     def check_domain(domain)
@@ -114,13 +118,14 @@ module Phish
       case disposition
       when *PHISHING_DISPOSITIONS
         [ "phishing", 0.95 ]
+      when *LIKELY_PHISHING_DISPOSITIONS
+        [ "phishing", 0.8 ]
       when *CLEAN_DISPOSITIONS
         [ "clean", 0.85 ]
       when *SUSPICIOUS_DISPOSITIONS
         [ "suspicious", 0.7 ]
       else
-        # Unknown disposition - treat as suspicious
-        [ "suspicious", 0.5 ]
+        [ "unknown", 0.0 ]
       end
     end
 
