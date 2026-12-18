@@ -17,7 +17,7 @@ module Report
       @logger = logger
     end
 
-    # @return [Report::Case, nil] nil when #decline_reason says no
+    # nil when #decline_reason says no.
     def create_case!
       return nil if decline_reason
 
@@ -51,15 +51,18 @@ module Report
     # has to tell the person in front of it why nothing happened, and
     # "create_case! returned nil" is not something anyone can act on.
     #
-    # @return [Symbol, nil] :not_phishing, :low_confidence, :reporting_disabled
-    #   or :existing_case
+    # One of :not_phishing, :low_confidence, :reporting_disabled or
+    # :existing_case. It is worked out once, so the reason a caller reads after
+    # create_case! is the one create_case! acted on.
     def decline_reason
-      return :not_phishing unless verdict&.classification == "phishing"
-      return :low_confidence unless verdict.confidence_score.to_f >= confidence_threshold
-      return :reporting_disabled unless Flipper.enabled?(:auto_reporting)
-      return :existing_case if existing_case
+      return @decline_reason if defined?(@decline_reason)
 
-      nil
+      @decline_reason =
+        if verdict&.classification != "phishing" then :not_phishing
+        elsif verdict.confidence_score.to_f < confidence_threshold then :low_confidence
+        elsif !Flipper.enabled?(:auto_reporting) then :reporting_disabled
+        elsif existing_case then :existing_case
+        end
     end
 
     # The open case already covering this domain or URL, if there is one.

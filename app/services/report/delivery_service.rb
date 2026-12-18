@@ -14,7 +14,6 @@ module Report
       @submission = submission
     end
 
-    # @return [Symbol] :sent or :skipped
     def deliver
       raise NotImplementedError
     end

@@ -70,4 +70,14 @@ class Report::CaseCreationServiceTest < ActiveJob::TestCase
 
     assert_equal :existing_case, Report::CaseCreationService.new(domain, domain.verdict).decline_reason
   end
+
+  test "the decline reason read after create_case! is the one it acted on" do
+    base = "bad-#{SecureRandom.hex(4)}.com"
+    cache_lookup(base)
+    domain = phishing_domain(base)
+    creator = Report::CaseCreationService.new(domain, domain.verdict)
+
+    assert creator.create_case!
+    assert_nil creator.decline_reason
+  end
 end
