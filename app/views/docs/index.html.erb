@@ -37,10 +37,22 @@
       <p class="text-sm text-secondary">How we report phishing sites to registrars and security vendors.</p>
     <% end %>
 
-    <%= link_to xarf_path, class: "panel p-6 hover:bg-nav transition-colors group" do %>
+    <%= link_to docs_page_path(page: 'xarf'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
       <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
-      <h3 class="text-lg font-medium mb-2 group-hover:underline">XARF generator</h3>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">X-ARF report tool</h3>
       <p class="text-sm text-secondary">Paste a phishing link and get an X-ARF report you can send to any provider.</p>
+    <% end %>
+
+    <%= link_to docs_page_path(page: 'webhooks'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">Webhooks</h3>
+      <p class="text-sm text-secondary">Get an HTTP request when a verdict or a user changes.</p>
+    <% end %>
+
+    <%= link_to docs_page_path(page: 'iok'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">IOK detection</h3>
+      <p class="text-sm text-secondary">How we find phishing kits by the fingerprints they leave in a page.</p>
     <% end %>
 
     <%= link_to docs_page_path(page: 'trusted-sources'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
@@ -51,7 +63,7 @@
 
     <%= link_to docs_page_path(page: 'identity'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
       <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
-      <h3 class="text-lg font-medium mb-2 group-hover:underline">Identity & SSO</h3>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">Identity and SSO</h3>
       <p class="text-sm text-secondary">Authentication, OAuth, SAML, and identity management.</p>
     <% end %>
   </div>

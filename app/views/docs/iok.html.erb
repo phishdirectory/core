@@ -1,0 +1,119 @@
+<% content_for :title, "IOK detection" %>
+
+<div>
+  <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">IOK detection</h1>
+  <p class="text-lg text-secondary mb-8 font-light">
+    Find phishing kits by the fingerprints they leave in a page.
+  </p>
+
+  <div class="panel p-6 mb-8">
+    <div class="flex items-start gap-3">
+      <span class="node-mark mt-1.5 shrink-0" aria-hidden="true"></span>
+      <div>
+        <h4 class="text-ink font-medium mb-1">One source among many</h4>
+        <p class="text-sm">IOK is one of the sources that phish.directory asks about a domain or a URL. There is no separate endpoint. You see its effect in the normal check results.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">What it is</h2>
+
+  <p class="text-secondary mb-4">
+    IOK means "Indicators of Kit". An indicator is a rule that describes a page. It can name a
+    script, an image, a string in the HTML or a request that a known phishing kit always makes.
+    The rule format comes from the open
+    <a href="https://github.com/phish-report/IOK" class="link" rel="noopener">phish-report/IOK</a>
+    project.
+  </p>
+
+  <p class="text-secondary mb-8">
+    The other sources ask a vendor about a value. IOK asks no vendor. We fetch the page
+    ourselves and test the rules against what it serves. We read the HTML as the server sends it,
+    and a limited number of the scripts and style sheets that it links to. We do not run
+    JavaScript. We refuse addresses on private networks.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Where the rules come from</h2>
+
+  <ul class="space-y-2 mb-8 font-light">
+    <% [
+      ["Upstream rules", "we copy the rules of phish-report/IOK every day. The rules use the ODbL-1.0 license."],
+      ["Local rules", "we write rules of our own for kits that upstream does not cover yet. They are marked as local."]
+    ].each do |label, detail| %>
+      <li class="flex items-start gap-3">
+        <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+        <span><strong><%= label %></strong>: <%= detail %></span>
+      </li>
+    <% end %>
+  </ul>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">What a match means</h2>
+
+  <p class="text-secondary mb-4">
+    A rule does not always mean phishing. Each rule has a severity. We derive it from the level
+    and the tags of the rule. When several rules match, the most severe one decides the result.
+  </p>
+
+  <table class="data-table mb-4">
+    <thead>
+      <tr>
+        <th>Severity</th>
+        <th>Verdict</th>
+        <th>Confidence</th>
+        <th>Example</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code class="text-ink font-medium">malicious</code></td>
+        <td><code class="text-ink font-medium">phishing</code></td>
+        <td>0.9</td>
+        <td>A kit fingerprint. This is the default.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">suspicious</code></td>
+        <td><code class="text-ink font-medium">suspicious</code></td>
+        <td>0.5</td>
+        <td>Cloaking, anti-analysis or a cloned site.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">informational</code></td>
+        <td>none</td>
+        <td>0.0</td>
+        <td>A website builder or a template service.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="text-secondary mb-8">
+    An informational rule names a tool that honest sites use too. For example, one rule matches
+    every site that was built with a given website builder. It never gives a verdict on its own.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">No match is not clean</h2>
+
+  <p class="text-secondary mb-8">
+    The rules cover only the kits that somebody has written a rule for. When no rule matches,
+    IOK reports <code class="text-ink font-medium">unknown</code> with a confidence of 0.
+    It never reports <code class="text-ink font-medium">clean</code>. A page can be a phishing
+    page and still match no rule. Do not read it as a sign that a page is safe. When IOK cannot
+    fetch the page, it gives no answer at all, and the other sources decide.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">How it shows in check results</h2>
+
+  <p class="text-secondary mb-4">
+    IOK runs for domains and URLs, together with the other sources. For a domain, it fetches
+    the page at <code class="text-ink font-medium">https://</code> and the domain name.
+    We combine its answer with the answers of the other sources into one verdict. IOK does not
+    appear as a field of its own in the API response. A kit match counts in the
+    <code class="text-ink font-medium">verdict</code> and the
+    <code class="text-ink font-medium">confidence</code> that the
+    <%= link_to "check endpoints", docs_page_path(page: 'endpoints'), class: "link" %> return.
+  </p>
+
+  <p class="text-secondary mb-8">
+    Administrators can browse the rules, turn one off and change its severity. A severity change
+    stays in place when the next daily copy runs.
+  </p>
+</div>

@@ -24,16 +24,17 @@
       </div>
 
       <nav class="flex-1 px-3 py-4 overflow-y-auto">
+        <% link_class = ->(active) { "flex items-center px-3 py-[7px] #{active ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" } %>
+
         <div class="mb-6">
           <div class="label-mono px-2 mb-1.5">Getting started</div>
-          <%= link_to docs_path, class: "flex items-center px-3 py-[7px] #{action_name == 'index' ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" do %>
+          <%= link_to docs_path, class: link_class.call(action_name == 'index') do %>
             <span>Introduction</span>
           <% end %>
-          <%= link_to docs_page_path(page: 'quickstart'), class: "flex items-center px-3 py-[7px] #{params[:page] == 'quickstart' ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" do %>
-            <span>Quickstart</span>
-          <% end %>
-          <%= link_to docs_page_path(page: 'authentication'), class: "flex items-center px-3 py-[7px] #{params[:page] == 'authentication' ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" do %>
-            <span>Authentication</span>
+          <% [["quickstart", "Quickstart"], ["authentication", "Authentication"]].each do |page, label| %>
+            <%= link_to docs_page_path(page: page), class: link_class.call(params[:page] == page) do %>
+              <span><%= label %></span>
+            <% end %>
           <% end %>
         </div>
 
@@ -43,31 +44,37 @@
             <span>Interactive API docs</span>
             <svg class="w-3 h-3 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="square" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
           </a>
-          <%= link_to docs_page_path(page: 'endpoints'), class: "flex items-center px-3 py-[7px] #{params[:page] == 'endpoints' ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" do %>
-            <span>Endpoints</span>
-          <% end %>
-          <%= link_to docs_page_path(page: 'errors'), class: "flex items-center px-3 py-[7px] #{params[:page] == 'errors' ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" do %>
-            <span>Error handling</span>
-          <% end %>
-          <%= link_to docs_page_path(page: 'rate-limits'), class: "flex items-center px-3 py-[7px] #{params[:page] == 'rate-limits' ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" do %>
-            <span>Rate limits</span>
+          <% [["endpoints", "Endpoints"], ["errors", "Error handling"], ["rate-limits", "Rate limits"], ["webhooks", "Webhooks"], ["identity-api", "Identity API"]].each do |page, label| %>
+            <%= link_to docs_page_path(page: page), class: link_class.call(params[:page] == page) do %>
+              <span><%= label %></span>
+            <% end %>
           <% end %>
         </div>
 
         <div class="mb-6">
           <div class="label-mono px-2 mb-1.5">Features</div>
-          <%= link_to docs_page_path(page: 'reporting'), class: "flex items-center px-3 py-[7px] #{params[:page] == 'reporting' ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" do %>
-            <span>Automated reporting</span>
+          <% [["reporting", "Automated reporting"], ["trusted-sources", "Trusted sources"], ["iok", "IOK detection"], ["xarf", "X-ARF report tool"]].each do |page, label| %>
+            <%= link_to docs_page_path(page: page), class: link_class.call(params[:page] == page) do %>
+              <span><%= label %></span>
+            <% end %>
           <% end %>
-          <%= link_to docs_page_path(page: 'trusted-sources'), class: "flex items-center px-3 py-[7px] #{params[:page] == 'trusted-sources' ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" do %>
-            <span>Trusted sources</span>
+        </div>
+
+        <div class="mb-6">
+          <div class="label-mono px-2 mb-1.5">Identity and SSO</div>
+          <% [["identity", "Overview"], ["oauth", "OAuth 2.0"], ["saml", "SAML 2.0 SSO"], ["service-roles", "Service roles"]].each do |page, label| %>
+            <%= link_to docs_page_path(page: page), class: link_class.call(params[:page] == page) do %>
+              <span><%= label %></span>
+            <% end %>
           <% end %>
         </div>
 
         <div class="mb-6">
           <div class="label-mono px-2 mb-1.5">Resources</div>
-          <%= link_to docs_page_path(page: 'changelog'), class: "flex items-center px-3 py-[7px] #{params[:page] == 'changelog' ? 'bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]' : 'text-secondary hover:bg-card hover:text-ink'}" do %>
-            <span>Changelog</span>
+          <% [["changelog", "Changelog"], ["terms", "Terms of service"]].each do |page, label| %>
+            <%= link_to docs_page_path(page: page), class: link_class.call(params[:page] == page) do %>
+              <span><%= label %></span>
+            <% end %>
           <% end %>
         </div>
       </nav>

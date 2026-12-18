@@ -1,0 +1,153 @@
+<% content_for :title, "X-ARF report tool" %>
+
+<div>
+  <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">X-ARF report tool</h1>
+  <p class="text-lg text-secondary mb-8 font-light">
+    Paste a phishing link. Get an abuse report that you can send to a provider.
+  </p>
+
+  <div class="panel p-6 mb-8">
+    <div class="flex items-start gap-3">
+      <span class="node-mark mt-1.5 shrink-0" aria-hidden="true"></span>
+      <div>
+        <h4 class="text-ink font-medium mb-1">Open to everyone</h4>
+        <p class="text-sm mb-4">You do not need an account to make or download a report. You need one to ask us to send it.</p>
+        <%= link_to "Open the tool", xarf_path, class: "btn btn-solid" %>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">What X-ARF is</h2>
+
+  <p class="text-secondary mb-8">
+    <a href="https://xarf.org" class="link" rel="noopener">X-ARF</a> is a JSON format for abuse
+    reports. Some providers accept reports only in this format. The tool writes the JSON for you,
+    so you do not have to know the format. The reports follow schema 3.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">How it works</h2>
+
+  <ol class="space-y-2 mb-8 font-light">
+    <% [
+      "Choose the kind of report: a full link, or only a domain.",
+      "Paste the link or the domain. We normalize it and check it against our sources, the same way the API does.",
+      "If our sources say the value is malicious, we show the report. Then you copy it, download it, or ask us to send it."
+    ].each_with_index do |item, index| %>
+      <li class="flex items-start gap-3">
+        <span class="text-ink font-medium"><%= index + 1 %>.</span>
+        <span><%= item %></span>
+      </li>
+    <% end %>
+  </ol>
+
+  <p class="text-secondary mb-8">
+    You cannot enter a verdict yourself. We make a report only when our own checks classify the
+    value as phishing or suspicious. In all other cases the page explains why there is no report:
+    the value is invalid, our sources have no data on it, we believe it is legitimate, it is on
+    our protected list, or we could not reach our sources. If you think a verdict is wrong,
+    write to <%= SiteIdentity::ABUSE_EMAIL %>.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Download or send</h2>
+
+  <table class="data-table mb-4">
+    <thead>
+      <tr>
+        <th>Option</th>
+        <th>Account</th>
+        <th>What happens</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Copy or download</td>
+        <td>Not needed</td>
+        <td>You get the JSON. The file is named <code class="text-ink font-medium">xarf-</code> and the value, with the extension <code class="text-ink font-medium">.json</code>. You send it to the provider yourself, for example by email.</td>
+      </tr>
+      <tr>
+        <td>Send this report for me</td>
+        <td>Required</td>
+        <td>We open a case, look up the registrar and the hosting provider, and send the report to each. We track the replies.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="text-secondary mb-4">
+    We send a report for you only when all of these are true:
+  </p>
+
+  <ul class="space-y-2 mb-8 font-light">
+    <% [
+      "The verdict is phishing. We do not send reports for suspicious values.",
+      "The confidence is at or above our reporting threshold. The default is 0.8.",
+      "Automatic reporting is turned on.",
+      "No open case already covers the same domain or URL. In that case we show the existing case."
+    ].each do |item| %>
+      <li class="flex items-start gap-3">
+        <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+        <span><%= item %></span>
+      </li>
+    <% end %>
+  </ul>
+
+  <p class="text-secondary mb-8">
+    When we cannot send, the page says why. You can still download the report and send it yourself.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">What is in the report</h2>
+
+  <table class="data-table mb-4">
+    <thead>
+      <tr>
+        <th>Field</th>
+        <th>Value</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code class="text-ink font-medium">Version</code></td>
+        <td><code class="text-ink font-medium">3</code></td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">ReporterInfo</code></td>
+        <td>Who we are: organization, contact name and the reports address. This block is the same in every report.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">Report.ReportClass</code>, <code class="text-ink font-medium">Report.ReportType</code></td>
+        <td><code class="text-ink font-medium">Content</code> and <code class="text-ink font-medium">Phishing</code>. Schema 3 has no type for an unconfirmed site, so a suspicious value is also reported as phishing.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">Report.SourceUrl</code></td>
+        <td>The value that you reported.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">Report.Date</code></td>
+        <td>When we detected it.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">Report.ReporterSeverity</code></td>
+        <td><code class="text-ink font-medium">high</code> for a confidence of 0.9 or more, <code class="text-ink font-medium">medium</code> for 0.7 or more, otherwise <code class="text-ink font-medium">low</code>.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">Report.ReporterNotes</code></td>
+        <td>A short text with the confidence and the detection sources.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">Report.Custom</code></td>
+        <td>The confidence as a number, the detection sources, and the case reference if there is one.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="text-secondary mb-8">
+    The report also has <code class="text-ink font-medium">Disclosure</code> and
+    <code class="text-ink font-medium">Ongoing</code>, both set to true.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Build reports from your own systems</h2>
+
+  <p class="text-secondary mb-8">
+    The tool uses the same verdicts as the API. To check many values, use the
+    <%= link_to "check endpoints", docs_page_path(page: 'endpoints'), class: "link" %>.
+  </p>
+</div>
