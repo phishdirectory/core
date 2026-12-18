@@ -105,6 +105,16 @@ class UserAuthTokenTest < ActiveSupport::TestCase
     assert @user.token_valid?(:magic_link)
   end
 
+  test "a magic link issued in the same instant as the last redemption is valid" do
+    freeze_time do
+      @user.issue_token!(:magic_link)
+      assert @user.redeem_token(:magic_link)
+      @user.issue_token!(:magic_link)
+
+      assert @user.token_valid?(:magic_link)
+    end
+  end
+
   test "confirming clears the stored digest and verifies the address" do
     @user.issue_token!(:confirmation)
 

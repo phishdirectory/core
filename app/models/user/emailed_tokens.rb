@@ -89,12 +89,12 @@ module User::EmailedTokens
   private
 
   # Redeeming clears the digest, but magic links redeemed before that rule
-  # kept theirs and only got magic_link_used_at. A redemption at or after the
+  # kept theirs and only got magic_link_used_at. A redemption after the
   # token was issued spends it.
   def token_redeemed?(kind)
     spec = KINDS.fetch(kind)
     redeemed_at = spec.redeemed_at && self[spec.redeemed_at]
-    redeemed_at.present? && self[spec.sent_at].present? && redeemed_at >= self[spec.sent_at]
+    redeemed_at.present? && self[spec.sent_at].present? && redeemed_at > self[spec.sent_at]
   end
 
   def token_expires_at(kind)
