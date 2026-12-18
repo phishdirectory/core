@@ -17,6 +17,7 @@
   <title><%= content_for?(:title) ? "#{content_for(:title)} | #{title}" : local_assigns.fetch(:default_title, title) %></title>
 
   <%= csrf_meta_tags %>
+  <%= render "shared/favicons" %>
   <%= csp_meta_tag %>
 
   <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
@@ -37,7 +38,7 @@
           <path stroke-linecap="square" stroke-width="1.5" d="M4 6h16M4 12h16M4 18h16"/>
         </svg>
       </button>
-      <span class="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><span class="node-mark"></span>phish.directory</span>
+      <span class="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><%= render "shared/logo_mark" %>phish.directory</span>
     </div>
 
     <%# Only ever visible while the off-canvas panel is open. %>
@@ -50,7 +51,7 @@
            aria-label="Main navigation">
       <div class="px-5 pt-5 pb-3">
         <a href="<%= logo_path %>" class="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-ink">
-          <span class="node-mark"></span>
+          <%= render "shared/logo_mark" %>
           <span>phish.directory</span>
         </a>
         <div class="label-mono mt-2"><%= logo_label %></div>

@@ -3,7 +3,7 @@
 
 <nav class="fixed top-0 left-0 right-0 px-6 lg:px-12 py-4 flex items-center justify-between z-50 bg-paper border-b border-line">
   <a href="<%= root_path %>" class="flex items-center gap-2.5 text-ink text-xl font-semibold tracking-[-0.05em]">
-    <span class="node-mark"></span>phish.directory
+    <%= render "shared/logo_mark", size: "w-6 h-6" %>phish.directory
   </a>
   <div class="flex items-center gap-1">
     <%= link_to "Report abuse", xarf_path, class: "btn btn-ghost" %>
