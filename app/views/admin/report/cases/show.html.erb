@@ -99,7 +99,7 @@
     <%= render "shared/card", title: "Public evidence page" do %>
       <div class="p-4 flex items-center justify-between gap-4">
         <div class="min-w-0">
-          <%= link_to @case.public_url, @case.public_url, class: "link text-sm font-mono break-all",
+          <%= link_to @case.public_url, public_case_path(token: @case.public_token), class: "link text-sm font-mono break-all",
                 target: "_blank", rel: "noopener noreferrer" %>
           <p class="text-xs text-secondary mt-1">
             <% if @case.public_page_visible? %>
