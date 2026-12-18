@@ -30,10 +30,6 @@ class Phish::Tld < ApplicationRecord
     where("cleandns_synced_at IS NULL OR cleandns_synced_at < ?", threshold.ago)
   }
 
-  # ===========================================
-  # Class methods
-  # ===========================================
-
   class << self
     # Extract TLD from a domain string using PublicSuffix
     # Handles compound TLDs like .co.uk, .com.au correctly
@@ -67,14 +63,6 @@ class Phish::Tld < ApplicationRecord
 
       find(result.rows.first.first)
     end
-  end
-
-  # ===========================================
-  # Instance methods
-  # ===========================================
-
-  def supported_by_cleandns?
-    cleandns_supported?
   end
 
   def sync_needed?(threshold = 24.hours)

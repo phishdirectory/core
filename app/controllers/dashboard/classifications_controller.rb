@@ -5,6 +5,9 @@ module Dashboard
     before_action :require_trusted!
     before_action :set_classifiable, only: [ :show, :create, :mark_clean, :skip ]
 
+    # Scam categories exist for web content only.
+    CLASSIFIABLE_KINDS = %w[domain url].freeze
+
     # GET /dashboard/classifications
     # Shows the classification queue for the current user
     def index
@@ -112,14 +115,11 @@ module Dashboard
       type = params[:type]
       id = params[:id]
 
-      @classifiable = case type
-      when "domain"
-        Phish::Domain.find_by_public_id!(id)
-      when "url"
-        Phish::Url.find_by_public_id!(id)
-      else
+      unless CLASSIFIABLE_KINDS.include?(type)
         raise ActiveRecord::RecordNotFound, "Unknown classifiable type: #{type}"
       end
+
+      @classifiable = Phish::Observable.kind(type).find_by_public_id!(id)
     end
 
     def classification_queue
@@ -151,8 +151,7 @@ module Dashboard
     def next_or_index
       item = next_item
       if item
-        type = item.is_a?(Phish::Domain) ? "domain" : "url"
-        dashboard_classification_path(type: type, id: item.public_id)
+        dashboard_classification_path(type: item.class.kind, id: item.public_id)
       else
         dashboard_classifications_path
       end

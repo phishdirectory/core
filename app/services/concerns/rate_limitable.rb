@@ -52,73 +52,13 @@ module RateLimitable
 
   # Execute block if rate limits allow, otherwise raise RateLimitExceeded
   #
-  # @param action [Symbol] Optional action name for more granular limits
-  # @yield Block to execute if within rate limits
-  # @return [Object] Result of the block
-  #
-  # Claims quota before making the call, not after it.
-  #
-  # This used to read every counter, make the request, then increment. Two
-  # workers could both read a value below the limit, both call the vendor, and
-  # both then increment, so the real rate exceeded the configured one whenever
-  # more than one worker was checking at once. Against VirusTotal's four
-  # requests a minute that is easy to hit.
-  #
-  # Reserving first means a request that is then abandoned still costs quota,
-  # which is the safe direction to be wrong in: we would rather under-use an
-  # allowance than get the key banned.
+  # Claims quota before making the call, so two workers cannot both see the
+  # last free slot. A request that is then abandoned still costs quota, which
+  # is the safe direction to be wrong in: an under-used allowance is better
+  # than a banned key.
   def with_rate_limit(action: :default)
     reserve_rate_limit!(action: action)
     yield
-  end
-
-  # Check if request would be allowed without consuming quota
-  #
-  # @param action [Symbol] Optional action name
-  # @return [Boolean] true if request would be allowed
-  #
-  def rate_limit_available?(action: :default)
-    _rate_limits.all? do |name, config|
-      remaining = remaining_requests(name, action: action)
-      remaining.nil? || remaining > 0
-    end
-  end
-
-  # Get remaining requests for a specific limit
-  #
-  # @param limit_name [Symbol] Name of the limit
-  # @param action [Symbol] Optional action name
-  # @return [Integer, nil] Remaining requests, or nil if limit not configured
-  #
-  def remaining_requests(limit_name, action: :default)
-    config = _rate_limits[limit_name]
-    return nil unless config
-
-    key = cache_key(limit_name, action)
-    current = Rails.cache.read(key).to_i
-    [ config[:requests] - current, 0 ].max
-  end
-
-  # Get rate limit status for all configured limits
-  #
-  # @param action [Symbol] Optional action name
-  # @return [Hash] Status for each limit
-  #
-  def rate_limit_status(action: :default)
-    _rate_limits.transform_values.with_index do |(name, config), _|
-      key = cache_key(name, action)
-      current = Rails.cache.read(key).to_i
-      remaining = [ config[:requests] - current, 0 ].max
-      # Estimate reset time based on period since cache TTL APIs are internal
-      reset_at = Time.current + config[:period]
-
-      {
-        limit: config[:requests],
-        remaining: remaining,
-        reset_at: reset_at,
-        period: config[:period]
-      }
-    end
   end
 
   private

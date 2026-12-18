@@ -179,16 +179,12 @@ module Iok
         @connection ||= Faraday.new do |conn|
           conn.options.timeout = DEFAULT_TIMEOUT
           conn.options.open_timeout = DEFAULT_OPEN_TIMEOUT
-          conn.headers["User-Agent"] = user_agent
+          conn.headers["User-Agent"] = Phish::BaseService.user_agent
           conn.headers["Accept"] = "text/html,application/xhtml+xml,*/*"
           conn.ssl.verify = true
           conn.ssl.cert_store = Phish::BaseService.certificate_store
           conn.adapter Faraday.default_adapter
         end
-      end
-
-      def user_agent
-        "@phishdirectory/core/#{ENV.fetch('RELEASE_VERSION', '1.0.0')} (https://phish.directory)"
       end
     end
 

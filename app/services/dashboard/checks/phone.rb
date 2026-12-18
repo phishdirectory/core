@@ -3,7 +3,7 @@
 module Dashboard
   module Checks
     class Phone < Base
-      E164 = /\A\+[1-9]\d{1,14}\z/
+      def model = Phish::PhoneNumber
 
       def heading = "Check Phone Number"
       def subheading = "Analyze phone numbers for scam and fraud activity"
@@ -14,13 +14,6 @@ module Dashboard
       def field_label = "Phone number"
       def param = :phone
 
-      def normalize(input)
-        parsed = Phonelib.parse(input)
-        parsed.e164.presence || input.to_s.gsub(/[^\d+]/, "")
-      end
-
-      def valid?(value) = value.present? && value.match?(E164)
-
       def invalid_message = "Enter a phone number in international format, for example +14155551234."
 
       def normalization_note(original, normalized)
@@ -28,10 +21,6 @@ module Dashboard
 
         "Checked #{normalized}, the international form of what you entered."
       end
-
-      def find_or_create(value) = Phish::PhoneNumber.find_or_create_by_natural_key!(phone_number: value)
-
-      def run(record) = VerdictService.check_phone!(record)
 
       def details(record)
         [

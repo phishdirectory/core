@@ -1,0 +1,58 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Phish::BaseServiceTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  class TestableVirustotalService < Phish::VirustotalService
+    private
+
+    def credentials = { api_key: "test_api_key" }
+  end
+
+  test "a vendor with no record of a URL is asked to analyse it" do
+    stub_request(:get, %r{virustotal\.com/api/v3/urls/}).to_return(status: 404)
+    submit = stub_request(:post, %r{virustotal\.com/api/v3/urls\z})
+      .to_return(status: 200, body: { data: { id: "analysis-1" } }.to_json, headers: { "Content-Type" => "application/json" })
+
+    result = TestableVirustotalService.new.check_url("https://unseen.example.com/")
+
+    assert_requested submit
+    assert_equal "pending", result[:verdict]
+    assert_equal "analysis-1", result[:details][:analysis_id]
+  end
+
+  test "our own quota running out is reported as a rate limit" do
+    service = Class.new(Phish::BaseService) do
+      def self.name = "Phish::QuotaTestService"
+      rate_limit :minute, requests: 0, period: 1.minute
+      def call = with_rate_limit { :called }
+    end.new
+
+    assert_raises(Phish::BaseService::RateLimitError) { service.call }
+  end
+
+  test "a feed queues a check for a domain we have not judged" do
+    service = Phish::OpenphishService.new
+    domain = "feed-#{SecureRandom.hex(4)}.example.com"
+
+    assert_enqueued_with(job: PhishCheckJob) do
+      assert service.send(:import_domain, "https://#{domain}/login")
+    end
+    assert Phish::Domain.exists?(domain: domain)
+  end
+
+  test "a feed leaves a domain we already judged alone" do
+    domain = Phish::Domain.create!(domain: "judged-#{SecureRandom.hex(4)}.example.com")
+    domain.record_check!(verdict: "phishing", confidence: 0.9, details: {})
+
+    assert_no_enqueued_jobs(only: PhishCheckJob) do
+      assert_not Phish::OpenphishService.new.send(:import_domain, domain.domain)
+    end
+  end
+
+  test "a feed entry that is not a domain is skipped" do
+    assert_not Phish::OpenphishService.new.send(:import_domain, "not a domain")
+  end
+end

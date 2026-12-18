@@ -3,7 +3,7 @@
 module Dashboard
   module Checks
     class Email < Base
-      FORMAT = /\A[^@\s]+@[^@\s]+\.[^@\s]+\z/
+      def model = Phish::Email
 
       def heading = "Check Email"
       def subheading = "Analyze email addresses for fraud and abuse"
@@ -13,15 +13,7 @@ module Dashboard
       def api_path = "/api/v1/email/check"
       def field_label = "Email address"
 
-      def normalize(input) = input.to_s.strip.downcase
-
-      def valid?(value) = value.present? && value.match?(FORMAT)
-
       def invalid_message = "That does not look like a valid email address."
-
-      def find_or_create(value) = Phish::Email.find_or_create_by_natural_key!(email: value)
-
-      def run(record) = VerdictService.check_email!(record)
 
       def details(record)
         [

@@ -34,16 +34,6 @@ module Phish
     rate_limit :minute, requests: 60, period: 1.minute
     rate_limit :daily, requests: 1000, period: 1.day
 
-    def check_domain(_domain)
-      # Reddit is feed-only, no domain checking
-      nil
-    end
-
-    def check_url(_url)
-      # Reddit is feed-only, no URL checking
-      nil
-    end
-
     # Sync posts from configured subreddits
     # @param hours [Integer] Look back this many hours (default: 6)
     def sync_subreddits(hours: 6)
@@ -94,7 +84,6 @@ module Phish
           created = data["created_utc"].to_i
           next if created < cutoff
 
-          # Extract domains from title and selftext
           text = "#{data['title']} #{data['selftext']}"
           extracted = extract_domains(text)
           domains.merge(extracted)
@@ -103,25 +92,20 @@ module Phish
 
         { success: true, posts: processed, domains: domains }
       end
-    rescue RateLimitable::RateLimitExceeded => e
+    rescue RateLimitError => e
       { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue Faraday::Error => e
+    rescue ServiceError => e
       log_error("Failed to fetch r/#{subreddit}", e)
       { success: false, error: e.message }
     end
 
     def reddit_connection
-      Faraday.new(url: BASE_URL) do |f|
-        f.response :json, content_type: /\bjson$/
-        f.headers["User-Agent"] = "#{user_agent} (phishing research)"
-        f.adapter Faraday.default_adapter
-      end
+      connection(base_url: BASE_URL, headers: { "User-Agent" => "#{self.class.user_agent} (phishing research)" })
     end
 
     def extract_domains(text)
       domains = Set.new
 
-      # Extract URLs and domains using various patterns
       # Full URLs (http/https)
       text.scan(%r{https?://(?:www\.)?([\w\-]+(?:\.[\w\-]+)+)(?:/[^\s\[\]()]*)?}i) do |match|
         add_domain(domains, match[0])
@@ -135,7 +119,6 @@ module Phish
       # Domain patterns with [.] obfuscation
       text.scan(/([\w\-]+(?:\[?\.\]?[\w\-]+)+\[?\.\]?(?:com|net|org|io|co|xyz|info|biz|ru|cn|top|site|online|club|shop|app|dev|me|uk|de|fr|jp|ca|au|in|br))/i) do |match|
         domain = match[0].to_s
-        # Clean up obfuscation
         domain = domain.gsub(/\[?\.\]?/, ".")
         add_domain(domains, domain)
       end
@@ -158,7 +141,6 @@ module Phish
     end
 
     def valid_domain?(domain)
-      # Basic validation
       return false if domain.length < 4 || domain.length > 253
       return false unless domain.include?(".")
       return false if domain.match?(/\s/)
@@ -171,28 +153,7 @@ module Phish
     end
 
     def import_domains(domains)
-      domains.each do |domain|
-        normalized = domain.downcase
-        existing = Phish::Domain.find_by(domain: normalized)
-
-        if existing
-          # Schedule check for existing domains that don't have a verdict yet
-          if existing.verdict.nil?
-            PhishDomainCheckJob.perform_later(existing.id)
-          end
-          next
-        end
-
-        # Cache with note that it's from Reddit (user-reported)
-        Rails.cache.write(
-          "reddit:domain:#{normalized}",
-          { reported_at: Time.current },
-          expires_in: 12.hours
-        )
-
-        record = Phish::Domain.create(domain: normalized)
-        PhishDomainCheckJob.perform_later(record.id) if record.persisted?
-      end
+      domains.each { |domain| import_domain(domain) }
     end
   end
 end

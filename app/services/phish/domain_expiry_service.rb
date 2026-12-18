@@ -56,8 +56,6 @@ module Phish
         save_result(normalized, result)
         result
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("Domain expiry lookup rate limited", retry_after: e.retry_after)
     end
 
     # Force fresh lookup, bypassing cache
@@ -73,8 +71,6 @@ module Phish
         save_result(normalized, result)
         result
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("Domain expiry lookup rate limited", retry_after: e.retry_after)
     end
 
     # Batch lookup for multiple domains

@@ -5,20 +5,18 @@ class Verdict < ApplicationRecord
 
   set_public_id_prefix "vrd"
 
-  # Primary Classifications (threat level)
   CLASSIFICATIONS = %w[phishing suspicious clean unknown protected].freeze
 
-  # Associations
+  SourceEntry = Data.define(:service, :verdict, :confidence, :checked_at)
+
   has_many :phish_domains, class_name: "Phish::Domain", dependent: :nullify
   has_many :phish_urls, class_name: "Phish::Url", dependent: :nullify
   has_many :phish_phone_numbers, class_name: "Phish::PhoneNumber", dependent: :nullify
   has_many :phish_emails, class_name: "Phish::Email", dependent: :nullify
 
-  # Validations
   validates :classification, presence: true, inclusion: { in: CLASSIFICATIONS }
   validates :confidence_score, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }, allow_nil: true
 
-  # Scopes - Classification
   scope :phishing, -> { where(classification: "phishing") }
   scope :suspicious, -> { where(classification: "suspicious") }
   scope :clean, -> { where(classification: "clean") }
@@ -28,65 +26,35 @@ class Verdict < ApplicationRecord
   scope :low_confidence, -> { where("confidence_score < ?", 0.5) }
   scope :dangerous, -> { phishing.or(suspicious) }
 
-  # ===========================================
-  # Classification helpers
-  # ===========================================
+  def phishing? = classification == "phishing"
 
-  def phishing?
-    classification == "phishing"
+  def suspicious? = classification == "suspicious"
+
+  def clean? = classification == "clean"
+
+  def unknown? = classification == "unknown"
+
+  def protected_classification? = classification == "protected"
+
+  def dangerous? = phishing? || suspicious?
+
+  def safe? = clean? || protected_classification?
+
+  def sources_list = sources || []
+
+  # One entry per source that weighed in. Older rows stored a trusted source as
+  # name/result rather than service/verdict, so both spellings are read.
+  def source_entries
+    sources_list.map do |source|
+      source = source.to_h.stringify_keys
+      SourceEntry.new(
+        service: source["service"] || source["name"] || source["service_name"],
+        verdict: source["verdict"] || source["result"],
+        confidence: source["confidence"],
+        checked_at: source["checked_at"]
+      )
+    end
   end
 
-  def suspicious?
-    classification == "suspicious"
-  end
-
-  def clean?
-    classification == "clean"
-  end
-
-  def unknown?
-    classification == "unknown"
-  end
-
-  def protected_classification?
-    classification == "protected"
-  end
-
-  def dangerous?
-    phishing? || suspicious?
-  end
-
-  def safe?
-    clean? || protected_classification?
-  end
-
-  # ===========================================
-  # Source helpers
-  # ===========================================
-
-  def sources_list
-    sources || []
-  end
-
-  def add_source(source_name, result)
-    self.sources ||= []
-    self.sources << { name: source_name, result: result, checked_at: Time.current.iso8601 }
-  end
-
-  def flagged_by?(source_name)
-    sources_list.any? { |s| s["name"] == source_name || s[:name] == source_name }
-  end
-
-  # ===========================================
-  # Metadata helpers
-  # ===========================================
-
-  def metadata_hash
-    metadata || {}
-  end
-
-  def set_metadata(key, value)
-    self.metadata ||= {}
-    self.metadata[key] = value
-  end
+  def metadata_hash = metadata || {}
 end

@@ -2,14 +2,14 @@
 
 require "test_helper"
 
-class PhishUrlCheckJobTest < ActiveJob::TestCase
+class PhishCheckJobTest < ActiveJob::TestCase
   # Stands in for the aggregator so the job can run without network access.
   class FakeAggregator
     def initialize(result)
       @result = result
     end
 
-    def check_url(_url)
+    def check(_model, _value)
       @result
     end
   end
@@ -22,9 +22,6 @@ class PhishUrlCheckJobTest < ActiveJob::TestCase
     Phish::AggregatorService.stub(:new, FakeAggregator.new(result), &block)
   end
 
-  # This job previously wrote verdict:, confidence: and details:, none of which
-  # are columns on verdicts. It raised UnknownAttributeError on every run and
-  # was only hidden because its one call site was commented out.
   test "writes the verdict using the columns that exist on verdicts" do
     result = {
       verdict: "phishing",
@@ -33,7 +30,7 @@ class PhishUrlCheckJobTest < ActiveJob::TestCase
     }
 
     with_aggregator_returning(result) do
-      PhishUrlCheckJob.perform_now(@url.id)
+      PhishCheckJob.perform_now("url", @url.id)
     end
 
     @url.reload
@@ -48,7 +45,7 @@ class PhishUrlCheckJobTest < ActiveJob::TestCase
     result = { verdict: "clean", confidence: 0.88, details: { service_results: [] } }
 
     with_aggregator_returning(result) do
-      PhishUrlCheckJob.perform_now(@url.id)
+      PhishCheckJob.perform_now("url", @url.id)
     end
 
     assert_equal "clean", @url.reload.verdict.classification
@@ -56,11 +53,11 @@ class PhishUrlCheckJobTest < ActiveJob::TestCase
 
   test "an unknown result does not erase an established verdict" do
     with_aggregator_returning({ verdict: "phishing", confidence: 0.95, details: {} }) do
-      PhishUrlCheckJob.perform_now(@url.id)
+      PhishCheckJob.perform_now("url", @url.id)
     end
 
     with_aggregator_returning({ verdict: "unknown", confidence: 0.0, details: { all_services_failed: true } }) do
-      PhishUrlCheckJob.perform_now(@url.id)
+      PhishCheckJob.perform_now("url", @url.id)
     end
 
     assert_equal "phishing", @url.reload.verdict.classification
@@ -69,8 +66,29 @@ class PhishUrlCheckJobTest < ActiveJob::TestCase
   test "a missing record is discarded rather than retried forever" do
     assert_nothing_raised do
       perform_enqueued_jobs do
-        PhishUrlCheckJob.perform_later(SecureRandom.uuid)
+        PhishCheckJob.perform_later("url", SecureRandom.uuid)
       end
     end
+  end
+
+  test "an email is checked and keeps what its vendors found" do
+    email = Phish::Email.create!(email: "job-#{SecureRandom.hex(4)}@example.com")
+    result = { verdict: "suspicious", confidence: 0.6, details: { attributes: { disposable: true } } }
+
+    with_aggregator_returning(result) do
+      PhishCheckJob.perform_now("email", email.id)
+    end
+
+    email.reload
+    assert_equal "suspicious", email.verdict.classification
+    assert email.disposable
+  end
+
+  test "a job queued under the old class name still checks its record" do
+    with_aggregator_returning({ verdict: "clean", confidence: 0.9, details: {} }) do
+      PhishUrlCheckJob.perform_now(@url.id)
+    end
+
+    assert_equal "clean", @url.reload.verdict.classification
   end
 end

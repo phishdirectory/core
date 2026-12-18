@@ -39,8 +39,6 @@ module Phish
         # Poll for result (with brief wait for quick scans)
         poll_for_result(normalized, job_id)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     # Get scan status for a previously submitted job
@@ -51,22 +49,12 @@ module Phish
         response = fetch_scan_status(job_id)
         parse_scan_result(response)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private
 
-    def credentials
-      Rails.application.credentials.checkphish || {}
-    end
-
-    def api_key
-      credentials[:api_key]
-    end
-
     def api_connection
-      raise AuthenticationError, "CheckPhish API key not configured" unless api_key
+      api_key!
 
       connection(base_url: BASE_URL)
     end

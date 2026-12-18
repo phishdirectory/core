@@ -64,8 +64,6 @@ module Phish
         write_cache(normalized, :domain, result)
         result
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     def check_url(url)
@@ -86,8 +84,6 @@ module Phish
         write_cache(normalized, :url, result)
         result
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     # Get detailed indicator info including properties and links
@@ -99,38 +95,24 @@ module Phish
         response = get(conn, "info.php", { iid: iid, get: "links,properties" })
         ensure_hash_response(response)
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private
 
-    def credentials
-      Rails.application.credentials.pulsedive || {}
-    end
-
     def authenticated_connection
-      api_key = credentials[:api_key]
-      raise AuthenticationError, "Pulsedive API key not configured" unless api_key
+      api_key!
 
       connection(base_url: BASE_URL)
     end
 
     def query_indicator(indicator)
-      api_key = credentials[:api_key]
-      raise AuthenticationError, "Pulsedive API key not configured" unless api_key
+      api_key!
 
       conn = connection(base_url: BASE_URL)
       response = get(conn, "info.php", { indicator: indicator, key: api_key })
       ensure_hash_response(response)
-    end
-
-    # Override to handle 404 as "not found" rather than error
-    def handle_client_error(error)
-      status = error.response[:status]
-      return nil if status == 404 # Indicator not in Pulsedive database
-
-      super
+    rescue NotFoundError
+      nil
     end
 
     def build_not_found_result(indicator, type)
@@ -200,17 +182,6 @@ module Phish
 
     def write_cache(indicator, type, result)
       Rails.cache.write(cache_key(indicator, type), result, expires_in: CACHE_TTL)
-    end
-
-    def ensure_hash_response(response)
-      return response if response.is_a?(Hash)
-
-      begin
-        JSON.parse(response.to_s)
-      rescue JSON::ParserError
-        log_error("Failed to parse response as JSON", StandardError.new(response.to_s.truncate(200)))
-        {}
-      end
     end
   end
 end

@@ -41,37 +41,9 @@ class TrustedSourceUpsertService
   # Trusted means trusted to classify, not trusted to fill the verdicts table.
   MAX_METADATA_BYTES = 4_000
 
-  # The record types a source may push, keyed by the type name the API uses.
-  #
-  # :attribute is both the column holding the value and the key an entry object
-  # may carry it under. :protectable is the phish_protections type string, or
-  # nil for record types the protected list does not cover.
-  TYPES = {
-    "domain" => {
-      model: Phish::Domain,
-      attribute: :domain,
-      protectable: "Phish::Domain"
-    },
-    "url" => {
-      model: Phish::Url,
-      attribute: :url,
-      protectable: "Phish::Url"
-    },
-    "email" => {
-      model: Phish::Email,
-      attribute: :email,
-      protectable: nil
-    },
-    "phone_number" => {
-      model: Phish::PhoneNumber,
-      attribute: :phone_number,
-      protectable: nil
-    }
-  }.freeze
-
   class UnknownType < ArgumentError; end
 
-  # @param type [String] One of TYPES.keys
+  # @param type [String] One of Phish::Observable.kinds.keys
   # @param entries [Array] Strings, or objects carrying a value and a classification
   # @param service [Service] The submitting service, named on every verdict written
   # @param default_classification [String, nil] Applied to entries that state none
@@ -90,7 +62,7 @@ class TrustedSourceUpsertService
 
   def initialize(type:, entries:, service:, default_classification: nil, default_confidence: nil)
     @type = type.to_s
-    raise UnknownType, "Unknown type: #{type}" unless TYPES.key?(@type)
+    raise UnknownType, "Unknown type: #{type}" unless Phish::Observable.kinds.key?(@type)
 
     @entries = Array(entries)
     @service = service
@@ -108,20 +80,8 @@ class TrustedSourceUpsertService
     }
   end
 
-  # ===========================================
-  # Type configuration
-  # ===========================================
-
-  def config
-    TYPES.fetch(type)
-  end
-
   def model
-    config[:model]
-  end
-
-  def attribute
-    config[:attribute]
+    Phish::Observable.kind(type)
   end
 
   private
@@ -131,12 +91,12 @@ class TrustedSourceUpsertService
 
     value = normalize(raw_value)
     return invalid(raw_value, "Missing or malformed value") if value.blank?
-    return invalid(value, "Invalid #{type} format") unless valid_value?(value)
+    return invalid(value, "Invalid #{type} format") unless model.valid_value?(value)
     return invalid(value, "Classification must be one of: #{CLASSIFICATIONS.join(", ")}") unless CLASSIFICATIONS.include?(classification)
     return invalid(value, "Confidence must be a number between 0 and 1") unless valid_confidence?(confidence)
     return invalid(value, "Metadata must be an object of at most #{MAX_METADATA_BYTES} bytes") if metadata == :invalid
 
-    if (protection = protection_for(value))
+    if (protection = model.protection_for(value))
       # The protected list is how an operator says "never flag this, whatever
       # anyone reports". A trusted source does not outrank that.
       return rejected(value, "Value is protected", protection_id: protection.public_id)
@@ -148,14 +108,13 @@ class TrustedSourceUpsertService
   end
 
   def upsert(value, classification, confidence, metadata)
-    record = model.find_by(attribute => value)
+    record = model.find_by(model.observed_attribute => value)
     created = record.nil?
-    record ||= model.find_or_create_by_natural_key!(attribute => value)
+    record ||= model.find_or_create_for(value)
 
     # Deliberately does not touch last_seen_at. That column tracks values people
     # ask us about, and a feed push is not somebody asking.
-    verdict = VerdictService.apply_trusted_source!(
-      record,
+    verdict = record.record_trusted_verdict!(
       classification: classification,
       confidence: confidence,
       source: source_name,
@@ -179,6 +138,7 @@ class TrustedSourceUpsertService
     # A String answers to #[] as well, so the test has to be for a key lookup.
     return [ entry, default_classification, default_confidence_value, {} ] unless entry.respond_to?(:key?)
 
+    attribute = model.observed_attribute
     value = entry[attribute.to_s] || entry[attribute] || entry["value"] || entry[:value]
     classification = (entry["classification"] || entry[:classification]).presence || default_classification
     confidence = entry["confidence"] || entry[:confidence]
@@ -209,12 +169,6 @@ class TrustedSourceUpsertService
     false
   end
 
-  def protection_for(value)
-    return nil if config[:protectable].nil?
-
-    Phish::Protection.protection_for(config[:protectable], value)
-  end
-
   # Named on every verdict this submission writes, so the audit trail says which
   # partner classified the record rather than only that a partner did.
   def source_name
@@ -229,38 +183,11 @@ class TrustedSourceUpsertService
     { value: value, status: "rejected", reason: reason }.merge(extra)
   end
 
-  # ===========================================
-  # Normalization and validation, per type
-  # ===========================================
-
+  # A nested object or array is treated as a missing value rather than
+  # turned into nonsense by the normalizer.
   def normalize(value)
-    # Anything else is a nested object or array that a normalizer would either
-    # choke on or silently turn into nonsense. Treat it as a missing value.
     return nil unless value.is_a?(String) || value.is_a?(Numeric)
 
-    case type
-    when "domain" then normalize_domain(value)
-    when "url" then value.to_s.strip
-    when "email" then Phish::Email.normalize_email(value)
-    when "phone_number" then Phish::PhoneNumber.normalize_phone_number(value)
-    end
-  end
-
-  # Matches Api::V1::Domain::DomainsController: a source may send a URL where we
-  # want the host, and rejecting it outright would be unhelpful.
-  def normalize_domain(value)
-    domain = value.to_s.strip.downcase
-    domain = domain.sub(%r{\Ahttps?://}, "")
-    domain = domain.split("/").first.to_s
-    domain.split(":").first.to_s
-  end
-
-  def valid_value?(value)
-    case type
-    when "domain" then value.match?(/\A[a-z0-9]+([\-\.]{1}[a-z0-9]+)*\.[a-z]{2,}\z/i)
-    when "url" then value.match?(/\A#{URI::DEFAULT_PARSER.make_regexp(%w[http https])}\z/)
-    when "email" then Phish::Email.valid_email?(value)
-    when "phone_number" then Phish::PhoneNumber.valid_e164?(value)
-    end
+    model.normalize(value)
   end
 end

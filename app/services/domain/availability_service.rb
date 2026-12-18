@@ -22,7 +22,7 @@ module Domain
     end
 
     def initialize(domain, dns_timeout: DEFAULT_DNS_TIMEOUT, http_timeout: DEFAULT_HTTP_TIMEOUT)
-      @domain = normalize_domain(domain)
+      @domain = Phish::Domain.normalize(domain)
       @dns_timeout = dns_timeout
       @http_timeout = http_timeout
     end
@@ -41,14 +41,6 @@ module Domain
     end
 
     private
-
-    def normalize_domain(domain)
-      domain = domain.to_s.strip.downcase
-      domain = domain.sub(%r{\Ahttps?://}, "")
-      domain = domain.split("/").first
-      domain = domain.split(":").first
-      domain
-    end
 
     def check_dns
       Timeout.timeout(@dns_timeout) do

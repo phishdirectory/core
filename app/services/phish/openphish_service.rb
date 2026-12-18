@@ -34,26 +34,15 @@ module Phish
       nil # Feed-based, not API-based
     end
 
-    # Sync the full feed (called by OpenphishSyncJob)
     def sync_feed
       log_info("Syncing OpenPhish feed...")
 
       with_rate_limit do
-        conn = Faraday.new do |f|
-          f.headers["User-Agent"] = user_agent
-          f.adapter Faraday.default_adapter
-        end
-
-        response = conn.get(FEED_URL)
-        unless response.success?
-          return { success: false, error: "Failed to fetch feed: #{response.status}" }
-        end
-
-        process_feed(response.body)
+        process_feed(get(connection(accept: "text/plain"), FEED_URL))
       end
-    rescue RateLimitable::RateLimitExceeded => e
+    rescue RateLimitError => e
       { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue Faraday::Error => e
+    rescue ServiceError => e
       log_error("Failed to fetch OpenPhish feed", e)
       { success: false, error: e.message }
     end
@@ -70,43 +59,19 @@ module Phish
       urls.each do |url|
         next unless url.start_with?("http")
 
-        # Cache the URL
         cache_url(url)
         imported_urls += 1
 
-        # Extract and cache domain
-        begin
-          uri = URI.parse(url)
-          domain = uri.host&.downcase
-          next unless domain && !domains_seen.include?(domain)
+        domain = normalize_domain(url)
+        next if domain.blank? || !domains_seen.add?(domain)
 
-          domains_seen.add(domain)
-          cache_domain(domain)
-          import_domain(domain)
-          imported_domains += 1
-        rescue URI::InvalidURIError
-          next
-        end
+        cache_domain(domain)
+        import_domain(domain)
+        imported_domains += 1
       end
 
       log_info("OpenPhish sync: #{imported_urls} URLs, #{imported_domains} domains")
       { success: true, urls: imported_urls, domains: imported_domains }
-    end
-
-    def import_domain(domain)
-      normalized = domain.downcase
-      existing = Phish::Domain.find_by(domain: normalized)
-
-      if existing
-        # Schedule check for existing domains that don't have a verdict yet
-        if existing.verdict.nil?
-          PhishDomainCheckJob.perform_later(existing.id)
-        end
-        return
-      end
-
-      record = Phish::Domain.create(domain: normalized)
-      PhishDomainCheckJob.perform_later(record.id) if record.persisted?
     end
 
     def check_local_cache(domain)

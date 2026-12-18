@@ -52,11 +52,14 @@ module Dashboard
 
       # Behaviour -----------------------------------------------------------
 
-      # Returns the value we will actually look up. Subclasses that discard
-      # part of the input must say so through normalization_note.
-      def normalize(input) = input.to_s.strip
+      # The Phish::Observable model this page looks up.
+      def model = raise(NotImplementedError)
 
-      def valid?(_value) = raise(NotImplementedError)
+      # Returns the value we will actually look up. Subclasses whose model
+      # discards part of the input must say so through normalization_note.
+      def normalize(input) = model.normalize(input)
+
+      def valid?(value) = value.present? && model.valid_value?(value)
 
       def invalid_message = "That does not look like a valid #{field_label.downcase}."
 
@@ -65,9 +68,9 @@ module Dashboard
       # a pasted link turned into a bare domain with no indication.
       def normalization_note(_original, _normalized) = nil
 
-      def find_or_create(_value) = raise(NotImplementedError)
+      def find_or_create(value) = model.find_or_create_for(value)
 
-      def run(_record) = raise(NotImplementedError)
+      def run(record) = record.check!
 
       # Extra fields for this type, as [{ label:, value:, tone: }].
       def details(_record) = []

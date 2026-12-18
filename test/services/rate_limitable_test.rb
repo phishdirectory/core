@@ -72,22 +72,6 @@ class RateLimitableTest < ActiveSupport::TestCase
                  "exactly the configured number of callers should get through"
   end
 
-  test "remaining requests reflects what has been claimed" do
-    assert_equal 3, @service.remaining_requests(:per_minute)
-
-    @service.call
-
-    assert_equal 2, @service.remaining_requests(:per_minute)
-  end
-
-  test "availability flips once the limit is reached" do
-    assert @service.rate_limit_available?
-
-    3.times { @service.call }
-
-    assert_not @service.rate_limit_available?
-  end
-
   test "a separate service has its own budget" do
     other = Limited.new("other-#{SecureRandom.hex(4)}")
     3.times { @service.call }

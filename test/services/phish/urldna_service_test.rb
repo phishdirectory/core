@@ -210,7 +210,6 @@ class Phish::UrldnaServiceTest < ActiveSupport::TestCase
   end
 
   test "ServiceFactory builds the service" do
-    assert Phish::ServiceFactory.registered?(:urldna)
     assert_instance_of Phish::UrldnaService, Phish::ServiceFactory.build(:urldna)
   end
 

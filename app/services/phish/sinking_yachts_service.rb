@@ -18,11 +18,9 @@ module Phish
       normalized = normalize_domain(domain)
       log_info("Checking domain against Sinking Yachts: #{normalized}")
 
-      # Check local cache first
       cached_result = check_local_cache(normalized)
       return cached_result if cached_result
 
-      # Check API
       with_rate_limit do
         conn = connection_with_identity
         response = get(conn, "/v2/check/#{normalized}")
@@ -38,10 +36,8 @@ module Phish
           nil # Not in database, let other services decide
         end
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
-    rescue Faraday::ResourceNotFound
-      nil # Domain not in database
+    rescue NotFoundError
+      nil
     end
 
     def check_url(url)
@@ -59,9 +55,9 @@ module Phish
         response = get(conn, "/v2/all")
         process_full_list(response)
       end
-    rescue RateLimitable::RateLimitExceeded => e
+    rescue RateLimitError => e
       { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue Faraday::Error => e
+    rescue ServiceError => e
       log_error("Failed to sync full list", e)
       { success: false, error: e.message }
     end
@@ -75,9 +71,9 @@ module Phish
         response = get(conn, "/v2/recent/#{seconds}")
         process_changes(response)
       end
-    rescue RateLimitable::RateLimitExceeded => e
+    rescue RateLimitError => e
       { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue Faraday::Error => e
+    rescue ServiceError => e
       log_error("Failed to sync recent changes", e)
       { success: false, error: e.message }
     end
@@ -87,13 +83,7 @@ module Phish
     def connection_with_identity
       identity = Rails.application.credentials.dig(:sinking_yachts, :identity) || "phish.directory"
 
-      Faraday.new(url: BASE_URL) do |f|
-        f.request :json
-        f.response :json, content_type: /\bjson$/
-        f.headers["User-Agent"] = user_agent
-        f.headers["X-Identity"] = identity
-        f.adapter Faraday.default_adapter
-      end
+      connection(base_url: BASE_URL, headers: { "X-Identity" => identity })
     end
 
     def process_changes(changes)
@@ -139,22 +129,6 @@ module Phish
 
       log_info("Sinking Yachts full sync: #{imported} domains")
       { success: true, count: imported }
-    end
-
-    def import_domain(domain)
-      normalized = domain.downcase
-      existing = Phish::Domain.find_by(domain: normalized)
-
-      if existing
-        # Schedule check for existing domains that don't have a verdict yet
-        if existing.verdict.nil?
-          PhishDomainCheckJob.perform_later(existing.id)
-        end
-        return
-      end
-
-      record = Phish::Domain.create(domain: normalized)
-      PhishDomainCheckJob.perform_later(record.id) if record.persisted?
     end
 
     def check_local_cache(domain)

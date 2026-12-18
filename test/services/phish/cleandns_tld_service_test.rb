@@ -69,15 +69,6 @@ class Phish::CleandnsTldServiceTest < ActiveSupport::TestCase
     assert_includes tld.registrars, "Namecheap"
   end
 
-  test "tld_supported? returns correct status" do
-    Phish::Tld.create!(name: "com", cleandns_supported: true)
-    Phish::Tld.create!(name: "xyz", cleandns_supported: false)
-
-    assert @service.tld_supported?("com")
-    assert_not @service.tld_supported?("xyz")
-    assert_not @service.tld_supported?("nonexistent")
-  end
-
   test "sync handles API errors gracefully" do
     stub_request(:get, "https://api.cleandns.dev/v2/abuse/clients")
       .to_return(status: 500, body: "Internal Server Error")

@@ -27,16 +27,7 @@ class Phish::Protection < ApplicationRecord
   scope :by_user, ->(user) { where(protected_by: user) }
   scope :recent, -> { order(created_at: :desc) }
 
-  # ===========================================
-  # Class methods
-  # ===========================================
-
   class << self
-    def protected?(type, value)
-      normalized_value = value.to_s.strip.downcase
-      kept.exists?(protectable_type: type, protectable_value: normalized_value)
-    end
-
     def protection_for(type, value)
       normalized_value = value.to_s.strip.downcase
       kept.find_by(protectable_type: type, protectable_value: normalized_value)

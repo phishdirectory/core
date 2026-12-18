@@ -38,8 +38,7 @@ module Phish
       log_info("Checking URL: #{normalized}")
 
       with_rate_limit do
-        api_key = credentials[:api_key]
-        raise AuthenticationError, "Google Safe Browsing API key not configured" unless api_key
+        api_key!
 
         conn = connection(base_url: BASE_URL)
         response = post(conn, "threatMatches:find?key=#{api_key}", threat_request(normalized))
@@ -63,8 +62,6 @@ module Phish
           )
         end
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     def check_urls_bulk(urls)
@@ -72,8 +69,7 @@ module Phish
       log_info("Bulk checking #{normalized_urls.size} URLs")
 
       with_rate_limit do
-        api_key = credentials[:api_key]
-        raise AuthenticationError, "Google Safe Browsing API key not configured" unless api_key
+        api_key!
 
         conn = connection(base_url: BASE_URL)
         response = post(conn, "threatMatches:find?key=#{api_key}", threat_request(*normalized_urls))
@@ -103,15 +99,9 @@ module Phish
           end
         end
       end
-    rescue RateLimitable::RateLimitExceeded => e
-      raise RateLimitError.new("#{service_name} rate limit exceeded", retry_after: e.retry_after)
     end
 
     private
-
-    def credentials
-      Rails.application.credentials.google_safe_browsing || {}
-    end
 
     def threat_request(*urls)
       {

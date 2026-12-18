@@ -57,7 +57,7 @@ class TrustedSourceUpsertServiceTest < ActiveSupport::TestCase
     upsert("domain", [ { "domain" => domain, "classification" => "phishing" } ])
 
     verdict = Phish::Domain.find_by(domain: domain).verdict
-    assert_equal [ "service:#{@service.name}" ], verdict.sources.map { |s| s["name"] }
+    assert_equal [ "service:#{@service.name}" ], verdict.sources.map { |s| s["service"] }
     assert_equal "service:#{@service.name}", verdict.metadata["trusted_source"]
   end
 
@@ -221,8 +221,8 @@ class TrustedSourceUpsertServiceTest < ActiveSupport::TestCase
     domain = "protected-existing-#{@suffix}.com"
     admin = create_test_user(access_level: :admin)
     record = Phish::Domain.create!(domain: domain)
-    VerdictService.apply_trusted_source!(
-      record, classification: "clean", confidence: 1.0, source: "seed"
+    record.record_trusted_verdict!(
+      classification: "clean", confidence: 1.0, source: "seed"
     )
     Phish::Protection.create!(protectable_type: "Phish::Domain", protectable_value: domain, protected_by: admin)
 

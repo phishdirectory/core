@@ -43,7 +43,7 @@ class Phish::IokServiceTest < ActiveSupport::TestCase
     result = service.check_url("https://evil.test/")
 
     assert_equal "phishing", result[:verdict]
-    assert_equal Phish::IokService::MATCH_CONFIDENCE, result[:confidence]
+    assert_equal Phish::IokService::OUTCOMES.dig(Iok::Severity::MALICIOUS, :confidence), result[:confidence]
     assert_equal [ "example-kit" ], result[:details][:matched_indicators].map { |m| m[:slug] }
     assert_equal 1, result[:details][:indicators_evaluated]
   end
@@ -207,7 +207,7 @@ class Phish::IokServiceTest < ActiveSupport::TestCase
   end
 
   test "is checked by default in the aggregator" do
-    assert_includes Phish::AggregatorService::DEFAULT_SERVICES, :iok
+    assert_includes Phish::AggregatorService::DEFAULT_SERVICES.fetch("domain"), :iok
   end
 
   test "names itself iok" do

@@ -34,26 +34,15 @@ module Phish
       nil # Feed-based, not API-based
     end
 
-    # Sync the full feed (called by PhishdestroySync Job)
     def sync_feed
       log_info("Syncing PhishDestroy feed...")
 
       with_rate_limit do
-        conn = Faraday.new do |f|
-          f.headers["User-Agent"] = user_agent
-          f.adapter Faraday.default_adapter
-        end
-
-        response = conn.get(FEED_URL)
-        unless response.success?
-          return { success: false, error: "Failed to fetch feed: #{response.status}" }
-        end
-
-        process_feed(response.body)
+        process_feed(get(connection(accept: "text/plain"), FEED_URL))
       end
-    rescue RateLimitable::RateLimitExceeded => e
+    rescue RateLimitError => e
       { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue Faraday::Error => e
+    rescue ServiceError => e
       log_error("Failed to fetch PhishDestroy feed", e)
       { success: false, error: e.message }
     end
@@ -61,8 +50,7 @@ module Phish
     private
 
     def process_feed(body)
-      # Parse JSON array of domains
-      domains = JSON.parse(body)
+      domains = body.is_a?(String) ? JSON.parse(body) : body
       unless domains.is_a?(Array)
         return { success: false, error: "Invalid feed format: expected array" }
       end
@@ -71,19 +59,11 @@ module Phish
       domains_seen = Set.new
 
       domains.each do |domain|
-        # Skip if not a string or already processed
         next unless domain.is_a?(String)
-        domain = domain.strip.downcase
-        next if domain.blank? || domains_seen.include?(domain)
 
-        domains_seen.add(domain)
+        domain = normalize_domain(domain)
+        next if domain.blank? || !domains_seen.add?(domain)
 
-        # Remove protocol if present
-        domain = domain.sub(%r{\Ahttps?://}, "")
-        domain = domain.split("/").first
-        domain = domain.split(":").first
-
-        # Cache and import domain
         cache_domain(domain)
         import_domain(domain)
         imported_domains += 1
@@ -94,22 +74,6 @@ module Phish
     rescue JSON::ParserError => e
       log_error("Failed to parse PhishDestroy feed JSON", e)
       { success: false, error: "Invalid JSON: #{e.message}" }
-    end
-
-    def import_domain(domain)
-      normalized = domain.downcase
-      existing = Phish::Domain.find_by(domain: normalized)
-
-      if existing
-        # Schedule check for existing domains that don't have a verdict yet
-        if existing.verdict.nil?
-          PhishDomainCheckJob.perform_later(existing.id)
-        end
-        return
-      end
-
-      record = Phish::Domain.create(domain: normalized)
-      PhishDomainCheckJob.perform_later(record.id) if record.persisted?
     end
 
     def check_local_cache(domain)
