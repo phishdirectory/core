@@ -22,7 +22,7 @@
       <% if record.verdict.sources_list.any? %>
         <div class="border-t border-surface-200/50 pt-5">
           <div class="text-xs font-medium text-surface-500 mb-3">Detection Sources</div>
-          <%= render "admin/shared/sources_list", sources: record.verdict.sources_list %>
+          <%= render "admin/shared/sources_list", sources: record.verdict.source_entries %>
         </div>
       <% end %>
 

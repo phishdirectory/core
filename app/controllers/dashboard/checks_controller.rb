@@ -59,7 +59,7 @@ module Dashboard
         value: @value,
         verdict: record.classification || "unknown",
         confidence: record.confidence_score,
-        sources: record.verdict&.sources_list || [],
+        sources: record.verdict&.source_entries || [],
         last_checked: record.last_checked_at,
         created_at: record.created_at,
         details: @check.details(record),

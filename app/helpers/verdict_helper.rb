@@ -23,8 +23,7 @@ module VerdictHelper
 
   CONFIDENCE_BAR_CLASSES = { success: "bg-success", warning: "bg-warning", danger: "bg-danger" }.freeze
 
-  # One entry of Verdict#sources_list, which has held two shapes over time:
-  # { name:, result: } and { service:, verdict: }, with string or symbol keys.
+  # How one Verdict::SourceEntry is displayed.
   VerdictSource = Struct.new(:name, :result, :result_class, :confidence, :checked_at)
 
   SOURCE_RESULT_CLASSES = { "clean" => "text-success", "phishing" => "text-danger" }.freeze
@@ -53,17 +52,15 @@ module VerdictHelper
     CONFIDENCE_BAR_CLASSES.fetch(confidence_tone(score))
   end
 
-  def verdict_source(source)
-    source = source.with_indifferent_access
-    result = (source[:result] || source[:verdict])&.to_s
-    checked_at = source[:checked_at]
+  def verdict_source(entry)
+    result = entry.verdict&.to_s
 
     VerdictSource.new(
-      (source[:name] || source[:service])&.to_s&.titleize || "Unknown Source",
+      entry.service&.to_s&.titleize || "Unknown Source",
       result&.titleize || "—",
       SOURCE_RESULT_CLASSES.fetch(result, "text-surface-600"),
-      source[:confidence],
-      checked_at && Time.zone.parse(checked_at.to_s)
+      entry.confidence,
+      entry.checked_at && Time.zone.parse(entry.checked_at.to_s)
     )
   end
 

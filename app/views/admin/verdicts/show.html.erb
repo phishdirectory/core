@@ -61,7 +61,7 @@
         </div>
         <div class="p-5">
           <% if @verdict.sources_list.any? %>
-            <%= render "admin/shared/sources_list", sources: @verdict.sources_list %>
+            <%= render "admin/shared/sources_list", sources: @verdict.source_entries %>
           <% else %>
             <div class="text-center py-8">
               <div class="text-sm text-surface-500">No detection sources recorded</div>

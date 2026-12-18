@@ -32,9 +32,13 @@ class VerdictHelperTest < ActionView::TestCase
     assert_empty states - ApplicationHelper::ACCOUNT_STATUS_TONES.keys
   end
 
+  def entry(source)
+    Verdict.new(sources: [ source ]).source_entries.first
+  end
+
   test "a source in the old shape reads like one in the new shape" do
-    old = verdict_source("service" => "google_safe_browsing", "verdict" => "phishing", "checked_at" => 1.hour.ago.iso8601)
-    current = verdict_source(name: "google_safe_browsing", result: "phishing")
+    old = verdict_source(entry("name" => "google_safe_browsing", "result" => "phishing"))
+    current = verdict_source(entry("service" => "google_safe_browsing", "verdict" => "phishing", "checked_at" => 1.hour.ago.iso8601))
 
     assert_equal "Google Safe Browsing", old.name
     assert_equal old.name, current.name
@@ -43,7 +47,7 @@ class VerdictHelperTest < ActionView::TestCase
   end
 
   test "a source with nothing in it has a placeholder name and result" do
-    source = verdict_source({})
+    source = verdict_source(entry({}))
 
     assert_equal "Unknown Source", source.name
     assert_equal "—", source.result
