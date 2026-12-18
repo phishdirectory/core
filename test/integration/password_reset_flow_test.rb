@@ -24,6 +24,7 @@ class PasswordResetFlowTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_select "form[action='#{forgot_password_path}']"
+    assert_includes response.body, "Please enter your email address."
   end
 
   test "requesting a reset sends the mail and goes back to sign in" do
@@ -62,7 +63,29 @@ class PasswordResetFlowTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_select "form[action='#{reset_password_path(token: token)}']"
+    assert_includes response.body, "must include uppercase"
     assert @user.reload.token_valid?(:password_reset), "a failed attempt does not spend the token"
+  end
+
+  test "an expired link goes back to the request form" do
+    token = @user.issue_token!(:password_reset)
+    @user.update_columns(password_reset_expires_at: 1.minute.ago)
+
+    get reset_password_path(token: token)
+
+    assert_redirected_to forgot_password_path
+  end
+
+  test "a used link cannot set the password again" do
+    token = @user.issue_token!(:password_reset)
+    patch reset_password_path(token: token),
+          params: { password: NEW_PASSWORD, password_confirmation: NEW_PASSWORD }
+
+    patch reset_password_path(token: token),
+          params: { password: "Other-Passw0rd!", password_confirmation: "Other-Passw0rd!" }
+
+    assert_redirected_to forgot_password_path
+    assert @user.reload.authenticate(NEW_PASSWORD)
   end
 
   test "an invalid link goes back to the request form" do
