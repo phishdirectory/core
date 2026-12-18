@@ -19,6 +19,7 @@ module Phish
       checkphish: "Phish::CheckphishService",
       urldna: "Phish::UrldnaService",
       hybrid_analysis: "Phish::HybridAnalysisService",
+      apivoid: "Phish::ApivoidService",
       iok: "Phish::IokService"
     }.freeze
 

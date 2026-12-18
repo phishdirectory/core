@@ -75,6 +75,9 @@ checkphish:
 hybrid_analysis:
   api_key: <your-api-key>
 
+apivoid:
+  api_key: <your-api-key>
+
 # Scoring configuration (optional - stored encrypted for security)
 scoring:
   min_confidence: <threshold>

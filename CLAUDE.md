@@ -194,6 +194,8 @@ urldna:
   api_key: <key>
 hybrid_analysis:
   api_key: <key>
+apivoid:
+  api_key: <key>
 
 # Optional - scoring weights (see credentials for values)
 scoring:
