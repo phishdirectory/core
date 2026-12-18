@@ -19,8 +19,9 @@ module Phish
       checkphish: "Phish::CheckphishService",
       urldna: "Phish::UrldnaService",
       hybrid_analysis: "Phish::HybridAnalysisService",
-      iok: "Phish::IokService",
       cloudflare_radar: "Phish::CloudflareRadarService"
+      apivoid: "Phish::ApivoidService",
+      iok: "Phish::IokService"
     }.freeze
 
     class UnknownService < ArgumentError; end

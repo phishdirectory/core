@@ -195,6 +195,8 @@ urldna:
   api_key: <key>
 hybrid_analysis:
   api_key: <key>
+apivoid:
+  api_key: <key>
 
 # Optional - Cloudflare Radar. One custom token serves the URL scanner and the
 # domain ranking, so it needs "Account > URL Scanner: Edit" and
