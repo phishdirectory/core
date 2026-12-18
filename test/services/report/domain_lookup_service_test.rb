@@ -25,28 +25,29 @@ class Report::DomainLookupServiceTest < ActiveSupport::TestCase
     assert_includes @log.string, "WHOIS lookup failed: down"
   end
 
-  test "the registrar and abuse contact are read from the RDAP contact cards" do
-    response = {
+  test "an RDAP outage falls back to WHOIS quietly" do
+    Phish::RdapRecord.stub(:fetch, ->(*) { raise Phish::RdapRecord::Unavailable, "registry down" }) do
+      assert_nil @service.send(:lookup_rdap, "bad.example")
+    end
+
+    assert_includes @log.string, "RDAP lookup failed: registry down"
+  end
+
+  test "the RDAP result carries the abuse contact" do
+    document = {
       "entities" => [
-        { "roles" => [ "registrar" ], "handle" => "R-1",
-          "vcardArray" => [ "vcard", [ [ "version", {}, "text", "4.0" ], [ "fn", {}, "text", "Example Registrar" ] ] ] },
-        { "roles" => [ "technical" ], "vcardArray" => [ "vcard", [ [ "email", {}, "text", "tech@example.test" ] ] ] },
-        { "roles" => [ "abuse" ],
-          "vcardArray" => [ "vcard", [ [ "email", {}, "text", "abuse@example.test" ], [ "tel", {}, "uri", "tel:+1.5555550100" ] ] ] }
+        { "roles" => [ "registrar" ], "vcardArray" => [ "vcard", [ [ "fn", {}, "text", "Example Registrar" ] ] ] },
+        { "roles" => [ "abuse" ], "vcardArray" => [ "vcard", [ [ "email", {}, "text", "abuse@example.test" ] ] ] }
       ]
     }
 
-    result = @service.send(:parse_rdap_response, response)
+    Phish::RdapRecord.stub(:fetch, Phish::RdapRecord.new(document)) do
+      result = @service.send(:lookup_rdap, "example.com")
 
-    assert_equal "Example Registrar", result[:registrar_name]
-    assert_equal "abuse@example.test", result[:registrar_abuse_email]
-    assert_equal "tel:+1.5555550100", result[:registrar_abuse_phone]
-  end
-
-  test "a registrar without a contact card is named by its handle" do
-    result = @service.send(:parse_rdap_response, { "entities" => [ { "roles" => [ "registrar" ], "handle" => "R-1" } ] })
-
-    assert_equal "R-1", result[:registrar_name]
-    assert_nil result[:registrar_abuse_email]
+      assert_equal "rdap", result[:lookup_source]
+      assert_equal "Example Registrar", result[:registrar_name]
+      assert_equal "abuse@example.test", result[:registrar_abuse_email]
+      assert_equal document, result[:raw_rdap]
+    end
   end
 end

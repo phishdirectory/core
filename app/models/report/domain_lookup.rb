@@ -3,8 +3,6 @@
 class Report::DomainLookup < ApplicationRecord
   self.table_name = "report_domain_lookups"
 
-  CACHE_TTL = 24.hours
-
   belongs_to :matched_hosting_contact, class_name: "Report::AbuseContact", optional: true
   belongs_to :matched_registrar_contact, class_name: "Report::AbuseContact", optional: true
 

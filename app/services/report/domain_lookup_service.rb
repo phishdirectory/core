@@ -2,27 +2,8 @@
 
 module Report
   # Looks up who registered a domain and who hosts it: RDAP first, WHOIS when
-  # the TLD has no RDAP server here.
+  # the registry has no RDAP record or cannot be reached.
   class DomainLookupService < BaseService
-    # RDAP bootstrap servers by TLD
-    # See: https://data.iana.org/rdap/dns.json
-    RDAP_SERVERS = {
-      "com" => "https://rdap.verisign.com/com/v1",
-      "net" => "https://rdap.verisign.com/net/v1",
-      "org" => "https://rdap.publicinterestregistry.org/rdap",
-      "io" => "https://rdap.nic.io",
-      "co" => "https://rdap.nic.co",
-      "dev" => "https://rdap.nic.google",
-      "app" => "https://rdap.nic.google",
-      "page" => "https://rdap.nic.google",
-      "xyz" => "https://rdap.centralnic.com/xyz",
-      "info" => "https://rdap.afilias.net/rdap/info",
-      "me" => "https://rdap.nic.me",
-      "cc" => "https://rdap.nic.cc",
-      "ru" => "https://rdap.tcinet.ru",
-      "de" => "https://rdap.denic.de"
-    }.freeze
-
     def lookup(domain)
       domain = Report::DomainLookup.normalize_domain(domain)
 
@@ -45,21 +26,10 @@ module Report
     private
 
     def lookup_rdap(domain)
-      tld = domain.split(".").last&.downcase
-      rdap_url = RDAP_SERVERS[tld]
-
-      unless rdap_url
-        log_debug("No RDAP server configured for TLD: #{tld}")
-        return nil
-      end
-
       log_info("Looking up #{domain} via RDAP")
-
-      conn = connection(base_url: rdap_url, timeout: 15)
-      response = get(conn, "domain/#{domain}")
-
-      parse_rdap_response(response)
-    rescue ServiceError => e
+      record = Phish::RdapRecord.fetch(domain)
+      record && rdap_result(record)
+    rescue Phish::RdapRecord::Unavailable => e
       log_error("RDAP lookup failed", e)
       nil
     end
@@ -124,58 +94,18 @@ module Report
       nil
     end
 
-    def parse_rdap_response(response)
-      return nil unless response.is_a?(Hash)
-
+    def rdap_result(record)
       {
         lookup_source: "rdap",
-        registrar_name: extract_registrar_name(response),
-        registrar_iana_id: response.dig("entities", 0, "publicIds")&.find { |p| p["type"] == "IANA Registrar ID" }&.dig("identifier"),
-        registrar_abuse_email: extract_abuse_email(response),
-        registrar_abuse_phone: extract_abuse_phone(response),
-        domain_created_at: parse_event_date(response, "registration"),
-        domain_expires_at: parse_event_date(response, "expiration"),
-        nameservers: extract_nameservers(response),
-        raw_rdap: response
+        registrar_name: record.registrar_name,
+        registrar_iana_id: record.registrar_iana_id,
+        registrar_abuse_email: record.abuse_email,
+        registrar_abuse_phone: record.abuse_phone,
+        domain_created_at: record.registered_at,
+        domain_expires_at: record.expires_at,
+        nameservers: record.nameservers,
+        raw_rdap: record.document
       }
-    end
-
-    def extract_registrar_name(response)
-      registrar = response["entities"]&.find { |e| e["roles"]&.include?("registrar") }
-      return nil unless registrar
-
-      vcard_value(registrar, "fn") || registrar["handle"]
-    end
-
-    def extract_abuse_email(response) = abuse_vcard_value(response, "email")
-    def extract_abuse_phone(response) = abuse_vcard_value(response, "tel")
-
-    def abuse_vcard_value(response, property)
-      Array(response["entities"])
-        .select { |entity| entity["roles"]&.include?("abuse") }
-        .lazy.filter_map { |entity| vcard_value(entity, property) }.first
-    end
-
-    # An RDAP entity's contact card is jCard (RFC 7095):
-    # ["vcard", [[name, params, type, value], ...]].
-    def vcard_value(entity, property)
-      vcard = entity["vcardArray"]
-      return nil unless vcard.is_a?(Array) && vcard[1].is_a?(Array)
-
-      vcard[1].find { |field| field.is_a?(Array) && field[0] == property }&.dig(3)
-    end
-
-    def extract_nameservers(response)
-      response["nameservers"]&.map { |ns| ns["ldhName"] || ns["objectClassName"] }&.compact || []
-    end
-
-    def parse_event_date(response, event_action)
-      event = response["events"]&.find { |e| e["eventAction"] == event_action }
-      return nil unless event&.dig("eventDate")
-
-      Time.parse(event["eventDate"])
-    rescue ArgumentError
-      nil
     end
 
     def save_lookup(domain, result)
@@ -192,7 +122,7 @@ module Report
         dns_records: result[:dns_records] || {},
         lookup_source: result[:lookup_source],
         looked_up_at: Time.current,
-        expires_at: Report::DomainLookup::CACHE_TTL.from_now
+        expires_at: Phish::DomainRegistration::CACHE_TTL.from_now
       }
 
       if result[:lookup_source] == "rdap"

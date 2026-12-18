@@ -80,6 +80,38 @@ class Phish::DomainExpiryServiceTest < ActiveSupport::TestCase
     assert_equal "Registrar 2", result[:results]["example2.com"][:registrar]
   end
 
+  test "an RDAP outage falls back to WHOIS" do
+    whois_result = { domain: "fallback.example", source: "whois", registrar: "Whois Registrar" }
+
+    Phish::RdapRecord.stub(:fetch, ->(*) { raise Phish::RdapRecord::Unavailable, "down" }) do
+      @service.stub(:whois_lookup, whois_result) do
+        assert_equal "whois", @service.lookup("fallback.example")[:source]
+      end
+    end
+  end
+
+  test "a lookup that could not reach any source is unavailable, not missing" do
+    Phish::RdapRecord.stub(:fetch, ->(*) { raise Phish::RdapRecord::Unavailable, "down" }) do
+      Whois::Client.stub(:new, -> { raise Whois::ConnectionError, "whois down" }) do
+        assert_raises(Phish::DomainExpiryService::UnavailableError) { @service.lookup("outage.example") }
+      end
+    end
+  end
+
+  test "a domain no source knows is not found" do
+    Phish::RdapRecord.stub(:fetch, nil) do
+      Whois::Client.stub(:new, -> { raise Whois::ServerNotFound, "no server" }) do
+        assert_raises(Phish::DomainExpiryService::DomainNotFoundError) { @service.lookup("unknown.example") }
+      end
+    end
+  end
+
+  test "a bug in the lookup is not reported as a missing domain" do
+    Phish::RdapRecord.stub(:fetch, ->(*) { raise NoMethodError, "bug" }) do
+      assert_raises(NoMethodError) { @service.lookup("bug.example") }
+    end
+  end
+
   test "service_name returns domain_expiry" do
     assert_equal "domain_expiry", @service.service_name
   end

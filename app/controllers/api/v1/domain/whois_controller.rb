@@ -4,7 +4,9 @@ module Api
   module V1
     module Domain
       class WhoisController < BaseController
-        # GET/POST /api/v1/domain/whois
+        rescue_from Phish::BaseService::ServiceError, with: :lookup_unavailable
+        rescue_from Phish::BaseService::RateLimitError, with: :rate_limited
+
         def check
           domain = params[:domain].to_s.strip
 
@@ -22,23 +24,14 @@ module Api
           result = service.lookup(normalized_domain)
 
           render json: result
-        rescue Phish::DomainExpiryService::DomainNotFoundError => e
+        rescue Phish::DomainExpiryService::DomainNotFoundError
           render json: {
             domain: normalized_domain,
             error: "Domain registration information not found",
             queried_at: Time.current.iso8601
           }, status: :not_found
-        rescue Phish::BaseService::RateLimitError => e
-          response.headers["Retry-After"] = e.retry_after.to_s if e.retry_after
-          render json: {
-            error: "Rate limit exceeded",
-            retry_after: e.retry_after
-          }, status: :too_many_requests
-        rescue Phish::BaseService::ServiceError => e
-          render json: { error: e.message }, status: :service_unavailable
         end
 
-        # GET/POST /api/v1/domain/whois/bulk
         def bulk
           domains = Array(params[:domains]).compact.map { |d| d.to_s.strip }.uniq
 
@@ -73,12 +66,17 @@ module Api
             count: results.size,
             errors: lookup_result[:errors]
           }
-        rescue Phish::BaseService::RateLimitError => e
-          response.headers["Retry-After"] = e.retry_after.to_s if e.retry_after
-          render json: {
-            error: "Rate limit exceeded",
-            retry_after: e.retry_after
-          }, status: :too_many_requests
+        end
+
+        private
+
+        def rate_limited(error)
+          response.headers["Retry-After"] = error.retry_after.to_s if error.retry_after
+          render json: { error: "Rate limit exceeded", retry_after: error.retry_after }, status: :too_many_requests
+        end
+
+        def lookup_unavailable(error)
+          render json: { error: error.message }, status: :service_unavailable
         end
       end
     end
