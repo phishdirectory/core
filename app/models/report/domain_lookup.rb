@@ -24,8 +24,6 @@ class Report::DomainLookup < ApplicationRecord
     expires_at.present? && expires_at > Time.current
   end
 
-  # Update matched contacts based on patterns
-  #
   # Hosting is matched strongest signal first:
   #
   #   1. CNAME and reverse lookups name the platform or machine serving the
@@ -49,44 +47,36 @@ class Report::DomainLookup < ApplicationRecord
     save!
   end
 
-  # The contacts this lookup names, registrar first
-  #
-  # @return [Array<Report::AbuseContact>]
+  # Registrar first.
   def matched_contacts
     [ matched_registrar_contact, matched_hosting_contact ].compact.uniq
   end
 
-  # Every address the domain resolves to, both families
-  #
-  # @return [Array<String>]
+  # The addresses come from the DNS sweep. The a_records and aaaa_records
+  # columns are no longer written; these readers replace them.
+  def a_records = records_of("A")
+  def aaaa_records = records_of("AAAA")
+
   def resolved_addresses
-    Array(a_records) + Array(aaaa_records)
+    a_records + aaaa_records
   end
 
-  # Hostnames naming the party that serves the page
-  #
-  # @return [Array<String>]
+  # Hostnames naming the party that serves the page.
   def serving_hostnames
     Report::DnsSweepService.serving_hostnames(dns_records || {})
   end
 
-  # Hostnames naming the DNS operator, from the zone and from the registry
-  #
-  # @return [Array<String>]
+  # Hostnames naming the DNS operator, from the zone and from the registry.
   def nameserver_hostnames
     Report::Network.hostnames(Report::DnsSweepService.nameserver_hostnames(dns_records || {}) + Array(nameservers))
   end
 
-  # The mail hosts for the domain, for routing the mail side of a report by hand
-  #
-  # @return [Array<String>]
+  # For routing the mail side of a report by hand.
   def mail_hosts
-    Report::Network.hostnames(
-      Array((dns_records || {})["MX"]).map { |mx| mx.is_a?(Hash) ? mx["exchange"] : mx }
-    )
+    Report::Network.hostnames(records_of("MX").map { |mx| mx.is_a?(Hash) ? mx["exchange"] : mx })
   end
 
-  # Summary for case domain_info
+  # What a case keeps in domain_info.
   def to_summary
     {
       registrar_name: registrar_name,
@@ -102,5 +92,11 @@ class Report::DomainLookup < ApplicationRecord
       lookup_source: lookup_source,
       looked_up_at: looked_up_at&.iso8601
     }.compact
+  end
+
+  private
+
+  def records_of(type)
+    Array((dns_records || {})[type])
   end
 end

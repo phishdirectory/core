@@ -19,11 +19,7 @@ module Admin
           @cases = @cases.needs_manual_review
         end
 
-        if params[:q].present?
-          @cases = @cases
-            .left_joins("LEFT JOIN phish_domains ON phish_domains.id = report_cases.reportable_id AND report_cases.reportable_type = 'Phish::Domain'")
-            .where("report_cases.case_number ILIKE :q OR phish_domains.domain ILIKE :q", q: "%#{params[:q]}%")
-        end
+        @cases = @cases.search(params[:q]) if params[:q].present?
       end
 
       def show
@@ -31,7 +27,7 @@ module Admin
         @emails = @case.emails.order(received_at: :desc)
       end
 
-        def retry_submission
+      def retry_submission
         submission_id = params[:submission_id]
         submission = @case.submissions.find_by_public_id!(submission_id)
 
@@ -47,7 +43,7 @@ module Admin
         end
       end
 
-        def escalate
+      def escalate
         if @case.may_escalate?
           @case.escalate!
 
@@ -63,7 +59,7 @@ module Admin
         end
       end
 
-        def resolve
+      def resolve
         if @case.may_resolve?
           @case.resolve!
 

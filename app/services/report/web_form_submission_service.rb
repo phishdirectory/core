@@ -8,11 +8,11 @@ module Report
   # is skipped, and a form that stops confirming submissions alerts the team
   # once its attempts run out.
   class WebFormSubmissionService < DeliveryService
-    # Handler => patterns in the contact name that select it.
+    # Handler => patterns in the contact name that select it. Namecheap has
+    # none on purpose: its form has a CAPTCHA, so it is reported by hand.
     HANDLERS = {
       "cloudflare" => [ "cloudflare" ],
       "godaddy" => [ "godaddy" ],
-      "namecheap" => [ "namecheap" ],
       "porkbun" => [ "porkbun" ],
       "namesilo" => [ "namesilo" ],
       "hostinger" => [ "hostinger" ],
@@ -132,12 +132,6 @@ module Report
         type_into(browser, 'textarea[name="description"]', report_text)
         browser.at_css('button[type="submit"]')&.click
       end
-    end
-
-    # Namecheap's form has a CAPTCHA, so it is reported by hand.
-    def submit_namecheap
-      log_info("Namecheap requires CAPTCHA - skipping automation")
-      :skipped
     end
 
     def report_text

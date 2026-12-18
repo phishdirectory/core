@@ -1,35 +1,44 @@
 <%#
-  The verdict of a phish record: classification, confidence, sources, metadata.
+  A verdict: classification, confidence, scam category, sources, metadata.
 
   Accepts:
-    record:   a Phish record with a verdict
-    singular: what to call it when it has no verdict yet
+    verdict:  a Verdict, or nil when the record has not been checked
+    singular: what to call the record when it has no verdict yet
 %>
 <%= render "shared/card", title: "Verdict" do %>
   <div class="p-5">
-    <% if record.verdict %>
+    <% if verdict %>
       <div class="flex items-center gap-6 mb-6">
         <div>
           <div class="text-xs font-medium text-surface-500 mb-1.5">Classification</div>
-          <%= verdict_badge(record.classification, size: :lg) %>
+          <%= verdict_badge(verdict.classification, size: :lg) %>
         </div>
         <div>
           <div class="text-xs font-medium text-surface-500 mb-1.5">Confidence</div>
-          <%= render "shared/confidence", score: record.confidence_score, size: :lg %>
+          <%= render "shared/confidence", score: verdict.confidence_score, size: :lg %>
         </div>
       </div>
 
-      <% if record.verdict.sources_list.any? %>
-        <div class="border-t border-surface-200/50 pt-5">
-          <div class="text-xs font-medium text-surface-500 mb-3">Detection Sources</div>
-          <%= render "admin/shared/sources_list", sources: record.verdict.source_entries %>
+      <% if verdict.scam_category.present? %>
+        <div class="border-t border-surface-200/50 pt-5 mb-5 flex items-center gap-6">
+          <%= render "admin/shared/field", label: "Scam Category", value: verdict.scam_category %>
+          <% if verdict.scam_subcategory.present? %>
+            <%= render "admin/shared/field", label: "Subcategory", value: verdict.scam_subcategory %>
+          <% end %>
         </div>
       <% end %>
 
-      <% if record.verdict.metadata_hash.any? %>
+      <% if verdict.sources_list.any? %>
+        <div class="border-t border-surface-200/50 pt-5">
+          <div class="text-xs font-medium text-surface-500 mb-3">Detection Sources (<%= verdict.sources_list.size %>)</div>
+          <%= render "admin/shared/sources_list", sources: verdict.source_entries %>
+        </div>
+      <% end %>
+
+      <% if verdict.metadata_hash.any? %>
         <div class="border-t border-surface-200/50 pt-5 mt-5">
           <div class="text-xs font-medium text-surface-500 mb-3">Additional Metadata</div>
-          <%= render "admin/shared/metadata", metadata: record.verdict.metadata_hash %>
+          <%= render "admin/shared/metadata", metadata: verdict.metadata_hash %>
         </div>
       <% end %>
     <% else %>

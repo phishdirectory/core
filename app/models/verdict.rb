@@ -7,6 +7,11 @@ class Verdict < ApplicationRecord
 
   CLASSIFICATIONS = %w[phishing suspicious clean unknown protected].freeze
 
+  # A score from HIGH_CONFIDENCE up is trusted enough to report; one under
+  # MEDIUM_CONFIDENCE is a guess.
+  HIGH_CONFIDENCE = 0.8
+  MEDIUM_CONFIDENCE = 0.5
+
   SourceEntry = Data.define(:service, :verdict, :confidence, :checked_at)
 
   has_many :phish_domains, class_name: "Phish::Domain", dependent: :nullify
@@ -22,8 +27,8 @@ class Verdict < ApplicationRecord
   scope :clean, -> { where(classification: "clean") }
   scope :unknown, -> { where(classification: "unknown") }
   scope :protected_classification, -> { where(classification: "protected") }
-  scope :high_confidence, -> { where("confidence_score >= ?", 0.8) }
-  scope :low_confidence, -> { where("confidence_score < ?", 0.5) }
+  scope :high_confidence, -> { where(confidence_score: HIGH_CONFIDENCE..) }
+  scope :low_confidence, -> { where(confidence_score: ...MEDIUM_CONFIDENCE) }
   scope :dangerous, -> { phishing.or(suspicious) }
 
   def phishing? = classification == "phishing"

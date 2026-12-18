@@ -3,6 +3,8 @@
 require "test_helper"
 
 class NavigationHelperTest < ActionView::TestCase
+  include ApplicationHelper
+
   attr_reader :current_user
 
   def sign_in_as(access_level)
@@ -31,6 +33,7 @@ class NavigationHelperTest < ActionView::TestCase
     entry = command_palette_items.find { |item| item[:name] == "Classifications" }
 
     assert_equal :trusted, entry[:role]
+    assert_equal :info, entry[:role_tone]
   end
 
   test "palette urls are unique" do

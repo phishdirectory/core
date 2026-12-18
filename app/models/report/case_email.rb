@@ -59,12 +59,13 @@ class Report::CaseEmail < ApplicationRecord
     submission.update!(submission_reference: refs.first) unless submission.submission_reference.present?
   end
 
-  def from_cloudflare?
-    return false unless from_address.present?
+  CLOUDFLARE_DOMAINS = %w[cloudflare.com cloudflare.net].freeze
 
-    cloudflare_domains = %w[cloudflare.com cloudflare.net]
-    domain = from_address.split("@").last&.downcase
-    cloudflare_domains.any? { |cf| domain&.end_with?(cf) }
+  # The sender domain itself or a subdomain of it: evilcloudflare.com is not
+  # Cloudflare, and its body would name the hosting contact.
+  def from_cloudflare?
+    domain = from_address.to_s.split("@").last.to_s.downcase
+    CLOUDFLARE_DOMAINS.any? { |cf| domain == cf || domain.end_with?(".#{cf}") }
   end
 
   # Extract real hosting provider info from Cloudflare response

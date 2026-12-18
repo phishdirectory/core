@@ -2,7 +2,7 @@
 
 module Report
   class AbuseReportMailer < ApplicationMailer
-    default from: email_address_with_name(Report::Identity::SENDER_EMAIL, "phish.directory Abuse Reports")
+    default from: email_address_with_name(Report::Identity::SENDER_EMAIL, "#{Report::Identity::ORG} Abuse Reports")
 
     def abuse_report
       @submission = params[:submission]
@@ -10,7 +10,7 @@ module Report
       @contact = @submission.abuse_contact
       @payload = @submission.report_payload
 
-      @contact.accepts_xarf? ? xarf_report_mail : standard_report_mail
+      @contact.accepts_xarf? ? xarf_report_mail : mail(**mail_headers)
     end
 
     private
@@ -24,10 +24,6 @@ module Report
         # regardless of environment (only legit phishing domains are reported)
         subject: "[Automated] [Phishing Report] #{@case.domain_name} - Case #{@case.case_number}"
       }
-    end
-
-    def standard_report_mail
-      mail(**mail_headers)
     end
 
     # Build the report the way https://github.com/abusix/xarf specifies for

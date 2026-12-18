@@ -40,16 +40,25 @@ module VerdictHelper
     render "shared/badge", label: verdict_label(classification), tone: verdict_tone(classification), size: size
   end
 
-  # Green from 0.8, amber from 0.5.
+  # An email address's reputation is a different score from a verdict's
+  # confidence, with its own bands.
+  GOOD_REPUTATION = 0.7
+  FAIR_REPUTATION = 0.4
+
   def confidence_tone(score)
-    if score >= 0.8 then :success
-    elsif score >= 0.5 then :warning
-    else :danger
-    end
+    score_tone(score, Verdict::HIGH_CONFIDENCE, Verdict::MEDIUM_CONFIDENCE)
+  end
+
+  def reputation_tone(score)
+    score_tone(score, GOOD_REPUTATION, FAIR_REPUTATION)
   end
 
   def confidence_bar_class(score)
     CONFIDENCE_BAR_CLASSES.fetch(confidence_tone(score))
+  end
+
+  def reputation_bar_class(score)
+    CONFIDENCE_BAR_CLASSES.fetch(reputation_tone(score))
   end
 
   def verdict_source(entry)
@@ -66,5 +75,14 @@ module VerdictHelper
 
   def last_checked_text(record)
     record.last_checked_at ? "#{time_ago_in_words(record.last_checked_at)} ago" : "Never"
+  end
+
+  private
+
+  def score_tone(score, good, fair)
+    if score >= good then :success
+    elsif score >= fair then :warning
+    else :danger
+    end
   end
 end

@@ -64,4 +64,16 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
 
     assert_equal "urlscan", contact.handler_in(Report::ApiSubmissionService::HANDLERS)
   end
+
+  test "when FishFish cannot answer, the report goes ahead and the miss is logged" do
+    log = StringIO.new
+    service = Report::ApiSubmissionService.new(submission_for(name: "FishFish"), logger: Logger.new(log))
+    failing = Object.new
+    def failing.check_domain(_) = raise(Phish::BaseService::ServiceError, "down")
+
+    Phish::FishFishService.stub(:new, failing) do
+      assert_not service.send(:domain_already_on_fishfish?, "bad.example")
+    end
+    assert_match(/WARN.*Could not check FishFish for bad.example: down/, log.string)
+  end
 end

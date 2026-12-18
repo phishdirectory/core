@@ -25,7 +25,7 @@
         <div class="text-xs font-medium text-surface-500 mb-2">Reputation Score</div>
         <div class="flex items-center gap-3">
           <div class="flex-1 h-2 bg-surface-300 rounded-full overflow-hidden">
-            <div class="h-full rounded-full <%= record.reputation_score >= 0.7 ? "bg-success" : record.reputation_score >= 0.4 ? "bg-warning" : "bg-danger" %>" style="width: <%= (record.reputation_score * 100).to_i %>%"></div>
+            <div class="h-full rounded-full <%= reputation_bar_class(record.reputation_score) %>" style="width: <%= (record.reputation_score * 100).to_i %>%"></div>
           </div>
           <span class="text-lg font-semibold font-mono text-surface-800"><%= (record.reputation_score * 100).to_i %>%</span>
         </div>

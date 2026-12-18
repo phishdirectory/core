@@ -19,9 +19,8 @@ module Admin
         requests = requests.public_send(scope) if scope
       end
 
-      if params[:slow] == "true"
-        requests = requests.slow(params[:threshold].presence&.to_i || DEFAULT_SLOW_THRESHOLD_MS)
-      end
+      @slow_threshold_ms = params[:threshold].presence&.to_i || DEFAULT_SLOW_THRESHOLD_MS
+      requests = requests.slow(@slow_threshold_ms) if params[:slow] == "true"
       requests = requests.by_path(params[:path]) if params[:path].present?
       requests = requests.by_method(params[:method]) if params[:method].present?
 

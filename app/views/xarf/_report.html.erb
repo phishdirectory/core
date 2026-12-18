@@ -16,9 +16,7 @@
 
     <div class="flex flex-wrap items-center gap-4 mb-5">
       <span class="text-xs font-medium text-surface-500 uppercase tracking-wide">Verdict</span>
-      <%= render "shared/badge",
-            label: result.classification.to_s.titleize,
-            tone: result.classification == "phishing" ? :danger : :warning %>
+      <%= verdict_badge(result.classification) %>
       <% if result.confidence %>
         <span class="text-xs text-surface-500 tabular-nums">
           <%= (result.confidence * 100).round %>% confidence<%
@@ -27,7 +25,6 @@
       <% end %>
     </div>
 
-    <%# The report itself. %>
     <div data-controller="clipboard">
       <div class="flex items-center justify-between gap-3 mb-2">
         <h3 class="text-xs font-medium text-surface-500 uppercase tracking-wide">X-ARF JSON</h3>
@@ -45,7 +42,6 @@
            tabindex="0"><code data-clipboard-target="source"><%= result.json %></code></pre>
     </div>
 
-    <%# Let us send it ------------------------------------------------- %>
     <div class="border-t border-surface-200/50 pt-5 mt-5">
       <h3 class="text-xs font-medium text-surface-500 uppercase tracking-wide mb-3">Or let us send it</h3>
 

@@ -3,9 +3,16 @@
 require "test_helper"
 
 class Report::DomainLookupTest < ActiveSupport::TestCase
+  # The addresses are part of the DNS sweep, so a_records: and aaaa_records:
+  # go into dns_records the way the sweep stores them.
   def lookup_for(attrs = {})
+    attrs = attrs.dup
+    records = (attrs.delete(:dns_records) || {}).dup
+    records["A"] = attrs.delete(:a_records) if attrs.key?(:a_records)
+    records["AAAA"] = attrs.delete(:aaaa_records) if attrs.key?(:aaaa_records)
+
     Report::DomainLookup.create!(
-      { domain: "bad-#{SecureRandom.hex(4)}.com" }.merge(attrs)
+      { domain: "bad-#{SecureRandom.hex(4)}.com", dns_records: records }.merge(attrs)
     )
   end
 
@@ -173,5 +180,16 @@ class Report::DomainLookupTest < ActiveSupport::TestCase
 
     assert_equal [ "24.144.65.10" ], summary[:a_records]
     assert_equal [ "2604:a880::1" ], summary[:aaaa_records]
+  end
+
+  test "the addresses are read from the DNS sweep, not the old columns" do
+    lookup = Report::DomainLookup.create!(
+      domain: "bad-#{SecureRandom.hex(4)}.com",
+      a_records: [ "192.0.2.1" ],
+      dns_records: { "A" => [ "24.144.65.10" ], "AAAA" => [ "2604:a880::1" ] }
+    )
+
+    assert_equal [ "24.144.65.10" ], lookup.a_records
+    assert_equal [ "2604:a880::1" ], lookup.aaaa_records
   end
 end

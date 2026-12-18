@@ -10,15 +10,33 @@ module Admin
     RESULT_LIMIT = 10
     PER_TYPE_LIMIT = 5
 
-    SearchType = Struct.new(:model, :section, :columns, :includes, keyword_init: true)
+    # describe runs in the controller, for its route helpers, and turns a
+    # record into what the palette shows.
+    SearchType = Struct.new(:model, :section, :columns, :includes, :describe, keyword_init: true)
 
     TYPES = [
-      SearchType.new(model: User, section: "Users", columns: %w[email username first_name last_name pd_id], includes: []),
-      SearchType.new(model: Service, section: "Services", columns: %w[name], includes: [ :service_keys ]),
-      SearchType.new(model: Phish::Domain, section: "Domains", columns: %w[domain], includes: [ :verdict ]),
-      SearchType.new(model: Phish::Url, section: "URLs", columns: %w[url], includes: [ :verdict ]),
-      SearchType.new(model: Phish::PhoneNumber, section: "Phone Numbers", columns: %w[phone_number], includes: [ :verdict ]),
-      SearchType.new(model: Phish::Email, section: "Emails", columns: %w[email], includes: [ :verdict ])
+      SearchType.new(
+        model: User, section: "Users", columns: %w[email username first_name last_name pd_id], includes: [],
+        describe: ->(user) {
+          { name: user.full_name, subtitle: "#{user.email} • #{user.pd_id}", url: admin_user_path(user),
+            badge: user.access_level, tone: helpers.access_level_tone(user.access_level) }
+        }
+      ),
+      SearchType.new(
+        model: Service, section: "Services", columns: %w[name], includes: [ :service_keys ],
+        describe: ->(service) {
+          { name: service.name, subtitle: "#{service.service_keys.size} keys • #{service.status}", url: admin_service_path(service),
+            badge: service.status, tone: helpers.account_status_tone(service.status) }
+        }
+      ),
+      SearchType.new(model: Phish::Domain, section: "Domains", columns: %w[domain], includes: [ :verdict ],
+                     describe: ->(domain) { describe_checked(domain, domain.domain, admin_domain_path(domain)) }),
+      SearchType.new(model: Phish::Url, section: "URLs", columns: %w[url], includes: [ :verdict ],
+                     describe: ->(url) { describe_checked(url, url.url.truncate(60), admin_url_path(url)) }),
+      SearchType.new(model: Phish::PhoneNumber, section: "Phone Numbers", columns: %w[phone_number], includes: [ :verdict ],
+                     describe: ->(phone) { describe_checked(phone, phone.phone_number, admin_phone_number_path(phone)) }),
+      SearchType.new(model: Phish::Email, section: "Emails", columns: %w[email], includes: [ :verdict ],
+                     describe: ->(email) { describe_checked(email, email.email, admin_email_path(email)) })
     ].freeze
 
     TYPES_BY_PREFIX = TYPES.index_by { |type| type.model.public_id_prefix }.freeze
@@ -59,43 +77,7 @@ module Admin
     end
 
     def result_for(type, record)
-      { section: type.section }.merge(send("describe_#{type.model.model_name.element}", record))
-    end
-
-    def describe_user(user)
-      {
-        name: user.full_name,
-        subtitle: "#{user.email} • #{user.pd_id}",
-        url: admin_user_path(user),
-        badge: user.access_level,
-        tone: helpers.access_level_tone(user.access_level)
-      }
-    end
-
-    def describe_service(service)
-      {
-        name: service.name,
-        subtitle: "#{service.service_keys.size} keys • #{service.status}",
-        url: admin_service_path(service),
-        badge: service.status,
-        tone: helpers.account_status_tone(service.status)
-      }
-    end
-
-    def describe_domain(domain)
-      describe_checked(domain, domain.domain, admin_domain_path(domain))
-    end
-
-    def describe_url(url)
-      describe_checked(url, url.url.truncate(60), admin_url_path(url))
-    end
-
-    def describe_phone_number(phone)
-      describe_checked(phone, phone.phone_number, admin_phone_number_path(phone))
-    end
-
-    def describe_email(email)
-      describe_checked(email, email.email, admin_email_path(email))
+      { section: type.section }.merge(instance_exec(record, &type.describe))
     end
 
     def describe_checked(record, name, url)

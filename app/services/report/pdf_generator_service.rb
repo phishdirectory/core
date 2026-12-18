@@ -52,7 +52,7 @@ module Report
         page_size: "Letter",
         margin: { top: 20, bottom: 20, left: 20, right: 20 },
         footer: {
-          center: "phish.directory - Case #{report_case.case_number}",
+          center: "#{Report::Identity::ORG} - Case #{report_case.case_number}",
           font_size: 8
         }
       )

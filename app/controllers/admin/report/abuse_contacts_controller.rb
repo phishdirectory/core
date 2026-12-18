@@ -61,11 +61,11 @@ module Admin
                     notice: "Abuse contact removed."
       end
 
-        def import
+      def import
         @import_stats = nil
       end
 
-        def perform_import
+      def perform_import
         if params[:file].blank?
           redirect_to import_admin_report_abuse_contacts_path,
                       alert: "Please select a CSV file to import."
@@ -99,7 +99,6 @@ module Admin
           :web_form_url,
           :organization,
           :trusted_reporter,
-          :accepts_bulk,
           :accepts_xarf,
           :priority,
           :active,

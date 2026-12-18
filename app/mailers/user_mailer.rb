@@ -1,14 +1,13 @@
 # frozen_string_literal: true
 
 class UserMailer < ApplicationMailer
-  default from: email_address_with_name("no-reply@transactional.phish.directory", "phish.directory"),
-          reply_to: email_address_with_name("support@phish.directory", "phish.directory Support")
+  default reply_to: email_address_with_name(SiteIdentity::SUPPORT_EMAIL, "#{SiteIdentity::ORG} Support")
 
   def welcome
     @user = params[:user]
     mail(
       to: email_address_with_name(@user.email, @user.full_name),
-      from: email_address_with_name("welcome@transactional.phish.directory", "phish.directory"),
+      from: sender("welcome"),
       subject: env_subject("Welcome to phish.directory!")
     )
   end
@@ -20,7 +19,7 @@ class UserMailer < ApplicationMailer
 
     mail(
       to: email_address_with_name(@user.email, @user.full_name),
-      from: email_address_with_name("login@transactional.phish.directory", "phish.directory"),
+      from: sender("login"),
       subject: env_subject("Your login link for phish.directory")
     )
   end
@@ -32,7 +31,7 @@ class UserMailer < ApplicationMailer
 
     mail(
       to: email_address_with_name(@user.email, @user.full_name),
-      from: email_address_with_name("security@transactional.phish.directory", "phish.directory"),
+      from: sender("security"),
       subject: env_subject("Reset your password - phish.directory")
     )
   end
@@ -43,7 +42,7 @@ class UserMailer < ApplicationMailer
 
     mail(
       to: email_address_with_name(@user.email, @user.full_name),
-      from: email_address_with_name("verify@transactional.phish.directory", "phish.directory"),
+      from: sender("verify"),
       subject: env_subject("Confirm your email - phish.directory")
     )
   end

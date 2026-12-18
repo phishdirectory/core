@@ -3,17 +3,20 @@ import { Controller } from "@hotwired/stimulus"
 // Copies a value to the clipboard and confirms it on the button itself.
 //
 // Used for the one-time reveal of a freshly created API key, which is the only
-// moment that value exists.
+// moment that value exists. Set reveal to false where the value is not the
+// reason the page was loaded, so the page does not scroll to it.
 export default class extends Controller {
   static targets = ["source", "button"]
   static values = {
     successLabel: { type: String, default: "Copied" },
-    resetAfter: { type: Number, default: 2000 }
+    resetAfter: { type: Number, default: 2000 },
+    reveal: { type: Boolean, default: true }
   }
 
   connect() {
-    // The reveal is the reason the page was loaded; put it in view.
-    this.element.scrollIntoView({ behavior: "smooth", block: "center" })
+    if (this.revealValue) {
+      this.element.scrollIntoView({ behavior: "smooth", block: "center" })
+    }
   }
 
   disconnect() {

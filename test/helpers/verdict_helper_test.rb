@@ -26,6 +26,21 @@ class VerdictHelperTest < ActionView::TestCase
     assert_equal :success, confidence_tone(0.8)
   end
 
+  test "reputation has its own bands" do
+    assert_equal :danger, reputation_tone(0.39)
+    assert_equal :warning, reputation_tone(0.4)
+    assert_equal :success, reputation_tone(0.7)
+  end
+
+  test "the confidence scopes use the same bands as the tone" do
+    high = Verdict.create!(classification: "phishing", confidence_score: Verdict::HIGH_CONFIDENCE)
+    low = Verdict.create!(classification: "phishing", confidence_score: Verdict::MEDIUM_CONFIDENCE - 0.01)
+
+    assert_includes Verdict.high_confidence, high
+    assert_not_includes Verdict.low_confidence, high
+    assert_includes Verdict.low_confidence, low
+  end
+
   test "account status tones cover the User and Service states" do
     states = User.aasm.states.map { |state| state.name.to_s } + Service.aasm.states.map { |state| state.name.to_s }
 

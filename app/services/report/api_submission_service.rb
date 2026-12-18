@@ -140,9 +140,10 @@ module Report
     def domain_already_on_fishfish?(domain)
       result = Phish::FishFishService.new.check_domain(domain)
       result.present? && result[:verdict] == "phishing"
-    rescue StandardError => e
-      # If we can't check, err on the side of reporting
-      log_info("Could not check FishFish for #{domain}: #{e.message}")
+    rescue Phish::BaseService::ServiceError => e
+      # When FishFish cannot answer, report anyway: a duplicate costs less
+      # than a missed report.
+      log_warn("Could not check FishFish for #{domain}", e)
       false
     end
 

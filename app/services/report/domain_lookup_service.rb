@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Report
-  # Service for looking up domain registration and hosting information
-  # Uses RDAP (preferred) with WHOIS fallback
+  # Looks up who registered a domain and who hosts it: RDAP first, WHOIS when
+  # the TLD has no RDAP server here.
   class DomainLookupService < BaseService
     # RDAP bootstrap servers by TLD
     # See: https://data.iana.org/rdap/dns.json
@@ -35,8 +35,6 @@ module Report
         # The hosting provider is named by the zone, not by the registration
         # record, so sweep it here.
         result[:dns_records] = DnsSweepService.new(logger: logger).sweep(domain)
-        result[:a_records] = Array(result[:dns_records]["A"])
-        result[:aaaa_records] = Array(result[:dns_records]["AAAA"])
         save_lookup(domain, result)
       else
         log_info("No lookup data found for #{domain}")
@@ -86,11 +84,11 @@ module Report
         nameservers: parser.nameservers&.map(&:name) || [],
         raw_whois: record.content.truncate(50_000)
       }
-    rescue Whois::Error, Whois::ConnectionError, Timeout::Error => e
-      log_error("WHOIS lookup failed", e)
-      nil
     rescue Whois::ParserNotFound
       log_debug("No WHOIS parser available for #{domain}")
+      nil
+    rescue Whois::Error, Timeout::Error => e
+      log_error("WHOIS lookup failed", e)
       nil
     end
 
@@ -146,41 +144,25 @@ module Report
       registrar = response["entities"]&.find { |e| e["roles"]&.include?("registrar") }
       return nil unless registrar
 
-      vcard = registrar["vcardArray"]
-      if vcard.is_a?(Array) && vcard[1].is_a?(Array)
-        fn = vcard[1].find { |v| v.is_a?(Array) && v[0] == "fn" }
-        return fn[3] if fn
-      end
-
-      registrar["handle"]
+      vcard_value(registrar, "fn") || registrar["handle"]
     end
 
-    def extract_abuse_email(response)
-      response["entities"]&.each do |entity|
-        next unless entity["roles"]&.include?("abuse")
+    def extract_abuse_email(response) = abuse_vcard_value(response, "email")
+    def extract_abuse_phone(response) = abuse_vcard_value(response, "tel")
 
-        vcard = entity["vcardArray"]
-        if vcard.is_a?(Array) && vcard[1].is_a?(Array)
-          email = vcard[1].find { |v| v.is_a?(Array) && v[0] == "email" }
-          return email[3] if email
-        end
-      end
-
-      nil
+    def abuse_vcard_value(response, property)
+      Array(response["entities"])
+        .select { |entity| entity["roles"]&.include?("abuse") }
+        .lazy.filter_map { |entity| vcard_value(entity, property) }.first
     end
 
-    def extract_abuse_phone(response)
-      response["entities"]&.each do |entity|
-        next unless entity["roles"]&.include?("abuse")
+    # An RDAP entity's contact card is jCard (RFC 7095):
+    # ["vcard", [[name, params, type, value], ...]].
+    def vcard_value(entity, property)
+      vcard = entity["vcardArray"]
+      return nil unless vcard.is_a?(Array) && vcard[1].is_a?(Array)
 
-        vcard = entity["vcardArray"]
-        if vcard.is_a?(Array) && vcard[1].is_a?(Array)
-          tel = vcard[1].find { |v| v.is_a?(Array) && v[0] == "tel" }
-          return tel[3] if tel
-        end
-      end
-
-      nil
+      vcard[1].find { |field| field.is_a?(Array) && field[0] == property }&.dig(3)
     end
 
     def extract_nameservers(response)
@@ -207,8 +189,6 @@ module Report
         domain_created_at: result[:domain_created_at],
         domain_expires_at: result[:domain_expires_at],
         nameservers: result[:nameservers],
-        a_records: result[:a_records] || [],
-        aaaa_records: result[:aaaa_records] || [],
         dns_records: result[:dns_records] || {},
         lookup_source: result[:lookup_source],
         looked_up_at: Time.current,
