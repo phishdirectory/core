@@ -1,91 +1,91 @@
 <% content_for :title, "Introduction" %>
 
-<div class="prose prose-invert max-w-none">
-  <h1 class="text-4xl font-bold text-slate-100 mb-4">phish.directory Documentation</h1>
-  <p class="text-xl text-slate-400 mb-8">
+<div>
+  <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">phish.directory documentation</h1>
+  <p class="text-lg text-secondary mb-8 font-light">
     Real-time phishing detection API. Protect your users from malicious domains and URLs.
   </p>
 
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12 not-prose">
-    <%= link_to docs_page_path(page: 'quickstart'), class: "bg-pd-secondary border border-slate-700/20 rounded-2xl p-6 hover:border-cyan-accent/30 transition-all group" do %>
-      <div class="text-2xl mb-3">🚀</div>
-      <h3 class="text-lg font-semibold text-slate-100 mb-2 group-hover:text-cyan-accent transition-colors">Quickstart</h3>
-      <p class="text-sm text-slate-400">Get up and running in 5 minutes with your first API call.</p>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+    <%= link_to docs_page_path(page: 'quickstart'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">Quickstart</h3>
+      <p class="text-sm text-secondary">Get up and running in 5 minutes with your first API call.</p>
     <% end %>
 
-    <a href="/docs/api" class="bg-pd-secondary border border-slate-700/20 rounded-2xl p-6 hover:border-cyan-accent/30 transition-all group">
-      <div class="text-2xl mb-3">📖</div>
-      <h3 class="text-lg font-semibold text-slate-100 mb-2 group-hover:text-cyan-accent transition-colors">API Reference</h3>
-      <p class="text-sm text-slate-400">Interactive API documentation with Swagger UI.</p>
+    <a href="/docs/api" class="panel p-6 hover:bg-nav transition-colors group">
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">API reference</h3>
+      <p class="text-sm text-secondary">Interactive API documentation with Swagger UI.</p>
     </a>
 
-    <%= link_to docs_page_path(page: 'authentication'), class: "bg-pd-secondary border border-slate-700/20 rounded-2xl p-6 hover:border-cyan-accent/30 transition-all group" do %>
-      <div class="text-2xl mb-3">🔐</div>
-      <h3 class="text-lg font-semibold text-slate-100 mb-2 group-hover:text-cyan-accent transition-colors">Authentication</h3>
-      <p class="text-sm text-slate-400">Learn how to authenticate your API requests.</p>
+    <%= link_to docs_page_path(page: 'authentication'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">Authentication</h3>
+      <p class="text-sm text-secondary">Learn how to authenticate your API requests.</p>
     <% end %>
 
-    <%= link_to docs_page_path(page: 'endpoints'), class: "bg-pd-secondary border border-slate-700/20 rounded-2xl p-6 hover:border-cyan-accent/30 transition-all group" do %>
-      <div class="text-2xl mb-3">📡</div>
-      <h3 class="text-lg font-semibold text-slate-100 mb-2 group-hover:text-cyan-accent transition-colors">Endpoints</h3>
-      <p class="text-sm text-slate-400">Complete API endpoint reference with examples.</p>
+    <%= link_to docs_page_path(page: 'endpoints'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">Endpoints</h3>
+      <p class="text-sm text-secondary">Complete API endpoint reference with examples.</p>
     <% end %>
 
-    <%= link_to docs_page_path(page: 'reporting'), class: "bg-pd-secondary border border-slate-700/20 rounded-2xl p-6 hover:border-cyan-accent/30 transition-all group" do %>
-      <div class="text-2xl mb-3">🚨</div>
-      <h3 class="text-lg font-semibold text-slate-100 mb-2 group-hover:text-cyan-accent transition-colors">Automated Reporting</h3>
-      <p class="text-sm text-slate-400">How we report phishing sites to registrars and security vendors.</p>
+    <%= link_to docs_page_path(page: 'reporting'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">Automated reporting</h3>
+      <p class="text-sm text-secondary">How we report phishing sites to registrars and security vendors.</p>
     <% end %>
 
-    <%= link_to xarf_path, class: "bg-pd-secondary border border-slate-700/20 rounded-2xl p-6 hover:border-cyan-accent/30 transition-all group" do %>
-      <div class="text-2xl mb-3">🧾</div>
-      <h3 class="text-lg font-semibold text-slate-100 mb-2 group-hover:text-cyan-accent transition-colors">XARF Generator</h3>
-      <p class="text-sm text-slate-400">Paste a phishing link and get an X-ARF report you can send to any provider.</p>
+    <%= link_to xarf_path, class: "panel p-6 hover:bg-nav transition-colors group" do %>
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">XARF generator</h3>
+      <p class="text-sm text-secondary">Paste a phishing link and get an X-ARF report you can send to any provider.</p>
     <% end %>
 
-    <%= link_to docs_page_path(page: 'trusted-sources'), class: "bg-pd-secondary border border-slate-700/20 rounded-2xl p-6 hover:border-cyan-accent/30 transition-all group" do %>
-      <div class="text-2xl mb-3">📥</div>
-      <h3 class="text-lg font-semibold text-slate-100 mb-2 group-hover:text-cyan-accent transition-colors">Trusted Sources</h3>
-      <p class="text-sm text-slate-400">Push your own verdicts into phish.directory instead of asking for ours.</p>
+    <%= link_to docs_page_path(page: 'trusted-sources'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">Trusted sources</h3>
+      <p class="text-sm text-secondary">Push your own verdicts into phish.directory instead of asking for ours.</p>
     <% end %>
 
-    <%= link_to docs_page_path(page: 'identity'), class: "bg-pd-secondary border border-slate-700/20 rounded-2xl p-6 hover:border-cyan-accent/30 transition-all group" do %>
-      <div class="text-2xl mb-3">👤</div>
-      <h3 class="text-lg font-semibold text-slate-100 mb-2 group-hover:text-cyan-accent transition-colors">Identity & SSO</h3>
-      <p class="text-sm text-slate-400">Authentication, OAuth, SAML, and identity management.</p>
+    <%= link_to docs_page_path(page: 'identity'), class: "panel p-6 hover:bg-nav transition-colors group" do %>
+      <span class="block w-2.5 h-2.5 bg-brand mb-4" aria-hidden="true"></span>
+      <h3 class="text-lg font-medium mb-2 group-hover:underline">Identity & SSO</h3>
+      <p class="text-sm text-secondary">Authentication, OAuth, SAML, and identity management.</p>
     <% end %>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-12 mb-4">What is phish.directory?</h2>
-  <p class="text-slate-300 mb-4">
+  <h2 class="text-xl font-medium mt-10 mb-3">What is phish.directory?</h2>
+  <p class="mb-4 font-light">
     phish.directory is a real-time phishing detection API that aggregates threat intelligence from multiple sources
     to help you protect your users from malicious domains and URLs.
   </p>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-8 mb-3">Key Features</h3>
-  <ul class="text-slate-300 space-y-2 mb-8">
+  <h3 class="text-lg font-medium mt-8 mb-3">Key features</h3>
+  <ul class="space-y-2 mb-8 font-light">
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Real-time detection</strong> — Check domains and URLs instantly against multiple threat feeds</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Real-time detection</strong>: check domains and URLs instantly against multiple threat feeds</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Bulk checking</strong> — Check up to 100 domains or URLs in a single request</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Bulk checking</strong>: check up to 100 domains or URLs in a single request</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Confidence scoring</strong> — Get detailed confidence scores for each verdict</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Confidence scoring</strong>: get detailed confidence scores for each verdict</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Automated reporting</strong> — We automatically report high-confidence phishing to registrars and security vendors</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Automated reporting</strong>: we automatically report high-confidence phishing to registrars and security vendors</span>
     </li>
   </ul>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-8 mb-3">Quick Example</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-8">
-    <div class="text-slate-500 mb-2"># Check if a domain is malicious</div>
-    <div class="text-slate-100">
+  <h3 class="text-lg font-medium mt-8 mb-3">Quick example</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-8">
+    <div class="text-secondary mb-2"># Check if a domain is malicious</div>
+    <div>
       curl -X POST https://phish.directory/api/v1/domain/check \<br>
       <span class="pl-4">-H "Authorization: Bearer pdat_your_api_key" \</span><br>
       <span class="pl-4">-H "Content-Type: application/json" \</span><br>
@@ -93,13 +93,13 @@
     </div>
   </div>
 
-  <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-6 not-prose">
-    <h4 class="font-semibold text-slate-100 mb-2">Need an API key?</h4>
-    <p class="text-sm text-slate-400 mb-4">Sign up for a free account to get your API key and start protecting your users.</p>
+  <div class="panel p-6">
+    <h4 class="font-medium mb-2">Need an API key?</h4>
+    <p class="text-sm text-secondary mb-4">Sign up for a free account to get your API key and start protecting your users.</p>
     <% if user_signed_in? %>
-      <%= link_to "Go to Dashboard", dashboard_api_keys_path, class: "px-4 py-2 bg-cyan-accent text-pd-primary font-semibold rounded-xl text-sm hover:shadow-[0_0_20px_rgba(63,196,224,0.4)] transition-all inline-block" %>
+      <%= link_to "Go to the dashboard", dashboard_api_keys_path, class: "btn btn-solid" %>
     <% else %>
-      <%= link_to "Get Started Free", signup_path, class: "px-4 py-2 bg-cyan-accent text-pd-primary font-semibold rounded-xl text-sm hover:shadow-[0_0_20px_rgba(63,196,224,0.4)] transition-all inline-block" %>
+      <%= link_to "Get started free", signup_path, class: "btn btn-solid" %>
     <% end %>
   </div>
 </div>

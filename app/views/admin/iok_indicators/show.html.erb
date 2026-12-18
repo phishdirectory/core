@@ -1,32 +1,32 @@
 <% content_for :title, @indicator.title %>
 
-<header class="px-8 py-6 border-b border-surface-200/50 flex items-center justify-between bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
+<header class="px-7 py-6 border-b border-line flex items-center justify-between bg-paper sticky top-0 z-40">
   <div>
-    <%= link_to "Back to indicators", admin_iok_indicators_path, class: "text-xs text-surface-500 hover:text-surface-700 transition-colors" %>
-    <h1 class="text-xl font-semibold text-surface-900 mt-1"><%= @indicator.title %></h1>
-    <p class="text-sm text-surface-500 mt-0.5 font-mono"><%= @indicator.slug %> &middot; <%= @indicator.public_id %></p>
+    <%= link_to "Back to indicators", admin_iok_indicators_path, class: "text-xs text-secondary hover:text-ink" %>
+    <h1 class="text-2xl font-medium tracking-tight mt-1"><%= @indicator.title %></h1>
+    <p class="text-sm text-secondary mt-0.5 font-mono"><%= @indicator.slug %> &middot; <%= @indicator.public_id %></p>
   </div>
   <div class="flex items-center gap-3">
     <%= iok_enabled_badge(@indicator) %>
     <% if @indicator.enabled? %>
-      <%= button_to "Disable", disable_admin_iok_indicator_path(@indicator), method: :post, class: "px-4 py-2.5 text-sm font-medium text-danger bg-danger/10 rounded-md hover:bg-danger/20 transition-colors cursor-pointer" %>
+      <%= button_to "Disable", disable_admin_iok_indicator_path(@indicator), method: :post, class: "btn btn-danger cursor-pointer" %>
     <% else %>
-      <%= button_to "Enable", enable_admin_iok_indicator_path(@indicator), method: :post, class: "px-4 py-2.5 text-sm font-medium text-surface-0 bg-surface-900 rounded-md hover:bg-surface-800 transition-colors cursor-pointer" %>
+      <%= button_to "Enable", enable_admin_iok_indicator_path(@indicator), method: :post, class: "btn btn-solid cursor-pointer" %>
     <% end %>
   </div>
 </header>
 
-<div class="p-8 space-y-6">
+<div class="p-7 space-y-6">
   <% if @indicator.description.present? %>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <h2 class="text-xs font-medium text-surface-500 mb-2">Description</h2>
-      <p class="text-sm text-surface-800 whitespace-pre-line"><%= @indicator.description %></p>
+    <div class="panel p-4">
+      <h2 class="label-mono mb-2">Description</h2>
+      <p class="text-sm whitespace-pre-line"><%= @indicator.description %></p>
     </div>
   <% end %>
 
-  <div class="bg-surface-100 rounded-lg p-5">
-    <h2 class="text-xs font-medium text-surface-500 mb-1">What a match means</h2>
-    <p class="text-xs text-surface-500 mb-3">
+  <div class="panel p-4">
+    <h2 class="label-mono mb-1">What a match means</h2>
+    <p class="text-xs text-secondary mb-3">
       <% if @indicator.severity_overridden? %>
         Set by an admin to <strong><%= @indicator.severity_override %></strong>, overriding
         <strong><%= @indicator.severity %></strong> from the rule's own level and tags.
@@ -40,53 +40,53 @@
         <%= button_to value.titleize,
                       severity_admin_iok_indicator_path(@indicator, severity: value),
                       method: :post,
-                      class: "px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer #{current ? 'bg-surface-900 text-surface-0' : 'text-surface-600 bg-surface-200 hover:bg-surface-300'}" %>
+                      class: "btn btn-sm #{current ? 'btn-solid' : 'btn-outline'}" %>
       <% end %>
       <% if @indicator.severity_overridden? %>
         <%= button_to "Reset to rule default",
                       severity_admin_iok_indicator_path(@indicator),
                       method: :post,
-                      class: "px-3 py-1.5 text-xs font-medium text-surface-600 hover:text-surface-900 transition-colors cursor-pointer" %>
+                      class: "btn btn-sm btn-ghost" %>
       <% end %>
     </div>
-    <p class="text-xs text-surface-500 mt-3">
+    <p class="text-xs text-secondary mt-3">
       Malicious reports phishing. Suspicious reports suspicious. Informational records the
       match and contributes nothing to the verdict.
     </p>
   </div>
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <div class="bg-surface-100 rounded-lg p-5">
-      <h2 class="text-xs font-medium text-surface-500 mb-3">Tags</h2>
+    <div class="panel p-4">
+      <h2 class="label-mono mb-3">Tags</h2>
       <% if @indicator.tags.any? %>
         <div class="flex flex-wrap gap-1">
           <% @indicator.tags.each do |tag| %>
-            <%= link_to tag, admin_iok_indicators_path(tag: tag), class: "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium hover:bg-info/20 transition-colors #{tone_classes(:info)}" %>
+            <%= link_to tag, admin_iok_indicators_path(tag: tag), class: "inline-flex items-center px-2 py-0.5 text-xs font-medium #{tone_classes(:info)}" %>
           <% end %>
         </div>
       <% else %>
-        <p class="text-sm text-surface-500">None</p>
+        <p class="text-sm text-secondary">None</p>
       <% end %>
     </div>
 
-    <div class="bg-surface-100 rounded-lg p-5">
-      <h2 class="text-xs font-medium text-surface-500 mb-3">Source</h2>
+    <div class="panel p-4">
+      <h2 class="label-mono mb-3">Source</h2>
       <dl class="space-y-2 text-sm">
         <div class="flex justify-between gap-4">
-          <dt class="text-surface-500">Origin</dt>
-          <dd class="text-surface-800">
+          <dt class="text-secondary">Origin</dt>
+          <dd>
             <% if @indicator.source == "local" %>
               <code class="font-mono text-xs">db/iok/local/<%= @indicator.slug %>.yml</code>
             <% elsif @indicator.source_url.present? %>
-              <a href="<%= @indicator.source_url %>" class="text-surface-800 underline hover:text-surface-900" rel="noopener" target="_blank">phish-report/IOK</a>
+              <a href="<%= @indicator.source_url %>" class="link" rel="noopener" target="_blank">phish-report/IOK</a>
             <% else %>
-              <span class="text-surface-500">&mdash;</span>
+              <span class="text-secondary">&mdash;</span>
             <% end %>
           </dd>
         </div>
         <div class="flex justify-between gap-4">
-          <dt class="text-surface-500">Last synced</dt>
-          <dd class="text-surface-800">
+          <dt class="text-secondary">Last synced</dt>
+          <dd>
             <% if @indicator.synced_at %>
               <%= @indicator.synced_at.strftime("%b %d, %Y %H:%M") %>
             <% else %>
@@ -95,30 +95,30 @@
           </dd>
         </div>
         <div class="flex justify-between gap-4">
-          <dt class="text-surface-500">Digest</dt>
-          <dd class="text-surface-800 font-mono text-xs truncate max-w-[16rem]"><%= @indicator.content_digest %></dd>
+          <dt class="text-secondary">Digest</dt>
+          <dd class="font-mono text-xs truncate max-w-[16rem]"><%= @indicator.content_digest %></dd>
         </div>
       </dl>
     </div>
   </div>
 
   <% if @indicator.reference_urls.any? %>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <h2 class="text-xs font-medium text-surface-500 mb-3">References</h2>
+    <div class="panel p-4">
+      <h2 class="label-mono mb-3">References</h2>
       <ul class="space-y-1">
         <% @indicator.reference_urls.each do |url| %>
-          <li><a href="<%= url %>" class="text-sm text-surface-700 underline hover:text-surface-900 break-all" rel="noopener" target="_blank"><%= url %></a></li>
+          <li><a href="<%= url %>" class="text-sm underline hover:text-ink break-all" rel="noopener" target="_blank"><%= url %></a></li>
         <% end %>
       </ul>
     </div>
   <% end %>
 
-  <div class="bg-surface-100 rounded-lg p-5">
-    <h2 class="text-xs font-medium text-surface-500 mb-3">Detection</h2>
-    <p class="text-xs text-surface-500 mb-3">
+  <div class="panel p-4">
+    <h2 class="label-mono mb-3">Detection</h2>
+    <p class="text-xs text-secondary mb-3">
       Matched against the fetched page. See the
-      <a href="https://phish.report/docs/iok-rule-reference" class="underline hover:text-surface-700" rel="noopener" target="_blank">IOK rule reference</a>.
+      <a href="https://phish.report/docs/iok-rule-reference" class="underline hover:text-ink" rel="noopener" target="_blank">IOK rule reference</a>.
     </p>
-    <pre class="text-xs text-surface-800 font-mono bg-surface-200/50 rounded-md p-4 overflow-x-auto"><%= JSON.pretty_generate(@indicator.detection) %></pre>
+    <pre class="text-xs font-mono bg-nav p-4 overflow-x-auto"><%= JSON.pretty_generate(@indicator.detection) %></pre>
   </div>
 </div>

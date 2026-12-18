@@ -103,18 +103,18 @@ export default class extends Controller {
     const button = document.createElement("button")
     button.type = "button"
     button.className =
-      "w-full text-left px-3 py-2 bg-surface-200/50 rounded hover:bg-surface-300/50 transition-colors group focus:outline-none focus:ring-2 focus:ring-accent"
+      "w-full text-left px-3 py-2 bg-card border border-line hover:bg-nav group"
 
     const row = document.createElement("div")
     row.className = "flex items-center justify-between"
 
     const label = document.createElement("div")
-    label.className = "text-sm font-medium text-surface-800 group-hover:text-surface-900"
+    label.className = "font-medium text-ink"
     label.textContent = sub.label
     row.appendChild(label)
 
     const description = document.createElement("div")
-    description.className = "text-xs text-surface-500 mt-0.5"
+    description.className = "text-xs text-secondary mt-0.5"
     description.textContent = sub.description || ""
 
     button.append(row, description)

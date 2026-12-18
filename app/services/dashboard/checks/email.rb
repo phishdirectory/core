@@ -5,7 +5,7 @@ module Dashboard
     class Email < Base
       def model = Phish::Email
 
-      def heading = "Check Email"
+      def heading = "Check email"
       def subheading = "Analyze email addresses for fraud and abuse"
       def placeholder = "someone@example.com"
       def empty_hint = "We check reputation, deliverability and whether the address is disposable."

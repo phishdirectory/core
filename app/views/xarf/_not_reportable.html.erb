@@ -12,21 +12,21 @@
 <%= render "shared/card", title: "Your report", meta: result.value do %>
   <div class="p-5">
     <% if result.note.present? %>
-      <p class="text-xs text-surface-500 bg-surface-200/60 rounded-md px-3 py-2 mb-5"><%= result.note %></p>
+      <p class="text-xs text-secondary border border-dashed border-line-solid px-3 py-2 mb-5"><%= result.note %></p>
     <% end %>
 
-    <div class="border rounded-md p-4 <%= xarf_outcome_panel_class(result) %>">
-      <p class="text-sm font-medium text-surface-800"><%= xarf_outcome(result).heading %></p>
-      <p class="text-xs text-surface-600 mt-1">
+    <div class="border p-4 <%= xarf_outcome_panel_class(result) %>">
+      <p class="text-sm font-medium"><%= xarf_outcome(result).heading %></p>
+      <p class="text-xs mt-1">
         <%= result.message %>
       </p>
     </div>
 
     <% if result.status == :unknown %>
-      <p class="text-xs text-surface-500 mt-4">
+      <p class="text-xs text-secondary mt-4">
         A site can be live before any feed has caught it. If you are sure this is
         phishing, send the details to
-        <%= mail_to SiteIdentity::ABUSE_EMAIL, class: "text-accent hover:underline" %>
+        <%= mail_to SiteIdentity::ABUSE_EMAIL, class: "link" %>
         and we will look at it by hand.
       </p>
     <% end %>

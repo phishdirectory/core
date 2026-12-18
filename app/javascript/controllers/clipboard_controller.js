@@ -61,14 +61,12 @@ export default class extends Controller {
     this.originalLabel ??= button.textContent
 
     button.textContent = this.successLabelValue
-    button.classList.add("bg-success")
-    button.classList.remove("bg-surface-900")
+    button.classList.add("bg-bar-4", "text-ink")
 
     clearTimeout(this.resetTimeout)
     this.resetTimeout = setTimeout(() => {
       button.textContent = this.originalLabel
-      button.classList.remove("bg-success")
-      button.classList.add("bg-surface-900")
+      button.classList.remove("bg-bar-4", "text-ink")
     }, this.resetAfterValue)
   }
 

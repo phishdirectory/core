@@ -1,10 +1,9 @@
 <% items.each do |item| %>
   <% active = nav_active?(item) %>
-  <% active_classes = trusted ? "bg-amber-500/10 text-amber-600" : "bg-accent/10 text-accent" %>
   <%= link_to item[:path],
         "aria-current": (active ? "page" : nil),
-        class: "flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm font-medium transition-colors #{active ? active_classes : "text-surface-600 hover:bg-surface-100 hover:text-surface-800"}" do %>
-    <svg class="w-4 h-4 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="<%= item[:icon] %>"/></svg>
+        class: "flex items-center gap-2.5 px-3 py-[7px] #{active ? "bg-card text-ink shadow-[inset_2px_0_0_var(--color-brand)]" : "text-secondary hover:bg-card hover:text-ink"}" do %>
+    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="square" stroke-width="1.5" d="<%= item[:icon] %>"/></svg>
     <span><%= item[:label] %></span>
   <% end %>
 <% end %>

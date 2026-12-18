@@ -36,8 +36,8 @@ class SharedFlashTest < ActionView::TestCase
   end
 
   test "success and alert are styled differently" do
-    assert_match(/text-success/, render_flash(success: "Done"))
-    assert_match(/text-danger/, render_flash(alert: "Broken"))
+    assert_match(/bg-card/, render_flash(success: "Done"))
+    assert_match(/bg-ribbon/, render_flash(alert: "Broken"))
   end
 
   test "renders nothing when there is no message" do

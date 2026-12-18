@@ -210,11 +210,35 @@ scoring:
 - **Console Audits**: `/admin/console_audits`
 - **Health**: `/health` (OkComputer)
 
+## Design
+
+This project uses the Seamrail design from `~/dev/designs/seamrail`.
+
+- `DESIGN.md` at the repo root is the design. Read it before you change any UI.
+- Use its tokens by name. Do not add a colour, size, radius or font that it does not have.
+- When the design does not cover a case, follow its Overview and its Do's and Don'ts, then
+  say what you added.
+- To change the design, change `~/dev/designs/seamrail/project/` and copy `DESIGN.md` again.
+
+How this app applies it (`app/assets/tailwind/application.css`):
+
+- Light and dark themes follow `prefers-color-scheme`. Every colour is a `--sr-*` property, so a
+  class such as `bg-paper` or `text-ink` needs no `dark:` variant.
+- App pages use a compact type scale: Tailwind's `text-sm` is the 13px body and `text-2xl` the
+  25px page heading. Marketing sizes start at `text-3xl`.
+- Two project additions to the design: `text-secondary` (secondary text that passes 4.5:1 in
+  both themes, where Seamrail's `muted` does not at 13px), and red text in `ribbon` (light) or
+  `seafoam` (dark) through the `link` class and `text-ribbon`, because `brand` fails 4.5:1.
+- Status tones live in `ApplicationHelper::TONE_CLASSES`. Seamrail has no status colours, so a
+  badge always says its state in words. Only danger is red.
+- Component classes: `btn` (+ `btn-solid`, `btn-outline`, `btn-danger`, `btn-ghost`, `btn-sm`),
+  `field`, `panel`, `data-table`, `label-mono`, `link`, `tag`, `node-mark`.
+
 ## Code Style
 
 - Use `has_encrypted` for Lockbox (not Rails 8 `encrypts`)
 - Prefer Faraday for HTTP clients
 - Use AASM for state machines
 - Use Paper Trail for audit logging
-- Use Tailwind CSS for styling
+- Use Tailwind CSS for styling, with the Seamrail tokens above
 - Use Discard (`discard`/`undiscard`) for soft deletes

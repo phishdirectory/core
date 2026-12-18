@@ -5,7 +5,7 @@ module Dashboard
     class Phone < Base
       def model = Phish::PhoneNumber
 
-      def heading = "Check Phone Number"
+      def heading = "Check phone number"
       def subheading = "Analyze phone numbers for scam and fraud activity"
       def placeholder = "+1 415 555 1234"
       def empty_hint = "We check the number against reputation data for scam and fraud reports."

@@ -1,70 +1,70 @@
-<% content_for :title, "Scam Classifications" %>
+<% content_for :title, "Scam classifications" %>
 
-<header class="px-8 py-6 border-b border-surface-200/50 bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
+<header class="px-7 py-6 border-b border-line-solid">
   <div class="flex items-center gap-2 mb-1">
-    <h1 class="text-xl font-semibold text-surface-900">Scam Classifications</h1>
-    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-600 uppercase tracking-wide">
+    <h1 class="text-2xl font-medium tracking-tight">Scam classifications</h1>
+    <span class="tag inline-flex items-center gap-1">
       <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
         <path fill-rule="evenodd" d="M5 2a1 1 0 011 1v1h1a1 1 0 010 2H6v1a1 1 0 01-2 0V6H3a1 1 0 010-2h1V3a1 1 0 011-1zm0 10a1 1 0 011 1v1h1a1 1 0 110 2H6v1a1 1 0 11-2 0v-1H3a1 1 0 110-2h1v-1a1 1 0 011-1zM12 2a1 1 0 01.967.744L14.146 7.2 17.5 9.134a1 1 0 010 1.732l-3.354 1.935-1.18 4.455a1 1 0 01-1.933 0L9.854 12.8 6.5 10.866a1 1 0 010-1.732l3.354-1.935 1.18-4.455A1 1 0 0112 2z" clip-rule="evenodd"/>
       </svg>
-      Trusted User
+      Trusted user
     </span>
   </div>
-  <p class="text-sm text-surface-500">Help classify phishing and suspicious domains/URLs</p>
+  <p class="text-secondary">Help classify phishing and suspicious domains/URLs</p>
 </header>
 
-<div class="p-8">
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 uppercase tracking-wide mb-1">Domains Pending</div>
-      <div class="text-2xl font-semibold font-mono text-surface-900"><%= @stats[:total_domains_pending] %></div>
+<div class="p-7">
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="panel p-4">
+      <div class="label-mono mb-1">Domains pending</div>
+      <div class="text-2xl font-medium tabular-nums"><%= @stats[:total_domains_pending] %></div>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 uppercase tracking-wide mb-1">URLs Pending</div>
-      <div class="text-2xl font-semibold font-mono text-surface-900"><%= @stats[:total_urls_pending] %></div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1">URLs pending</div>
+      <div class="text-2xl font-medium tabular-nums"><%= @stats[:total_urls_pending] %></div>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 uppercase tracking-wide mb-1">My Today</div>
-      <div class="text-2xl font-semibold font-mono text-surface-900"><%= @stats[:my_classifications_today] %></div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1">My today</div>
+      <div class="text-2xl font-medium tabular-nums"><%= @stats[:my_classifications_today] %></div>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 uppercase tracking-wide mb-1">My Total</div>
-      <div class="text-2xl font-semibold font-mono text-surface-900"><%= @stats[:my_total_classifications] %></div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1">My total</div>
+      <div class="text-2xl font-medium tabular-nums"><%= @stats[:my_total_classifications] %></div>
     </div>
   </div>
 
-  <div class="bg-surface-100 rounded-lg overflow-hidden">
+  <div class="panel overflow-hidden">
     <% total_pending = @stats[:total_domains_pending] + @stats[:total_urls_pending] %>
     <% if @next_item && total_pending > 0 %>
       <% next_type = @next_item.is_a?(Phish::Domain) ? "domain" : "url" %>
       <div class="p-8 text-center">
-        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-surface-200/50 flex items-center justify-center">
-          <svg class="w-8 h-8 text-surface-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+        <div class="w-16 h-16 mx-auto mb-4 bg-silver flex items-center justify-center">
+          <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="square" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
           </svg>
         </div>
-        <h2 class="text-lg font-semibold text-surface-900 mb-2">Ready to classify</h2>
-        <p class="text-sm text-surface-500 mb-6 max-w-md mx-auto">
-          There <%= total_pending == 1 ? "is" : "are" %> <span class="font-semibold text-surface-700"><%= total_pending %></span> item<%= total_pending == 1 ? "" : "s" %> waiting to be classified.
+        <h2 class="text-lg font-medium mb-2">Ready to classify</h2>
+        <p class="text-secondary mb-6 max-w-md mx-auto">
+          There <%= total_pending == 1 ? "is" : "are" %> <span class="font-medium text-ink"><%= total_pending %></span> item<%= total_pending == 1 ? "" : "s" %> waiting to be classified.
           Help improve our phishing detection by categorizing scam types.
         </p>
         <%= link_to dashboard_classification_path(type: next_type, id: @next_item.public_id),
-            class: "inline-flex items-center gap-2 px-6 py-3 bg-surface-900 text-surface-0 text-sm font-medium rounded-lg hover:bg-surface-800 transition-colors" do %>
-          <span>Start Classifying</span>
+            class: "btn btn-solid" do %>
+          <span>Start classifying</span>
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+            <path stroke-linecap="square" stroke-width="1.5" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
           </svg>
         <% end %>
       </div>
     <% else %>
       <div class="p-8 text-center">
-        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-success/10 flex items-center justify-center">
-          <svg class="w-8 h-8 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        <div class="w-16 h-16 mx-auto mb-4 bg-silver flex items-center justify-center">
+          <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="square" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
           </svg>
         </div>
-        <h2 class="text-lg font-semibold text-surface-900 mb-2">All caught up!</h2>
-        <p class="text-sm text-surface-500 max-w-md mx-auto">
+        <h2 class="text-lg font-medium mb-2">All caught up</h2>
+        <p class="text-secondary max-w-md mx-auto">
           There are no items waiting for your classification right now.
           Check back later for new items to review.
         </p>
@@ -78,13 +78,13 @@
   <% if @queue.present? %>
     <div class="mt-6">
       <%= render "shared/card", title: "Next in the queue", meta: "#{@queue.size} shown" do %>
-        <ul class="divide-y divide-surface-200/50">
+        <ul class="divide-y divide-line">
           <% @queue.each do |item| %>
             <% item_type = item.is_a?(Phish::Domain) ? "domain" : "url" %>
             <li>
               <%= link_to dashboard_classification_path(type: item_type, id: item.public_id),
-                    class: "flex items-center justify-between gap-4 px-5 py-3 hover:bg-surface-200/40 transition-colors" do %>
-                <span class="font-mono text-sm text-surface-800 truncate">
+                    class: "flex items-center justify-between gap-4 px-4 py-3 hover:bg-nav" do %>
+                <span class="font-mono truncate">
                   <%= item_type == "domain" ? item.domain : item.url %>
                 </span>
                 <span class="flex items-center gap-2 shrink-0">
@@ -106,16 +106,16 @@
   <div class="mt-6">
     <%= render "shared/card", title: "Your recent classifications" do %>
       <% if @my_recent_classifications.present? %>
-        <ul class="divide-y divide-surface-200/50">
+        <ul class="divide-y divide-line">
           <% @my_recent_classifications.each do |classification| %>
-            <li class="flex items-center justify-between gap-4 px-5 py-3">
-              <span class="font-mono text-sm text-surface-800 truncate">
+            <li class="flex items-center justify-between gap-4 px-4 py-3">
+              <span class="font-mono truncate">
                 <% target = classification.classifiable %>
                 <%= target.is_a?(Phish::Domain) ? target.domain : target&.url %>
               </span>
               <span class="flex items-center gap-3 shrink-0">
                 <%= render "shared/badge", label: classification.category_name, tone: :accent %>
-                <span class="text-xs text-surface-500 whitespace-nowrap">
+                <span class="text-xs text-secondary whitespace-nowrap">
                   <%= time_ago_in_words(classification.created_at) %> ago
                 </span>
               </span>

@@ -1,5 +1,5 @@
 <%#
-  A status pill. Colours come from ApplicationHelper::TONE_CLASSES.
+  A status tag. Colours come from ApplicationHelper::TONE_CLASSES.
 
   Accepts:
     label: text to show
@@ -7,5 +7,5 @@
     size:  :sm (default) | :lg
     mono:  monospace text (default false)
 %>
-<% size_classes = local_assigns[:size] == :lg ? "px-3 py-1.5 rounded-md text-sm" : "px-2 py-0.5 rounded text-xs" %>
-<span class="inline-flex items-center font-medium <%= "font-mono" if local_assigns[:mono] %> <%= size_classes %> <%= tone_classes(tone) %>"><%= label %></span>
+<% size_classes = local_assigns[:size] == :lg ? "px-2.5 py-1 text-sm" : "px-2 py-px text-xs" %>
+<span class="inline-flex items-center font-medium whitespace-nowrap <%= "font-mono" if local_assigns[:mono] %> <%= size_classes %> <%= tone_classes(tone) %>"><%= label %></span>

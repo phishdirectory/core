@@ -1,40 +1,40 @@
 <% content_for :title, "Endpoints" %>
 
-<div class="prose prose-invert max-w-none">
-  <h1 class="text-4xl font-bold text-slate-100 mb-4">API Endpoints</h1>
-  <p class="text-xl text-slate-400 mb-8">
+<div>
+  <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">API endpoints</h1>
+  <p class="text-lg text-secondary mb-8 font-light">
     Complete reference for all available API endpoints.
   </p>
 
-  <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-4 not-prose mb-8">
-    <div class="font-semibold text-slate-100 mb-1">Base URL</div>
-    <code class="text-cyan-accent">https://phish.directory/api</code>
+  <div class="panel p-4 mb-8">
+    <div class="font-medium mb-1">Base URL</div>
+    <code class="text-ink font-medium">https://phish.directory/api</code>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Domain Endpoints</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">Domain endpoints</h2>
 
-  <div class="not-prose space-y-4 mb-8">
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+  <div class="space-y-4 mb-8">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <span class="px-2 py-1 bg-blue-500/15 text-blue-500 rounded font-mono text-xs font-semibold">POST</span>
-        <code class="text-slate-100 font-mono">/v1/domain/check</code>
+        <%= http_method_badge("GET") %>
+        <%= http_method_badge("POST") %>
+        <code class="font-mono">/v1/domain/check</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Check a single domain for phishing threats.</p>
+      <p class="text-secondary text-sm mb-4">Check a single domain for phishing threats.</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parameters</div>
-      <table class="w-full text-sm mb-4">
-        <tr class="border-b border-slate-700/20">
-          <td class="py-2 pr-4"><code class="text-cyan-accent">domain</code></td>
-          <td class="py-2 pr-4 text-slate-500">string</td>
-          <td class="py-2 pr-4"><span class="text-red-400 text-xs">required</span></td>
-          <td class="py-2 text-slate-400">The domain to check (e.g., example.com)</td>
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">domain</code></td>
+          <td>string</td>
+          <td><span class="text-ribbon text-xs">required</span></td>
+          <td>The domain to check (e.g., example.com)</td>
         </tr>
       </table>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Example Response</div>
-      <div class="bg-pd-tertiary rounded-lg p-4 font-mono text-sm">
-<pre class="text-slate-100">{
+      <div class="label-mono mb-2">Example Response</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
+<pre>{
   "domain": "example.com",
   "verdict": "clean",
   "confidence": 0.98,
@@ -44,34 +44,34 @@
       </div>
     </div>
 
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <span class="px-2 py-1 bg-blue-500/15 text-blue-500 rounded font-mono text-xs font-semibold">POST</span>
-        <code class="text-slate-100 font-mono">/v1/domain/bulk</code>
+        <%= http_method_badge("GET") %>
+        <%= http_method_badge("POST") %>
+        <code class="font-mono">/v1/domain/bulk</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Check multiple domains in a single request (max 100).</p>
+      <p class="text-secondary text-sm mb-4">Check multiple domains in a single request (max 100).</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parameters</div>
-      <table class="w-full text-sm mb-4">
-        <tr class="border-b border-slate-700/20">
-          <td class="py-2 pr-4"><code class="text-cyan-accent">domains</code></td>
-          <td class="py-2 pr-4 text-slate-500">array</td>
-          <td class="py-2 pr-4"><span class="text-red-400 text-xs">required</span></td>
-          <td class="py-2 text-slate-400">Array of domains to check (max 100)</td>
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">domains</code></td>
+          <td>array</td>
+          <td><span class="text-ribbon text-xs">required</span></td>
+          <td>Array of domains to check (max 100)</td>
         </tr>
       </table>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Example Request</div>
-      <div class="bg-pd-tertiary rounded-lg p-4 font-mono text-sm mb-4">
-<pre class="text-slate-100">{
+      <div class="label-mono mb-2">Example Request</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-4">
+<pre>{
   "domains": ["example.com", "suspicious.net"]
 }</pre>
       </div>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Example Response</div>
-      <div class="bg-pd-tertiary rounded-lg p-4 font-mono text-sm">
-<pre class="text-slate-100">{
+      <div class="label-mono mb-2">Example Response</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
+<pre>{
   "results": [
     {
       "domain": "example.com",
@@ -89,30 +89,30 @@
     </div>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">URL Endpoints</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">URL endpoints</h2>
 
-  <div class="not-prose space-y-4 mb-8">
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+  <div class="space-y-4 mb-8">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <span class="px-2 py-1 bg-blue-500/15 text-blue-500 rounded font-mono text-xs font-semibold">POST</span>
-        <code class="text-slate-100 font-mono">/v1/url/check</code>
+        <%= http_method_badge("GET") %>
+        <%= http_method_badge("POST") %>
+        <code class="font-mono">/v1/url/check</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Check a single URL for phishing threats.</p>
+      <p class="text-secondary text-sm mb-4">Check a single URL for phishing threats.</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parameters</div>
-      <table class="w-full text-sm mb-4">
-        <tr class="border-b border-slate-700/20">
-          <td class="py-2 pr-4"><code class="text-cyan-accent">url</code></td>
-          <td class="py-2 pr-4 text-slate-500">string</td>
-          <td class="py-2 pr-4"><span class="text-red-400 text-xs">required</span></td>
-          <td class="py-2 text-slate-400">The full URL to check</td>
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">url</code></td>
+          <td>string</td>
+          <td><span class="text-ribbon text-xs">required</span></td>
+          <td>The full URL to check</td>
         </tr>
       </table>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Example Response</div>
-      <div class="bg-pd-tertiary rounded-lg p-4 font-mono text-sm">
-<pre class="text-slate-100">{
+      <div class="label-mono mb-2">Example Response</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
+<pre>{
   "url": "https://example.com/login",
   "verdict": "clean",
   "confidence": 0.97,
@@ -124,50 +124,50 @@
       </div>
     </div>
 
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <span class="px-2 py-1 bg-blue-500/15 text-blue-500 rounded font-mono text-xs font-semibold">POST</span>
-        <code class="text-slate-100 font-mono">/v1/url/bulk</code>
+        <%= http_method_badge("GET") %>
+        <%= http_method_badge("POST") %>
+        <code class="font-mono">/v1/url/bulk</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Check multiple URLs in a single request (max 100).</p>
+      <p class="text-secondary text-sm mb-4">Check multiple URLs in a single request (max 100).</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parameters</div>
-      <table class="w-full text-sm mb-4">
-        <tr class="border-b border-slate-700/20">
-          <td class="py-2 pr-4"><code class="text-cyan-accent">urls</code></td>
-          <td class="py-2 pr-4 text-slate-500">array</td>
-          <td class="py-2 pr-4"><span class="text-red-400 text-xs">required</span></td>
-          <td class="py-2 text-slate-400">Array of URLs to check (max 100)</td>
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">urls</code></td>
+          <td>array</td>
+          <td><span class="text-ribbon text-xs">required</span></td>
+          <td>Array of URLs to check (max 100)</td>
         </tr>
       </table>
     </div>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Phone Number Endpoints</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">Phone number endpoints</h2>
 
-  <div class="not-prose space-y-4 mb-8">
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+  <div class="space-y-4 mb-8">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <span class="px-2 py-1 bg-blue-500/15 text-blue-500 rounded font-mono text-xs font-semibold">POST</span>
-        <code class="text-slate-100 font-mono">/v1/phone/check</code>
+        <%= http_method_badge("GET") %>
+        <%= http_method_badge("POST") %>
+        <code class="font-mono">/v1/phone/check</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Check a single phone number for scam or fraud activity.</p>
+      <p class="text-secondary text-sm mb-4">Check a single phone number for scam or fraud activity.</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parameters</div>
-      <table class="w-full text-sm mb-4">
-        <tr class="border-b border-slate-700/20">
-          <td class="py-2 pr-4"><code class="text-cyan-accent">phone</code></td>
-          <td class="py-2 pr-4 text-slate-500">string</td>
-          <td class="py-2 pr-4"><span class="text-red-400 text-xs">required</span></td>
-          <td class="py-2 text-slate-400">Phone number in E.164 format (e.g., +14155551234)</td>
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">phone</code></td>
+          <td>string</td>
+          <td><span class="text-ribbon text-xs">required</span></td>
+          <td>Phone number in E.164 format (e.g., +14155551234)</td>
         </tr>
       </table>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Example Response</div>
-      <div class="bg-pd-tertiary rounded-lg p-4 font-mono text-sm">
-<pre class="text-slate-100">{
+      <div class="label-mono mb-2">Example Response</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
+<pre>{
   "id": "phn_4k8xJm2pN9qW",
   "phone_number": "+14155551234",
   "verdict": "clean",
@@ -181,50 +181,50 @@
       </div>
     </div>
 
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <span class="px-2 py-1 bg-blue-500/15 text-blue-500 rounded font-mono text-xs font-semibold">POST</span>
-        <code class="text-slate-100 font-mono">/v1/phone/bulk</code>
+        <%= http_method_badge("GET") %>
+        <%= http_method_badge("POST") %>
+        <code class="font-mono">/v1/phone/bulk</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Check multiple phone numbers in a single request (max 100).</p>
+      <p class="text-secondary text-sm mb-4">Check multiple phone numbers in a single request (max 100).</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parameters</div>
-      <table class="w-full text-sm mb-4">
-        <tr class="border-b border-slate-700/20">
-          <td class="py-2 pr-4"><code class="text-cyan-accent">phones</code></td>
-          <td class="py-2 pr-4 text-slate-500">array</td>
-          <td class="py-2 pr-4"><span class="text-red-400 text-xs">required</span></td>
-          <td class="py-2 text-slate-400">Array of phone numbers in E.164 format (max 100)</td>
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">phones</code></td>
+          <td>array</td>
+          <td><span class="text-ribbon text-xs">required</span></td>
+          <td>Array of phone numbers in E.164 format (max 100)</td>
         </tr>
       </table>
     </div>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Email Endpoints</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">Email endpoints</h2>
 
-  <div class="not-prose space-y-4 mb-8">
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+  <div class="space-y-4 mb-8">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <span class="px-2 py-1 bg-blue-500/15 text-blue-500 rounded font-mono text-xs font-semibold">POST</span>
-        <code class="text-slate-100 font-mono">/v1/email/check</code>
+        <%= http_method_badge("GET") %>
+        <%= http_method_badge("POST") %>
+        <code class="font-mono">/v1/email/check</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Check a single email address for fraud or disposable services.</p>
+      <p class="text-secondary text-sm mb-4">Check a single email address for fraud or disposable services.</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parameters</div>
-      <table class="w-full text-sm mb-4">
-        <tr class="border-b border-slate-700/20">
-          <td class="py-2 pr-4"><code class="text-cyan-accent">email</code></td>
-          <td class="py-2 pr-4 text-slate-500">string</td>
-          <td class="py-2 pr-4"><span class="text-red-400 text-xs">required</span></td>
-          <td class="py-2 text-slate-400">The email address to check</td>
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">email</code></td>
+          <td>string</td>
+          <td><span class="text-ribbon text-xs">required</span></td>
+          <td>The email address to check</td>
         </tr>
       </table>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Example Response</div>
-      <div class="bg-pd-tertiary rounded-lg p-4 font-mono text-sm">
-<pre class="text-slate-100">{
+      <div class="label-mono mb-2">Example Response</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
+<pre>{
   "id": "eml_4k8xJm2pN9qW",
   "email": "user@example.com",
   "domain": "example.com",
@@ -241,39 +241,39 @@
       </div>
     </div>
 
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <span class="px-2 py-1 bg-blue-500/15 text-blue-500 rounded font-mono text-xs font-semibold">POST</span>
-        <code class="text-slate-100 font-mono">/v1/email/bulk</code>
+        <%= http_method_badge("GET") %>
+        <%= http_method_badge("POST") %>
+        <code class="font-mono">/v1/email/bulk</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Check multiple email addresses in a single request (max 100).</p>
+      <p class="text-secondary text-sm mb-4">Check multiple email addresses in a single request (max 100).</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parameters</div>
-      <table class="w-full text-sm mb-4">
-        <tr class="border-b border-slate-700/20">
-          <td class="py-2 pr-4"><code class="text-cyan-accent">emails</code></td>
-          <td class="py-2 pr-4 text-slate-500">array</td>
-          <td class="py-2 pr-4"><span class="text-red-400 text-xs">required</span></td>
-          <td class="py-2 text-slate-400">Array of email addresses to check (max 100)</td>
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">emails</code></td>
+          <td>array</td>
+          <td><span class="text-ribbon text-xs">required</span></td>
+          <td>Array of email addresses to check (max 100)</td>
         </tr>
       </table>
     </div>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">User Endpoints</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">User endpoints</h2>
 
-  <div class="not-prose space-y-4 mb-8">
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+  <div class="space-y-4 mb-8">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <code class="text-slate-100 font-mono">/v1/user/me</code>
+        <%= http_method_badge("GET") %>
+        <code class="font-mono">/v1/user/me</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Get current user information.</p>
+      <p class="text-secondary text-sm mb-4">Get current user information.</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Example Response</div>
-      <div class="bg-pd-tertiary rounded-lg p-4 font-mono text-sm">
-<pre class="text-slate-100">{
+      <div class="label-mono mb-2">Example Response</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
+<pre>{
   "id": "uuid",
   "email": "user@example.com",
   "name": "John Doe",
@@ -283,38 +283,38 @@
       </div>
     </div>
 
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-amber-500/15 text-amber-500 rounded font-mono text-xs font-semibold">PUT</span>
-        <code class="text-slate-100 font-mono">/v1/user/me</code>
+        <%= http_method_badge("PUT") %>
+        <code class="font-mono">/v1/user/me</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Update current user profile.</p>
+      <p class="text-secondary text-sm mb-4">Update current user profile.</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parameters</div>
-      <table class="w-full text-sm">
-        <tr class="border-b border-slate-700/20">
-          <td class="py-2 pr-4"><code class="text-cyan-accent">name</code></td>
-          <td class="py-2 pr-4 text-slate-500">string</td>
-          <td class="py-2 pr-4"><span class="text-slate-500 text-xs">optional</span></td>
-          <td class="py-2 text-slate-400">Display name</td>
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">name</code></td>
+          <td>string</td>
+          <td><span class="text-secondary text-xs">optional</span></td>
+          <td>Display name</td>
         </tr>
       </table>
     </div>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Health Endpoint</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">Health endpoint</h2>
 
-  <div class="not-prose space-y-4 mb-8">
-    <div class="bg-pd-secondary border border-slate-700/20 rounded-xl p-5">
+  <div class="space-y-4 mb-8">
+    <div class="panel p-5">
       <div class="flex items-center gap-3 mb-3">
-        <span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs font-semibold">GET</span>
-        <code class="text-slate-100 font-mono">/v1/health</code>
+        <%= http_method_badge("GET") %>
+        <code class="font-mono">/v1/health</code>
       </div>
-      <p class="text-slate-400 text-sm mb-4">Health check endpoint. No authentication required.</p>
+      <p class="text-secondary text-sm mb-4">Health check endpoint. No authentication required.</p>
 
-      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Example Response</div>
-      <div class="bg-pd-tertiary rounded-lg p-4 font-mono text-sm">
-<pre class="text-slate-100">{
+      <div class="label-mono mb-2">Example Response</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
+<pre>{
   "status": "ok",
   "timestamp": "2024-01-15T10:30:00Z"
 }</pre>
@@ -322,10 +322,10 @@
     </div>
   </div>
 
-  <div class="bg-pd-secondary border border-cyan-accent/30 rounded-xl p-6 not-prose">
-    <h4 class="font-semibold text-slate-100 mb-2">Interactive API Documentation</h4>
-    <p class="text-sm text-slate-400 mb-4">Try out the API endpoints directly in your browser with our Swagger UI.</p>
-    <a href="/docs/api" class="px-4 py-2 bg-cyan-accent text-pd-primary font-semibold rounded-xl text-sm hover:shadow-[0_0_20px_rgba(63,196,224,0.4)] transition-all inline-block">
+  <div class="panel border-line-solid p-6">
+    <h4 class="font-medium mb-2">Interactive API Documentation</h4>
+    <p class="text-sm text-secondary mb-4">Try out the API endpoints directly in your browser with our Swagger UI.</p>
+    <a href="/docs/api" class="btn btn-solid">
       Open API Explorer →
     </a>
   </div>

@@ -49,26 +49,26 @@ module NavigationHelper
       { title: "Overview", items: [
         nav_item("Dashboard", dashboard_root_path, :home, "home main", controller: "dashboard/dashboard"),
         # All four lookups share one controller, so the type tells them apart.
-        nav_item("Check Domain", dashboard_domain_check_path, :search, "scan phishing verify check domain",
+        nav_item("Check domain", dashboard_domain_check_path, :search, "scan phishing verify check domain",
                  controller: "dashboard/checks", match: { type: "domain" }),
         nav_item("Check URL", dashboard_url_check_path, :link, "scan phishing verify check url link",
                  controller: "dashboard/checks", match: { type: "url" }),
-        nav_item("Check Phone", dashboard_phone_check_path, :phone, "scan scam verify check phone number",
+        nav_item("Check phone", dashboard_phone_check_path, :phone, "scan scam verify check phone number",
                  controller: "dashboard/checks", match: { type: "phone" }),
-        nav_item("Check Email", dashboard_email_check_path, :email, "scan fraud verify check email address",
+        nav_item("Check email", dashboard_email_check_path, :email, "scan fraud verify check email address",
                  controller: "dashboard/checks", match: { type: "email" })
       ] }
     ]
 
     if current_user&.trusted?
-      sections << { title: "Trusted User", role: :trusted, items: [
+      sections << { title: "Trusted user", role: :trusted, items: [
         nav_item("Classifications", dashboard_classifications_path, :clipboard, "classify scam category vote",
                  controller: "dashboard/classifications")
       ] }
     end
 
     sections << { title: "Developer", items: [
-      nav_item("API Keys", dashboard_api_keys_path, :key, "keys tokens auth", controller: "dashboard/api_keys"),
+      nav_item("API keys", dashboard_api_keys_path, :key, "keys tokens auth", controller: "dashboard/api_keys"),
       nav_item("Documentation", docs_path, :book, "api reference help")
     ] }
     sections << { title: "Account", items: [
@@ -77,7 +77,7 @@ module NavigationHelper
     ] }
 
     if current_user&.admin?
-      sections << { title: "Admin", items: [ nav_item("Admin Panel", admin_root_path, :gear, "admin panel") ] }
+      sections << { title: "Admin", items: [ nav_item("Admin panel", admin_root_path, :gear, "admin panel") ] }
     end
 
     sections
@@ -86,47 +86,47 @@ module NavigationHelper
   def admin_navigation
     [
       { title: "Overview", items: [
-        nav_item("Admin Home", admin_root_path, :home, "admin panel", controller: "admin/dashboard")
+        nav_item("Admin home", admin_root_path, :home, "admin panel", controller: "admin/dashboard")
       ] },
       { title: "Management", key: "management", items: [
         nav_item("Users", admin_users_path, :users, "users accounts", controller: "admin/users"),
         nav_item("Services", admin_services_path, :services, "services api clients", controller: "admin/services")
       ] },
-      { title: "Phishing Data", key: "phishing", collapsed: true, items: [
+      { title: "Phishing data", key: "phishing", collapsed: true, items: [
         nav_item("Domains", admin_domains_path, :domains, "domains phishing", controller: "admin/phish_domains"),
         nav_item("URLs", admin_urls_path, :urls, "urls phishing links", controller: "admin/phish_urls"),
-        nav_item("Phone Numbers", admin_phone_numbers_path, :phone, "phone numbers scam",
+        nav_item("Phone numbers", admin_phone_numbers_path, :phone, "phone numbers scam",
                  controller: "admin/phish_phone_numbers"),
         nav_item("Emails", admin_emails_path, :email, "emails fraud", controller: "admin/phish_emails"),
         nav_item("Verdicts", admin_verdicts_path, :verdicts, "verdicts classifications confidence",
                  controller: "admin/verdicts"),
         nav_item("Protected", admin_protections_path, :protected, "protected whitelist safe",
                  controller: "admin/protections"),
-        nav_item("IOK Indicators", admin_iok_indicators_path, :iok, "iok rules phishing kits fingerprints",
+        nav_item("IOK indicators", admin_iok_indicators_path, :iok, "iok rules phishing kits fingerprints",
                  controller: "admin/iok_indicators")
       ] },
       { title: "Monitoring", key: "monitoring", items: [
-        nav_item("API Requests", admin_api_requests_path, :api_requests, "api requests logs debug",
+        nav_item("API requests", admin_api_requests_path, :api_requests, "api requests logs debug",
                  controller: "admin/api_requests"),
-        nav_item("Webhook Deliveries", admin_webhook_deliveries_path, :webhooks, "webhooks deliveries retry",
+        nav_item("Webhook deliveries", admin_webhook_deliveries_path, :webhooks, "webhooks deliveries retry",
                  controller: "admin/webhook_deliveries")
       ] },
       { title: "Reporting", key: "reporting", items: [
-        nav_item("Abuse Contacts", admin_report_abuse_contacts_path, :abuse_contacts,
+        nav_item("Abuse contacts", admin_report_abuse_contacts_path, :abuse_contacts,
                  "abuse contacts registrar hosting report", controller: "admin/report/abuse_contacts"),
-        nav_item("Report Cases", admin_report_cases_path, :report_cases, "cases reports submissions takedown",
+        nav_item("Report cases", admin_report_cases_path, :report_cases, "cases reports submissions takedown",
                  controller: "admin/report/cases")
       ] },
       { title: "Tools", key: "tools", collapsed: true, items: [
-        nav_item("Feature Flags", "/admin/flipper", :flags, "flags features toggle",
+        nav_item("Feature flags", "/admin/flipper", :flags, "flags features toggle",
                  description: "Manage Flipper feature toggles"),
-        nav_item("Background Jobs", "/admin/jobs", :jobs, "jobs queue workers",
+        nav_item("Background jobs", "/admin/jobs", :jobs, "jobs queue workers",
                  description: "Monitor Solid Queue jobs"),
         nav_item("Analytics", "/admin/blazer", :analytics, "analytics sql queries blazer",
                  description: "Run SQL queries and view dashboards"),
-        nav_item("Console Audits", "/admin/console_audits", :audits, "console logs audit",
+        nav_item("Console audits", "/admin/console_audits", :audits, "console logs audit",
                  description: "Review Rails console activity"),
-        nav_item("Database Monitor", "/admin/pghero", :database, "database postgres pghero")
+        nav_item("Database monitor", "/admin/pghero", :database, "database postgres pghero")
       ] }
     ]
   end

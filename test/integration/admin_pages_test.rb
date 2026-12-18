@@ -85,17 +85,17 @@ class AdminPagesTest < ActionDispatch::IntegrationTest
 
   test "the domain page shows the X-ARF card and the email page does not" do
     get admin_domain_path(@records[:domain])
-    assert_select "h2", text: "X-ARF Report"
+    assert_select "h2", text: "X-ARF report"
 
     get admin_email_path(@records[:email])
-    assert_select "h2", text: "X-ARF Report", count: 0
-    assert_select "h2", text: "Email Attributes"
+    assert_select "h2", text: "X-ARF report", count: 0
+    assert_select "h2", text: "Email attributes"
   end
 
   test "the URL page shows the full URL and its parts" do
     get admin_url_path(@records[:url])
 
-    assert_select "h1", text: "URL Details"
+    assert_select "h1", text: "URL details"
     assert_match "a=1", response.body
     assert_select "h2", text: "URL Parts"
   end

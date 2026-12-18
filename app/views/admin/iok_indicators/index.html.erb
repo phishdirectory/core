@@ -1,75 +1,75 @@
-<% content_for :title, "IOK Indicators" %>
+<% content_for :title, "IOK indicators" %>
 
 <%= render "admin/shared/index_header",
-      title: "IOK Indicators",
+      title: "IOK indicators",
       subtitle: capture {
         concat "Phishing kit fingerprints from "
-        concat link_to("phish-report/IOK", "https://github.com/phish-report/IOK", class: "underline hover:text-surface-700", rel: "noopener", target: "_blank")
+        concat link_to("phish-report/IOK", "https://github.com/phish-report/IOK", class: "link", rel: "noopener", target: "_blank")
         concat " · synced #{time_ago_in_words(@last_synced_at)} ago" if @last_synced_at
       },
       counts: [
         { label: "enabled", count: @enabled_count, tone: :success },
         { label: "disabled", count: @disabled_count, tone: :neutral }
       ],
-      actions: button_to("Sync Now", sync_admin_iok_indicators_path, method: :post, class: "ml-4 px-4 py-2.5 text-sm font-medium text-surface-0 bg-surface-900 rounded-md hover:bg-surface-800 transition-colors cursor-pointer") %>
+      actions: button_to("Sync now", sync_admin_iok_indicators_path, method: :post, class: "btn btn-solid ml-4 cursor-pointer") %>
 
-<div class="p-8">
+<div class="p-7">
   <%= form_with url: admin_iok_indicators_path, method: :get, class: "flex items-center gap-2 mb-6" do |form| %>
-    <%= form.text_field :q, value: @query, placeholder: "Search by title or slug", class: "flex-1 max-w-md px-3 py-2 text-sm bg-surface-100 border border-surface-200/50 rounded-md text-surface-800 placeholder:text-surface-500" %>
+    <%= form.text_field :q, value: @query, placeholder: "Search by title or slug", class: "field max-w-md" %>
     <%= form.hidden_field :tag, value: @tag %>
-    <%= form.submit "Search", class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
+    <%= form.submit "Search", class: "btn btn-outline cursor-pointer" %>
     <% if @query.present? || @tag.present? %>
-      <%= link_to "Clear", admin_iok_indicators_path, class: "px-4 py-2 text-sm font-medium text-surface-600 hover:text-surface-900 transition-colors" %>
+      <%= link_to "Clear", admin_iok_indicators_path, class: "btn btn-ghost" %>
     <% end %>
   <% end %>
 
   <% if @indicators.any? %>
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
+    <div class="panel overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Indicator</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Tags</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Status</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Synced</th>
-              <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+            <tr>
+              <th>Indicator</th>
+              <th>Tags</th>
+              <th>Status</th>
+              <th>Synced</th>
+              <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @indicators.each do |indicator| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                <td class="px-5 py-3">
+              <tr>
+                <td>
                   <div class="flex items-center gap-2">
-                    <span class="text-sm text-surface-800"><%= indicator.title %></span>
+                    <span class="text-sm"><%= indicator.title %></span>
                     <% unless indicator.source == "upstream" %>
                       <%= render "shared/badge", label: "local", tone: :accent %>
                     <% end %>
                   </div>
-                  <code class="text-xs text-surface-500 font-mono"><%= indicator.slug %></code>
+                  <code class="text-xs text-secondary font-mono"><%= indicator.slug %></code>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <div class="flex flex-wrap gap-1">
                     <% indicator.tags.first(4).each do |tag| %>
-                      <%= link_to tag, admin_iok_indicators_path(tag: tag), class: "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium hover:bg-info/20 transition-colors #{tone_classes(:info)}" %>
+                      <%= link_to tag, admin_iok_indicators_path(tag: tag), class: "inline-flex items-center px-2 py-0.5 text-xs font-medium #{tone_classes(:info)}" %>
                     <% end %>
                   </div>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <div class="flex items-center gap-2">
                     <%= iok_enabled_badge(indicator) %>
                     <%= iok_severity_badge(indicator.effective_severity) %>
                   </div>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <% if indicator.synced_at %>
                     <%= indicator.synced_at.strftime("%b %d, %Y") %>
                   <% else %>
                     &mdash;
                   <% end %>
                 </td>
-                <td class="px-5 py-3 text-right">
-                  <%= link_to "View", admin_iok_indicator_path(indicator), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
+                <td class="text-right">
+                  <%= link_to "View", admin_iok_indicator_path(indicator), class: "btn btn-outline btn-sm" %>
                 </td>
               </tr>
             <% end %>
@@ -80,11 +80,11 @@
 
     <div class="mt-6"><%= render "shared/pagination", collection: @indicators %></div>
   <% else %>
-    <div class="bg-surface-100 rounded-lg py-2">
+    <div class="panel py-2">
       <%= render "shared/empty_state", title: "No indicators",
             subtitle: "Run a sync to pull the rule corpus from phish-report/IOK" %>
       <div class="pb-8 text-center">
-        <%= button_to "Sync Now", sync_admin_iok_indicators_path, method: :post, class: "px-5 py-2.5 bg-surface-900 text-surface-0 font-medium text-sm rounded-md hover:bg-surface-800 transition-colors cursor-pointer" %>
+        <%= button_to "Sync now", sync_admin_iok_indicators_path, method: :post, class: "btn btn-solid cursor-pointer" %>
       </div>
     </div>
   <% end %>

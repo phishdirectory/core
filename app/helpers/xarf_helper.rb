@@ -17,9 +17,9 @@ module XarfHelper
   DEFAULT_OUTCOME = Outcome.new(tone: :warning, heading: "We cannot check that")
 
   PANEL_CLASSES = {
-    warning: "bg-warning/10 border-warning/30",
-    success: "bg-success/10 border-success/30",
-    info: "bg-info/10 border-info/30"
+    warning: "bg-agent-yellow text-ink-solid border-line",
+    success: "bg-card border-line",
+    info: "bg-card border-line"
   }.freeze
 
   def xarf_outcome(result)

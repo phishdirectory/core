@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,7 +13,7 @@
   <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
   <%= javascript_importmap_tags %>
 </head>
-<body class="bg-surface-0 text-surface-800 font-sans min-h-screen antialiased">
+<body class="bg-paper text-ink font-sans min-h-screen">
   <%= render "shared/flash", fixed: true %>
 
   <%= yield %>

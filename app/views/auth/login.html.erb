@@ -1,57 +1,50 @@
 <% content_for :title, "Sign in" %>
 
-<div class="min-h-screen flex items-center justify-center p-6 bg-surface-0 relative overflow-hidden">
-  <%# Background layers %>
-  <div class="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-    <%= image_tag "bg.jpg", class: "absolute inset-0 w-full h-full object-cover opacity-40" %>
-    <div class="absolute inset-0 bg-gradient-to-b from-surface-0/50 via-surface-0/60 to-surface-0"></div>
-  </div>
-
-  <div class="relative z-10 w-full max-w-sm" id="login-container">
+<div class="min-h-screen flex items-center justify-center p-6">
+  <div class="w-full max-w-sm" id="login-container">
     <%# Header %>
     <div class="text-center mb-8">
-      <a href="<%= root_path %>" class="inline-flex items-center gap-2.5 text-surface-900 font-semibold text-base mb-6">
-        <%= image_tag "phish-logo.png", alt: "phish.directory", class: "w-9 h-9 rounded-lg shadow-[0_0_15px_rgba(34,211,238,0.25)]" %>
-        <span>phish.directory</span>
+      <a href="<%= root_path %>" class="inline-flex items-center gap-2.5 text-ink text-xl font-semibold tracking-[-0.05em] mb-6">
+        <span class="node-mark"></span>phish.directory
       </a>
-      <h1 class="text-2xl font-semibold text-surface-900 mb-1">Welcome back</h1>
-      <p class="text-surface-500 text-sm">Sign in to your account</p>
+      <h1 class="text-2xl font-medium tracking-tight mb-1">Welcome back</h1>
+      <p class="text-secondary text-sm">Sign in to your account</p>
     </div>
 
     <%# Card %>
-    <div class="bg-surface-100 rounded-lg p-6">
+    <div class="panel p-6">
       <%# Toggle buttons %>
-      <div class="flex rounded-md bg-surface-200 p-1 mb-5">
+      <div class="flex border border-line-solid bg-nav p-1 gap-1 mb-5">
         <button type="button" id="magic-btn" onclick="showMagicForm()"
-          class="flex-1 py-2 text-xs font-medium rounded transition-colors bg-surface-0 text-surface-900 shadow-sm">
-          Magic Link
+          class="flex-1 py-2 text-xs font-medium bg-solid text-on-solid">
+          Magic link
         </button>
         <button type="button" id="password-btn" onclick="showPasswordForm()"
-          class="flex-1 py-2 text-xs font-medium rounded transition-colors text-surface-500 hover:text-surface-700">
+          class="flex-1 py-2 text-xs font-medium text-secondary hover:text-ink">
           Password
         </button>
       </div>
 
       <%# Magic Link Form %>
       <div id="magic-form">
-        <div class="bg-accent/5 rounded-md p-3 mb-5">
-          <p class="text-xs text-surface-600 leading-relaxed">
-            <span class="font-medium text-accent">Passwordless login</span> - We'll send a secure link to your email.
+        <div class="border border-dashed border-line-solid p-3 mb-5">
+          <p class="text-xs text-secondary">
+            <span class="font-medium text-ink">Passwordless login</span> - We'll send a secure link to your email.
           </p>
         </div>
 
         <%= form_with url: login_path, method: :post do |f| %>
           <div class="mb-4">
-            <label for="email" class="block text-xs font-medium text-surface-600 mb-1.5">Email address</label>
+            <label for="email" class="block text-xs font-medium text-secondary mb-1.5">Email address</label>
             <%= email_field_tag :email, params[:email],
-              class: "w-full px-3 py-2.5 bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors",
+              class: "field",
               placeholder: "you@example.com",
               autofocus: true,
               required: true %>
           </div>
 
           <%= submit_tag "Send magic link",
-            class: "w-full py-2.5 bg-surface-900 text-surface-0 font-medium text-sm rounded-md hover:bg-surface-800 transition-colors cursor-pointer" %>
+            class: "btn btn-solid w-full" %>
         <% end %>
       </div>
 
@@ -59,50 +52,53 @@
       <div id="password-form" class="hidden">
         <%= form_with url: password_login_path, method: :post do |f| %>
           <div class="mb-4">
-            <label for="email" class="block text-xs font-medium text-surface-600 mb-1.5">Email address</label>
+            <label for="email" class="block text-xs font-medium text-secondary mb-1.5">Email address</label>
             <%= email_field_tag :email, params[:email],
-              class: "w-full px-3 py-2.5 bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors",
+              class: "field",
               placeholder: "you@example.com",
               required: true %>
           </div>
 
           <div class="mb-4">
             <div class="flex items-center justify-between mb-1.5">
-              <label for="password" class="block text-xs font-medium text-surface-600">Password</label>
-              <%= link_to "Forgot password?", forgot_password_path, class: "text-xs text-accent hover:text-accent-dark transition-colors" %>
+              <label for="password" class="block text-xs font-medium text-secondary">Password</label>
+              <%= link_to "Forgot password?", forgot_password_path, class: "link text-xs" %>
             </div>
             <%= password_field_tag :password, nil,
-              class: "w-full px-3 py-2.5 bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors",
+              class: "field",
               placeholder: "••••••••",
               required: true %>
           </div>
 
           <%= submit_tag "Sign in",
-            class: "w-full py-2.5 bg-surface-900 text-surface-0 font-medium text-sm rounded-md hover:bg-surface-800 transition-colors cursor-pointer" %>
+            class: "btn btn-solid w-full" %>
         <% end %>
       </div>
     </div>
 
     <%# Footer %>
-    <p class="text-center mt-5 text-surface-500 text-sm">
+    <p class="text-center mt-5 text-secondary text-sm">
       Don't have an account?
-      <%= link_to "Sign up", signup_path, class: "text-surface-700 font-medium hover:text-surface-900 transition-colors" %>
+      <%= link_to "Sign up", signup_path, class: "link" %>
     </p>
   </div>
 </div>
 
 <script>
+  var ACTIVE = 'flex-1 py-2 text-xs font-medium bg-solid text-on-solid';
+  var IDLE = 'flex-1 py-2 text-xs font-medium text-secondary hover:text-ink';
+
   function showMagicForm() {
     document.getElementById('magic-form').classList.remove('hidden');
     document.getElementById('password-form').classList.add('hidden');
-    document.getElementById('magic-btn').className = 'flex-1 py-2 text-xs font-medium rounded transition-colors bg-surface-0 text-surface-900 shadow-sm';
-    document.getElementById('password-btn').className = 'flex-1 py-2 text-xs font-medium rounded transition-colors text-surface-500 hover:text-surface-700';
+    document.getElementById('magic-btn').className = ACTIVE;
+    document.getElementById('password-btn').className = IDLE;
   }
 
   function showPasswordForm() {
     document.getElementById('magic-form').classList.add('hidden');
     document.getElementById('password-form').classList.remove('hidden');
-    document.getElementById('password-btn').className = 'flex-1 py-2 text-xs font-medium rounded transition-colors bg-surface-0 text-surface-900 shadow-sm';
-    document.getElementById('magic-btn').className = 'flex-1 py-2 text-xs font-medium rounded transition-colors text-surface-500 hover:text-surface-700';
+    document.getElementById('password-btn').className = ACTIVE;
+    document.getElementById('magic-btn').className = IDLE;
   }
 </script>

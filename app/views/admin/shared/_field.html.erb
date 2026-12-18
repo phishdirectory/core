@@ -11,12 +11,12 @@
   tell the two forms apart: whether `value` was passed does.
 %>
 <div>
-  <div class="text-xs font-medium text-surface-500 mb-1"><%= label %></div>
+  <div class="label-mono mb-1"><%= label %></div>
   <% if !local_assigns.key?(:value) %>
     <%= yield %>
   <% elsif local_assigns[:code] %>
-    <code class="text-sm text-surface-800 font-mono break-all"><%= value %></code>
+    <code class="text-sm font-mono break-all"><%= value %></code>
   <% else %>
-    <div class="text-sm text-surface-700"><%= value.presence || raw("&mdash;") %></div>
+    <div class="text-sm"><%= value.presence || raw("&mdash;") %></div>
   <% end %>
 </div>

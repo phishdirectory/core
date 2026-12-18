@@ -9,11 +9,11 @@
 <% subtitle = local_assigns[:subtitle] %>
 <% icon = local_assigns.fetch(:icon, :inbox) %>
 <div class="px-4 py-10 text-center">
-  <svg class="w-10 h-10 mx-auto text-surface-400 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="<%= NavigationHelper::ICONS.fetch(icon) %>"/>
+  <svg class="w-8 h-8 mx-auto text-secondary mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+    <path stroke-linecap="square" stroke-width="1.5" d="<%= NavigationHelper::ICONS.fetch(icon) %>"/>
   </svg>
-  <p class="text-sm font-medium text-surface-700"><%= title %></p>
+  <p class="font-medium"><%= title %></p>
   <% if subtitle.present? %>
-    <p class="text-xs text-surface-500 mt-1"><%= subtitle %></p>
+    <p class="text-secondary mt-1"><%= subtitle %></p>
   <% end %>
 </div>

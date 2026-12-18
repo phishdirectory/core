@@ -1,68 +1,68 @@
-<% content_for :title, "Protected Entries" %>
+<% content_for :title, "Protected entries" %>
 
 <% counts = protection_counts %>
 <%= render "admin/shared/index_header",
-      title: "Protected Entries",
+      title: "Protected entries",
       subtitle: "#{counts.values.sum} entries protected",
       counts: [
         { label: "domains", count: counts["Phish::Domain"], tone: :info },
         { label: "urls", count: counts["Phish::Url"], tone: :accent }
       ],
-      actions: link_to("Add Protection", new_admin_protection_path, class: "ml-4 px-4 py-2.5 text-sm font-medium text-surface-0 bg-surface-900 rounded-md hover:bg-surface-800 transition-colors") %>
+      actions: link_to("Add protection", new_admin_protection_path, class: "btn btn-solid ml-4") %>
 
-<div class="p-8">
+<div class="p-7">
   <div class="mb-6">
     <%= render "admin/shared/filter_tabs", param: :type,
           options: [ [ "All", nil ], [ "Domains", "domain" ], [ "URLs", "url" ] ] %>
   </div>
 
   <% if @protections.any? %>
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
+    <div class="panel overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Type</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Value</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Reason</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Protected By</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Added</th>
-              <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+            <tr>
+              <th>Type</th>
+              <th>Value</th>
+              <th>Reason</th>
+              <th>Protected by</th>
+              <th>Added</th>
+              <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @protections.each do |protection| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                <td class="px-5 py-3">
+              <tr>
+                <td>
                   <% if protection.protectable_type == "Phish::Domain" %>
                     <%= render "shared/badge", label: "Domain", tone: :info %>
                   <% else %>
                     <%= render "shared/badge", label: "URL", tone: :accent %>
                   <% end %>
                 </td>
-                <td class="px-5 py-3">
-                  <code class="text-sm text-surface-800 font-mono"><%= protection.protectable_value %></code>
-                  <div class="text-xs text-surface-500 font-mono mt-0.5"><%= protection.public_id %></div>
+                <td>
+                  <code class="text-sm font-mono"><%= protection.protectable_value %></code>
+                  <div class="text-xs text-secondary font-mono mt-0.5"><%= protection.public_id %></div>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm max-w-xs truncate">
+                <td class="text-secondary max-w-xs truncate">
                   <%= protection.reason.present? ? protection.reason : "—" %>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <% if protection.protected_by %>
-                    <%= link_to admin_user_path(protection.protected_by), class: "text-sm text-surface-600 hover:text-surface-900 transition-colors" do %>
+                    <%= link_to admin_user_path(protection.protected_by), class: "text-sm text-secondary hover:text-ink" do %>
                       <%= protection.protected_by.full_name.presence || protection.protected_by.email %>
                     <% end %>
                   <% else %>
-                    <span class="text-surface-500">—</span>
+                    <span class="text-secondary">—</span>
                   <% end %>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <%= protection.created_at.strftime("%b %d, %Y") %>
                 </td>
-                <td class="px-5 py-3 text-right">
+                <td class="text-right">
                   <div class="flex items-center justify-end gap-2">
-                    <%= link_to "View", admin_protection_path(protection), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
-                    <%= button_to "Remove", admin_protection_path(protection), method: :delete, data: { turbo_confirm: "Are you sure you want to remove this protection?" }, class: "px-2.5 py-1.5 text-xs font-medium text-danger bg-danger/10 rounded-md hover:bg-danger/20 transition-colors cursor-pointer" %>
+                    <%= link_to "View", admin_protection_path(protection), class: "btn btn-outline btn-sm" %>
+                    <%= button_to "Remove", admin_protection_path(protection), method: :delete, data: { turbo_confirm: "Are you sure you want to remove this protection?" }, class: "btn btn-danger btn-sm cursor-pointer" %>
                   </div>
                 </td>
               </tr>
@@ -74,11 +74,11 @@
 
     <div class="mt-6"><%= render "shared/pagination", collection: @protections %></div>
   <% else %>
-    <div class="bg-surface-100 rounded-lg py-2">
+    <div class="panel py-2">
       <%= render "shared/empty_state", title: "No protected entries",
             subtitle: "Protected domains and URLs will not be flagged as phishing" %>
       <div class="pb-8 text-center">
-        <%= link_to "Add Protection", new_admin_protection_path, class: "px-5 py-2.5 bg-surface-900 text-surface-0 font-medium text-sm rounded-md hover:bg-surface-800 transition-colors" %>
+        <%= link_to "Add protection", new_admin_protection_path, class: "btn btn-solid" %>
       </div>
     </div>
   <% end %>

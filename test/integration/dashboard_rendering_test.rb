@@ -60,7 +60,7 @@ class DashboardRenderingTest < ActionDispatch::IntegrationTest
     get dashboard_root_path
 
     assert_response :success
-    assert_select "span.bg-success\\/10", text: "Active"
+    assert_select "span.bg-bar-4", text: "Active"
   end
 
   test "a suspended account does not show a success badge" do
@@ -69,9 +69,9 @@ class DashboardRenderingTest < ActionDispatch::IntegrationTest
     get dashboard_root_path
 
     assert_response :success
-    assert_select "span.bg-success\\/10", { text: "Suspended", count: 0 },
+    assert_select "span.bg-bar-4", { text: "Suspended", count: 0 },
                   "a suspended account showed a green Suspended pill"
-    assert_select "span.bg-warning\\/10", text: "Suspended"
+    assert_select "span.bg-agent-yellow", text: "Suspended"
   end
 
   # ===========================================

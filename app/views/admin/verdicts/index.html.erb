@@ -6,7 +6,7 @@
       subtitle: "#{number_with_delimiter(counts.values.sum)} verdicts",
       counts: classification_counts(counts) %>
 
-<div class="p-8">
+<div class="p-7">
   <div class="mb-6 flex items-center gap-4 flex-wrap">
     <%= render "admin/shared/filter_tabs", param: :classification,
           options: [ [ "All", nil ], *Verdict::CLASSIFICATIONS.map { |classification| [ classification.titleize, classification ] } ] %>
@@ -15,60 +15,60 @@
   </div>
 
   <% if @verdicts.any? %>
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
+    <div class="panel overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">ID</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Classification</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Confidence</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Scam Category</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Sources</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Associated</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Created</th>
-              <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+            <tr>
+              <th>ID</th>
+              <th>Classification</th>
+              <th>Confidence</th>
+              <th>Scam category</th>
+              <th>Sources</th>
+              <th>Associated</th>
+              <th>Created</th>
+              <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @verdicts.each do |verdict| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                <td class="px-5 py-3">
-                  <code class="text-xs text-surface-600 font-mono"><%= verdict.public_id %></code>
+              <tr>
+                <td>
+                  <code class="text-xs text-secondary font-mono"><%= verdict.public_id %></code>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <%= verdict_badge(verdict.classification) %>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <%= render "shared/confidence", score: verdict.confidence_score %>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <% if verdict.scam_category.present? %>
-                    <span class="text-sm text-surface-700"><%= verdict.scam_category %></span>
+                    <span class="text-sm"><%= verdict.scam_category %></span>
                     <% if verdict.scam_subcategory.present? %>
-                      <span class="text-xs text-surface-500 block"><%= verdict.scam_subcategory %></span>
+                      <span class="text-xs text-secondary block"><%= verdict.scam_subcategory %></span>
                     <% end %>
                   <% else %>
-                    <span class="text-surface-500">—</span>
+                    <span class="text-secondary">—</span>
                   <% end %>
                 </td>
-                <td class="px-5 py-3">
-                  <span class="text-sm text-surface-600"><%= verdict.sources_list.count %> sources</span>
+                <td>
+                  <span class="text-sm text-secondary"><%= verdict.sources_list.count %> sources</span>
                 </td>
-                <td class="px-5 py-3">
-                  <div class="flex items-center gap-2 text-sm text-surface-600">
+                <td>
+                  <div class="flex items-center gap-2 text-sm text-secondary">
                     <span><%= verdict.phish_domains.size %> domains</span>
-                    <span class="text-surface-400">|</span>
+                    <span class="text-secondary">|</span>
                     <span><%= verdict.phish_urls.size %> URLs</span>
                   </div>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <%= verdict.created_at.strftime("%b %d, %Y") %>
                 </td>
-                <td class="px-5 py-3 text-right">
+                <td class="text-right">
                   <div class="flex items-center justify-end gap-2">
-                    <%= link_to "View", admin_verdict_path(verdict), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
-                    <%= link_to "Edit", edit_admin_verdict_path(verdict), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
+                    <%= link_to "View", admin_verdict_path(verdict), class: "btn btn-outline btn-sm" %>
+                    <%= link_to "Edit", edit_admin_verdict_path(verdict), class: "btn btn-outline btn-sm" %>
                   </div>
                 </td>
               </tr>

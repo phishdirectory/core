@@ -1,5 +1,5 @@
 <%#
-  A confidence score as a bar and a percentage.
+  A confidence score as a bar and a number.
 
   Accepts:
     score: 0.0 to 1.0, or nil
@@ -9,11 +9,11 @@
   <% lg = local_assigns[:size] == :lg %>
   <% percent = (score * 100).to_i %>
   <div class="flex items-center <%= lg ? "gap-3" : "gap-2" %>">
-    <div class="<%= lg ? "w-24 h-2" : "w-16 h-1.5" %> bg-surface-200 rounded-full overflow-hidden">
-      <div class="h-full rounded-full <%= confidence_bar_class(score) %>" style="width: <%= percent %>%"></div>
+    <div class="<%= lg ? "w-24 h-2" : "w-16 h-1.5" %> bg-silver overflow-hidden">
+      <div class="h-full <%= confidence_bar_class(score) %>" style="width: <%= percent %>%"></div>
     </div>
-    <span class="font-mono <%= lg ? "text-xl font-semibold text-surface-800" : "text-sm text-surface-600" %>"><%= percent %>%</span>
+    <span class="font-mono tabular-nums <%= lg ? "text-xl font-medium" : "text-secondary" %>"><%= percent %>%</span>
   </div>
 <% else %>
-  <span class="text-surface-500">&mdash;</span>
+  <span class="text-secondary">&mdash;</span>
 <% end %>

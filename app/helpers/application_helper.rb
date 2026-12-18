@@ -13,13 +13,16 @@ module ApplicationHelper
 
   # Every colour in the UI is a tone. The server renders tones through this map
   # and sends it to the command palette, so there is no second copy in JS.
+  # Seamrail has no status colours, so a tone is a ground from its chart and
+  # agent series, and the label always says the state in words. Only danger
+  # is red: ribbon, the one red that carries white text at 12px.
   TONE_CLASSES = {
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
-    danger: "bg-danger/10 text-danger",
-    info: "bg-info/10 text-info",
-    accent: "bg-accent/10 text-accent",
-    neutral: "bg-surface-200 text-surface-600"
+    success: "bg-bar-4 text-ink",
+    warning: "bg-agent-yellow text-ink-solid",
+    danger: "bg-ribbon text-on-brand",
+    info: "bg-bar-3 text-ink",
+    accent: "bg-bar-2 text-ink",
+    neutral: "bg-silver text-ink"
   }.freeze
 
   # Keys are the AASM states of User (active, suspended, deactivated) and

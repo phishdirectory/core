@@ -1,7 +1,7 @@
-<td class="px-5 py-3 max-w-md">
-  <code class="text-sm text-surface-800 font-mono block truncate" title="<%= record.url %>"><%= record.url.truncate(60) %></code>
-  <div class="text-xs text-surface-500 mt-0.5"><%= record.domain %> &middot; <span class="font-mono"><%= record.public_id %></span></div>
+<td class="max-w-md">
+  <code class="text-sm font-mono block truncate" title="<%= record.url %>"><%= record.url.truncate(60) %></code>
+  <div class="text-xs text-secondary mt-0.5"><%= record.domain %> &middot; <span class="font-mono"><%= record.public_id %></span></div>
 </td>
 <%= render "admin/shared/verdict_cells", record: record %>
-<td class="px-5 py-3 text-surface-600 text-sm"><%= last_checked_text(record) %></td>
-<td class="px-5 py-3 text-surface-600 text-sm"><%= record.created_at.strftime("%b %d, %Y") %></td>
+<td class="text-secondary font-mono"><%= last_checked_text(record) %></td>
+<td class="text-secondary font-mono"><%= record.created_at.strftime("%b %d, %Y") %></td>

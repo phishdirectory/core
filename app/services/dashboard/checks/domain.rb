@@ -5,7 +5,7 @@ module Dashboard
     class Domain < Base
       def model = Phish::Domain
 
-      def heading = "Check Domain"
+      def heading = "Check domain"
       def subheading = "Analyze domains for phishing threats"
       def placeholder = "example.com"
       def empty_hint = "We check it against Google Safe Browsing, VirusTotal, URLScan and other threat intelligence sources."

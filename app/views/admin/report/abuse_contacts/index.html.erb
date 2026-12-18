@@ -1,51 +1,51 @@
-<% content_for :title, "Abuse Contacts" %>
+<% content_for :title, "Abuse contacts" %>
 
 <% actions = capture do %>
   <%= form_with url: admin_report_abuse_contacts_path, method: :get, class: "flex items-center gap-2" do |f| %>
     <%= hidden_field_tag :active, params[:active] if params[:active].present? %>
-    <%= f.text_field :q, placeholder: "Search contacts...", value: params[:q], class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 w-56" %>
-    <%= f.select :type, options_for_select([ [ "All Types", "" ] ] + contact_type_options, params[:type]), {}, class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 focus:outline-none focus:border-accent" %>
-    <%= f.submit "Filter", class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
+    <%= f.text_field :q, placeholder: "Search contacts...", value: params[:q], class: "field w-56" %>
+    <%= f.select :type, options_for_select([ [ "All types", "" ] ] + contact_type_options, params[:type]), {}, class: "field" %>
+    <%= f.submit "Filter", class: "btn btn-outline cursor-pointer" %>
   <% end %>
-  <%= link_to "Import CSV", import_admin_report_abuse_contacts_path, class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
-  <%= link_to "New Contact", new_admin_report_abuse_contact_path, class: "px-4 py-2.5 text-sm font-medium text-surface-0 bg-surface-900 rounded-md hover:bg-surface-800 transition-colors" %>
+  <%= link_to "Import CSV", import_admin_report_abuse_contacts_path, class: "btn btn-outline" %>
+  <%= link_to "New contact", new_admin_report_abuse_contact_path, class: "btn btn-solid" %>
 <% end %>
 <%= render "admin/shared/index_header",
-      title: "Abuse Contacts",
+      title: "Abuse contacts",
       subtitle: "#{number_with_delimiter(total_count(Report::AbuseContact))} total contacts",
       actions: actions %>
 
-<div class="p-8">
+<div class="p-7">
   <div class="mb-6">
     <%= render "admin/shared/filter_tabs", param: :active,
           options: [ [ "All", nil ], [ "Active", "true" ], [ "Inactive", "false" ] ] %>
   </div>
 
   <% if @abuse_contacts.any? %>
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
+    <div class="panel overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Contact</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Type</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Method</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Priority</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Reports</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Status</th>
-              <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+            <tr>
+              <th>Contact</th>
+              <th>Type</th>
+              <th>Method</th>
+              <th>Priority</th>
+              <th>Reports</th>
+              <th>Status</th>
+              <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @abuse_contacts.each do |contact| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                <td class="px-5 py-3">
+              <tr>
+                <td>
                   <div>
-                    <div class="font-medium text-surface-900"><%= contact.name %></div>
+                    <div class="font-medium"><%= contact.name %></div>
                     <% if contact.organization.present? %>
-                      <div class="text-xs text-surface-500"><%= contact.organization %></div>
+                      <div class="text-xs text-secondary"><%= contact.organization %></div>
                     <% end %>
-                    <div class="text-xs text-surface-500 font-mono mt-0.5">
+                    <div class="text-xs text-secondary font-mono mt-0.5">
                       <% if contact.contact_email? %>
                         <%= contact.email %>
                       <% elsif contact.contact_web_form? %>
@@ -54,25 +54,25 @@
                     </div>
                   </div>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <%= contact_type_badge(contact) %>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <%= contact.method.titleize %>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm font-mono">
+                <td class="text-secondary font-mono">
                   <%= contact.priority %>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <%= contact.reports_sent %> sent / <%= contact.reports_acknowledged %> ack
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <%= contact_status_badges(contact) %>
                 </td>
-                <td class="px-5 py-3 text-right">
+                <td class="text-right">
                   <div class="flex items-center justify-end gap-2">
-                    <%= link_to "View", admin_report_abuse_contact_path(contact), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
-                    <%= link_to "Edit", edit_admin_report_abuse_contact_path(contact), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
+                    <%= link_to "View", admin_report_abuse_contact_path(contact), class: "btn btn-outline btn-sm" %>
+                    <%= link_to "Edit", edit_admin_report_abuse_contact_path(contact), class: "btn btn-outline btn-sm" %>
                   </div>
                 </td>
               </tr>

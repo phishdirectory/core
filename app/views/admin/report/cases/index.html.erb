@@ -1,64 +1,64 @@
-<% content_for :title, "Report Cases" %>
+<% content_for :title, "Report cases" %>
 
 <% actions = capture do %>
   <%= form_with url: admin_report_cases_path, method: :get, class: "flex items-center gap-2" do |f| %>
     <%= hidden_field_tag :manual_review, params[:manual_review] if params[:manual_review].present? %>
-    <%= f.text_field :q, placeholder: "Case number, domain or URL", value: params[:q], class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 w-56" %>
-    <%= f.select :status, options_for_select([ [ "All Statuses", "" ] ] + case_status_options, params[:status]), {}, class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 focus:outline-none focus:border-accent" %>
-    <%= f.submit "Filter", class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
+    <%= f.text_field :q, placeholder: "Case number, domain or URL", value: params[:q], class: "field w-56" %>
+    <%= f.select :status, options_for_select([ [ "All statuses", "" ] ] + case_status_options, params[:status]), {}, class: "field" %>
+    <%= f.submit "Filter", class: "btn btn-outline cursor-pointer" %>
   <% end %>
-  <%= render "admin/shared/filter_toggle", param: :manual_review, label: "Needs Review",
+  <%= render "admin/shared/filter_toggle", param: :manual_review, label: "Needs review",
         icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" %>
 <% end %>
 <%= render "admin/shared/index_header",
-      title: "Report Cases",
+      title: "Report cases",
       subtitle: "#{number_with_delimiter(total_count(Report::Case))} total cases",
       counts: [ { label: "need review", count: scope_count(Report::Case, :needs_manual_review), tone: :warning } ],
       actions: actions %>
 
-<div class="p-8">
+<div class="p-7">
   <% if @cases.any? %>
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
+    <div class="panel overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Case</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Domain</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Confidence</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Status</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Submissions</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Created</th>
-              <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+            <tr>
+              <th>Case</th>
+              <th>Domain</th>
+              <th>Confidence</th>
+              <th>Status</th>
+              <th>Submissions</th>
+              <th>Created</th>
+              <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @cases.each do |report_case| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                <td class="px-5 py-3">
-                  <div class="font-mono text-sm text-accent"><%= report_case.case_number %></div>
+              <tr>
+                <td>
+                  <div class="font-mono text-sm text-ink"><%= report_case.case_number %></div>
                   <% if report_case.requires_manual_review? %>
-                    <div class="mt-1"><%= render "shared/badge", label: "Needs Review", tone: :warning %></div>
+                    <div class="mt-1"><%= render "shared/badge", label: "Needs review", tone: :warning %></div>
                   <% end %>
                 </td>
-                <td class="px-5 py-3">
-                  <div class="font-mono text-surface-800"><%= report_case.domain_name %></div>
-                  <div class="text-xs text-surface-500"><%= report_case.reportable_type.demodulize %></div>
+                <td>
+                  <div class="font-mono"><%= report_case.domain_name %></div>
+                  <div class="text-xs text-secondary"><%= report_case.reportable_type.demodulize %></div>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <%= render "shared/confidence", score: report_case.confidence_at_creation %>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <%= case_status_badge(report_case) %>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <%= report_case.submissions_count %> total
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <%= time_ago_in_words(report_case.created_at) %> ago
                 </td>
-                <td class="px-5 py-3 text-right">
-                  <%= link_to "View", admin_report_case_path(report_case), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
+                <td class="text-right">
+                  <%= link_to "View", admin_report_case_path(report_case), class: "btn btn-outline btn-sm" %>
                 </td>
               </tr>
             <% end %>

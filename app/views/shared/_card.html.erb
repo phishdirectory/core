@@ -10,11 +10,11 @@
     block: card body
 %>
 <% meta = local_assigns[:meta] %>
-<div class="bg-surface-100 rounded-lg overflow-hidden">
-  <div class="px-5 py-4 border-b border-surface-200/50 flex items-center justify-between gap-4">
-    <h2 class="text-sm font-semibold text-surface-900"><%= title %></h2>
+<div class="panel overflow-hidden">
+  <div class="px-4 py-3 border-b border-line-solid bg-nav flex items-center justify-between gap-4">
+    <h2 class="text-sm font-medium"><%= title %></h2>
     <% if meta.present? %>
-      <span class="font-mono text-xs text-surface-500 truncate"><%= meta %></span>
+      <span class="font-mono text-xs text-secondary truncate"><%= meta %></span>
     <% end %>
   </div>
   <%= yield %>
