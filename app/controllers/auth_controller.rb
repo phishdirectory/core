@@ -79,15 +79,9 @@ class AuthController < ApplicationController
   def me
     if user_signed_in?
       render json: {
-        user: {
-          pd_id: current_user.pd_id,
-          public_id: current_user.public_id,
-          email: current_user.email,
-          name: current_user.full_name,
-          username: current_user.username,
-          access_level: current_user.access_level,
-          email_verified: current_user.email_verified?
-        },
+        user: current_user
+          .api_attributes(:pd_id, :public_id, :email, :full_name, :username, :access_level, :email_verified)
+          .transform_keys(full_name: :name),
         session: {
           impersonating: impersonating?,
           expires_at: current_session.expiration_at

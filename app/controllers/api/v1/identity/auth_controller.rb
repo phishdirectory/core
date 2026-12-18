@@ -27,13 +27,7 @@ module Api
             return render json: { authenticated: false }, status: :unauthorized
           end
 
-          render json: {
-            authenticated: true,
-            pd_id: user.pd_id,
-            public_id: user.public_id,
-            email: user.email,
-            access_level: user.access_level
-          }
+          render json: { authenticated: true, **user.api_attributes(:pd_id, :public_id, :email, :access_level) }
         end
       end
     end

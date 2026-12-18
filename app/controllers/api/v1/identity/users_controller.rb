@@ -68,24 +68,10 @@ module Api
         end
 
         def serialize_user(user)
-          {
-            pd_id: user.pd_id,
-            public_id: user.public_id,
-            email: user.email,
-            first_name: user.first_name,
-            last_name: user.last_name,
-            full_name: user.full_name,
-            username: user.username,
-            status: user.status,
-            access_level: user.access_level,
-            staff: user.staff?,
-            pd_dev: user.pd_dev?,
-            email_verified: user.email_verified?,
-            has_password: user.has_password?,
-            locked_at: user.locked_at,
-            created_at: user.created_at.iso8601,
-            updated_at: user.updated_at.iso8601
-          }
+          user.api_attributes(
+            :pd_id, :public_id, :email, :first_name, :last_name, :full_name, :username, :status, :access_level,
+            :staff, :pd_dev, :email_verified, :has_password, :locked_at, :created_at, :updated_at
+          )
         end
       end
     end

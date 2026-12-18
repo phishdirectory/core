@@ -15,6 +15,31 @@ class User < ApplicationRecord
   # Profile photo variants and the square size, in pixels, of each.
   AVATAR_SIZES = { thumb: 100, medium: 200, large: 400 }.freeze
 
+  # Every user attribute an API or identity endpoint shows, by its public
+  # name. Each endpoint picks its own keys with #api_attributes, so one
+  # attribute reads the same everywhere it appears.
+  API_ATTRIBUTES = {
+    pd_id: :pd_id.to_proc,
+    public_id: :public_id.to_proc,
+    email: :email.to_proc,
+    first_name: :first_name.to_proc,
+    last_name: :last_name.to_proc,
+    full_name: :full_name.to_proc,
+    username: :username.to_proc,
+    status: :status.to_proc,
+    access_level: :access_level.to_proc,
+    admin: :admin?.to_proc,
+    superadmin: :superadmin?.to_proc,
+    owner: :owner?.to_proc,
+    staff: :staff?.to_proc,
+    pd_dev: :pd_dev?.to_proc,
+    email_verified: :email_verified?.to_proc,
+    has_password: :has_password?.to_proc,
+    locked_at: :locked_at.to_proc,
+    created_at: ->(user) { user.created_at.iso8601 },
+    updated_at: ->(user) { user.updated_at.iso8601 }
+  }.freeze
+
   has_paper_trail
   # Optional: an account without a password signs in with magic links.
   has_secure_password validations: false
@@ -131,13 +156,7 @@ class User < ApplicationRecord
     at_least?(:owner)
   end
 
-  def staff?
-    staff
-  end
-
-  def pd_dev?
-    pd_dev
-  end
+  def api_attributes(*keys) = keys.index_with { |key| API_ATTRIBUTES.fetch(key).call(self) }
 
   def make_admin!
     update!(access_level: "admin")
