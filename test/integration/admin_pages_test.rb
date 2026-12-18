@@ -120,4 +120,22 @@ class AdminPagesTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_no_match(/alpha-kit/, response.body)
   end
+
+  test "a details field passed a value shows the value" do
+    get admin_phone_number_path(@records[:phone_number])
+
+    assert_select "div", text: @records[:phone_number].created_at.strftime("%B %d, %Y at %I:%M %p")
+    assert_select "code", text: @records[:phone_number].phone_number
+  end
+
+  test "the verdict page shows the verdict card and the scam category" do
+    verdict = @records[:domain].verdict
+    verdict.update!(scam_category: "banking")
+
+    get admin_verdict_path(verdict)
+
+    assert_select "h2", text: "Verdict"
+    assert_select "div", text: "banking"
+    assert_select "div", text: "Virustotal"
+  end
 end

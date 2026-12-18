@@ -5,11 +5,14 @@
     label: the caption
     value: plain text, or nil for a dash
     code:  render the value as monospace (default false)
-    block: markup shown in place of `value`
+    block: markup shown when no `value` is passed
+
+  A partial always receives a block from ActionView, so block_given? cannot
+  tell the two forms apart: whether `value` was passed does.
 %>
 <div>
   <div class="text-xs font-medium text-surface-500 mb-1"><%= label %></div>
-  <% if block_given? %>
+  <% if !local_assigns.key?(:value) %>
     <%= yield %>
   <% elsif local_assigns[:code] %>
     <code class="text-sm text-surface-800 font-mono break-all"><%= value %></code>
