@@ -32,6 +32,11 @@ module AdminStatsHelper
     cached_stat("#{model.name}/total") { model.count }
   end
 
+  # The size of one named scope of `model`, such as needs_manual_review.
+  def scope_count(model, scope)
+    cached_stat("#{model.name}/#{scope}") { model.public_send(scope).count }
+  end
+
   # Live protections by what they protect, in one grouped query.
   def protection_counts
     cached_stat("Phish::Protection/by_type") do

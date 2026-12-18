@@ -46,6 +46,18 @@ class Report::Case < ApplicationRecord
   scope :unresolved, -> { where.not(status: "resolved") }
   scope :needs_manual_review, -> { where(requires_manual_review: true) }
 
+  # Matches the case number, or the domain or URL the case reports.
+  scope :search, ->(term) {
+    joins(<<~SQL.squish)
+      LEFT JOIN phish_domains ON phish_domains.id = report_cases.reportable_id
+        AND report_cases.reportable_type = 'Phish::Domain'
+      LEFT JOIN phish_urls ON phish_urls.id = report_cases.reportable_id
+        AND report_cases.reportable_type = 'Phish::Url'
+    SQL
+      .where("report_cases.case_number ILIKE :q OR phish_domains.domain ILIKE :q OR phish_urls.url ILIKE :q",
+             q: "%#{sanitize_sql_like(term)}%")
+  }
+
   aasm column: :status do
     state :pending, initial: true
     state :submitting
@@ -77,13 +89,9 @@ class Report::Case < ApplicationRecord
     event :escalate do
       transitions from: %i[pending submitting awaiting_response partially_resolved], to: :escalated
     end
-
-    event :reopen do
-      transitions from: %i[resolved escalated], to: :awaiting_response
-    end
   end
 
-  # @param addresses [Array<String>] the recipients of an inbound email
+  # Takes the recipients of an inbound email.
   def self.find_by_address(addresses)
     case_number = Array(addresses).lazy.filter_map { |address| address.to_s[INBOUND_ADDRESS, 1] }.first
     find_by_flake_id(case_number)
