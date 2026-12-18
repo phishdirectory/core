@@ -21,11 +21,13 @@ class PublicCasesController < ApplicationController
   Submission = Data.define(:contact, :contact_type, :status, :updated_at)
 
   # Ahoy stores a new visit's landing page, and a browser sends the page URL
-  # as the Referer, so neither may see the token.
+  # as the Referer, so neither may see the token. No cache may keep the page
+  # either, so a replaced link stops working everywhere at once.
   skip_before_action :track_ahoy_visit
   before_action do
     response.set_header("X-Robots-Tag", "noindex, nofollow")
     response.set_header("Referrer-Policy", "no-referrer")
+    response.set_header("Cache-Control", "no-store")
   end
 
   def show

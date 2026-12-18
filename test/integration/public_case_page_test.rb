@@ -112,6 +112,7 @@ class PublicCasePageTest < ActionDispatch::IntegrationTest
 
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
     assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_equal "no-store", response.headers["Cache-Control"]
     assert_not Ahoy::Visit.where("landing_page LIKE ?", "%#{@report_case.public_token}%").exists?
   end
 
@@ -121,6 +122,8 @@ class PublicCasePageTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_includes response.body, "Case not found"
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+    assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_equal "no-store", response.headers["Cache-Control"]
   end
 
   test "a malformed token is a 404" do
