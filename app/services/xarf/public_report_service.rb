@@ -25,7 +25,7 @@ module Xarf
       unknown: "We checked this and no source has anything on it yet. " \
                "We only generate reports for things we can back up with evidence.",
       clean: "We checked this and believe it is legitimate. " \
-             "If you think that is wrong, contact abuse@phish.directory.",
+             "If you think that is wrong, contact #{SiteIdentity::ABUSE_EMAIL}.",
       protected: "This is on our protected list and is never reported."
     }.freeze
 
