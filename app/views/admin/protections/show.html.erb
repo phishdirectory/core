@@ -57,7 +57,7 @@
             <div class="text-xs font-medium text-surface-500 mb-1">Protected By</div>
             <% if @protection.protected_by %>
               <%= link_to admin_user_path(@protection.protected_by), class: "text-sm text-accent hover:underline transition-colors" do %>
-                <%= @protection.protected_by.name || @protection.protected_by.email %>
+                <%= @protection.protected_by.full_name.presence || @protection.protected_by.email %>
               <% end %>
               <div class="text-xs text-surface-500 font-mono mt-0.5"><%= @protection.protected_by.public_id %></div>
             <% else %>

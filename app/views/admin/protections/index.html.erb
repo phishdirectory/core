@@ -50,7 +50,7 @@
                 <td class="px-5 py-3">
                   <% if protection.protected_by %>
                     <%= link_to admin_user_path(protection.protected_by), class: "text-sm text-surface-600 hover:text-surface-900 transition-colors" do %>
-                      <%= protection.protected_by.name || protection.protected_by.email %>
+                      <%= protection.protected_by.full_name.presence || protection.protected_by.email %>
                     <% end %>
                   <% else %>
                     <span class="text-surface-500">—</span>
