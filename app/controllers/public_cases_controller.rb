@@ -17,6 +17,21 @@ class PublicCasesController < ApplicationController
     "domain_created_at" => "Domain registered"
   }.freeze
 
+  # Trusted sources are stored as "service:<name>". Which partners feed us is
+  # not public.
+  TRUSTED_SOURCE_PREFIX = "service:"
+  TRUSTED_SOURCE_LABEL = "Trusted partner feed"
+
+  # What a reviewer may see of a submission's state. A failed or skipped
+  # submission is internal and is not shown.
+  PUBLIC_SUBMISSION_STATUSES = {
+    "pending" => "pending",
+    "queued" => "pending",
+    "sent" => "sent",
+    "acknowledged" => "acknowledged",
+    "resolved" => "resolved"
+  }.freeze
+
   Source = Data.define(:name, :verdict, :confidence, :url, :exact)
   Submission = Data.define(:contact, :contact_type, :status, :updated_at)
 
@@ -63,11 +78,12 @@ class PublicCasesController < ApplicationController
     entries.filter_map { |entry|
       next if entry.service.blank?
 
+      trusted = entry.service.to_s.start_with?(TRUSTED_SOURCE_PREFIX)
       Source.new(
-        name: entry.service.to_s.titleize,
+        name: trusted ? TRUSTED_SOURCE_LABEL : entry.service.to_s.titleize,
         verdict: entry.verdict&.to_s,
         confidence: entry.confidence.is_a?(Numeric) ? entry.confidence : nil,
-        url: helpers.safe_external_url(entry.url),
+        url: trusted ? nil : helpers.safe_external_url(entry.url),
         exact: entry.link_kind == "exact"
       )
     }.sort_by { |source| -(source.confidence || 0) }
@@ -85,11 +101,14 @@ class PublicCasesController < ApplicationController
   # Who we reported to and how far each report got, without what was sent
   # or what came back.
   def submissions
-    @report_case.submissions.includes(:abuse_contact).order(:created_at).map do |submission|
+    @report_case.submissions.includes(:abuse_contact).order(:created_at).filter_map do |submission|
+      status = PUBLIC_SUBMISSION_STATUSES[submission.status]
+      next unless status
+
       Submission.new(
         contact: submission.abuse_contact&.name,
         contact_type: submission.abuse_contact&.contact_type,
-        status: submission.status,
+        status: status,
         updated_at: submission.resolved_at || submission.acknowledged_at || submission.sent_at
       )
     end

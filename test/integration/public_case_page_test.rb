@@ -89,6 +89,34 @@ class PublicCasePageTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Example Registrar Abuse"
   end
 
+  test "a trusted source feed is not named" do
+    @verdict.update!(sources: [ { "service" => "service:Acme Partner Feed", "verdict" => "phishing", "confidence" => 1.0 } ])
+
+    visit_case
+
+    assert_not_includes response.body, "Acme"
+    assert_not_includes response.body, "service:"
+    assert_includes response.body, "Trusted partner feed"
+  end
+
+  test "takedown progress shows only pending, sent, acknowledged and resolved" do
+    statuses = { "queued" => "Pending Host", "failed" => "Failed Host", "skipped" => "Skipped Host", "acknowledged" => "Acked Host" }
+    statuses.each do |status, name|
+      submission = create_test_submission(@report_case, create_test_abuse_contact(name: name))
+      submission.update_columns(status: status)
+    end
+
+    visit_case
+
+    assert_includes response.body, "Pending Host"
+    assert_includes response.body, "Acked Host"
+    assert_includes response.body, "Acknowledged"
+    assert_not_includes response.body, "Failed Host"
+    assert_not_includes response.body, "Skipped Host"
+    assert_not_includes response.body, "Queued"
+    assert_not_includes response.body, ">Failed<"
+  end
+
   test "never shows abuse addresses, errors, responses, case emails, notes or unlisted lookup data" do
     visit_case
 
