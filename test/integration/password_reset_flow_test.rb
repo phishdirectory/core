@@ -88,6 +88,26 @@ class PasswordResetFlowTest < ActionDispatch::IntegrationTest
     assert @user.reload.authenticate(NEW_PASSWORD)
   end
 
+  test "a mismatched confirmation shows the form again and keeps the link" do
+    token = @user.issue_token!(:password_reset)
+
+    patch reset_password_path(token: token),
+          params: { password: NEW_PASSWORD, password_confirmation: "Other-Passw0rd!" }
+
+    assert_response :unprocessable_entity
+    assert_includes response.body, "match"
+    assert @user.reload.token_valid?(:password_reset)
+  end
+
+  test "the reset token is not stored in analytics or sent as a referrer" do
+    token = @user.issue_token!(:password_reset)
+
+    get reset_password_path(token: token)
+
+    assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_not Ahoy::Visit.where("landing_page LIKE ?", "%#{token}%").exists?
+  end
+
   test "an invalid link goes back to the request form" do
     get reset_password_path(token: "not-a-token")
 

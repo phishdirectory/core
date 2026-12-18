@@ -5,6 +5,12 @@ module Auth
     before_action :redirect_if_authenticated
     before_action :set_user_from_token, only: [ :edit, :update ]
 
+    # The reset token is in the path and stays valid for two hours. Ahoy
+    # stores a new visit's landing page, and a browser sends the page URL as
+    # the Referer, so neither may see these pages.
+    skip_before_action :track_ahoy_visit, only: [ :edit, :update ]
+    before_action -> { response.set_header("Referrer-Policy", "no-referrer") }, only: [ :edit, :update ]
+
     def new
     end
 
