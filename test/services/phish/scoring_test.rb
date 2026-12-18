@@ -91,4 +91,19 @@ class Phish::ScoringTest < ActiveSupport::TestCase
 
     assert_equal({ verdict: "unknown", confidence: 0.0 }, outcome.slice(:verdict, :confidence))
   end
+
+  test "an unknown answer with a confidence is still not counted" do
+    outcome = score_from([ [ "urldna", "unknown", 0.5 ] ])
+
+    assert_equal({ verdict: "unknown", confidence: 0.0 }, outcome.slice(:verdict, :confidence))
+    assert_empty outcome[:details][:service_results]
+  end
+
+  test "a min_confidence outside 0 to 1 falls back to the default" do
+    [ 30, -1, "0.3", nil ].each do |threshold|
+      outcome = score_from([ [ "virustotal", "phishing", 0.4 ] ], SCORING.merge(min_confidence: threshold))
+
+      assert_equal({ verdict: "phishing", confidence: 0.4 }, outcome.slice(:verdict, :confidence), threshold.inspect)
+    end
+  end
 end
