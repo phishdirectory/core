@@ -38,6 +38,17 @@ class Report::CaseTest < ActiveSupport::TestCase
     assert_nil Report::Case.find_by_public_token("' OR 1=1 --")
   end
 
+  test "the report payload carries the public url and the scam type" do
+    report_case = create_test_report_case
+    report_case.verdict_snapshot.update!(scam_category: "financial_crypto", scam_subcategory: "fake_exchange")
+
+    payload = report_case.report_payload
+
+    assert_equal report_case.public_url, payload[:case_url]
+    assert_equal "financial_crypto", payload[:scam_category]
+    assert_equal "fake_exchange", payload[:scam_subcategory]
+  end
+
   test "the scam type falls back to the reported record" do
     report_case = create_test_report_case
     report_case.reportable.update_columns(scam_category: "credential_theft", scam_subcategory: "fake_login_page")

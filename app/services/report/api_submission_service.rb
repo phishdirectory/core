@@ -140,7 +140,7 @@ module Report
       [
         "#{classification}, #{payload.confidence_percent}% confidence",
         "Flagged by #{flagged_by}",
-        ("Case #{payload.case_reference}" if payload.case_reference.present?)
+        ("Case #{payload.case_reference}: #{report_case.public_url}" if payload.case_reference.present?)
       ].compact.join(". ")
     end
 
@@ -207,6 +207,7 @@ module Report
         confidence: payload.confidence,
         classification: payload.classification,
         reference: payload.case_reference,
+        evidence_url: payload.case_url,
         detected_at: payload.detected_at
       }.compact
     end

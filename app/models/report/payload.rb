@@ -39,6 +39,7 @@ module Report
     def sources = Array(self[:sources])
     def detected_at = self[:detected_at]
     def case_reference = self[:case_reference]
+    def case_url = self[:case_url]
     def reporter_email = self[:reporter_email]
 
     # The address to report: the URL when the case is about one, otherwise

@@ -139,6 +139,7 @@ module Xarf
               "#{payload.confidence_percent}% confidence. " \
               "Detection sources: #{payload.sources_text}."
       notes += " Case reference: #{payload.case_reference}." if payload.case_reference.present?
+      notes += " Evidence: #{payload.case_url}" if payload.case_url.present?
       notes += " Reply to #{contact_email} with any update on your investigation." if contact_email.present?
       notes
     end
@@ -147,6 +148,7 @@ module Xarf
     def custom_fields(payload)
       {
         "CaseReference" => payload.case_reference,
+        "CaseUrl" => payload.case_url,
         "Confidence" => payload.confidence_percent,
         "DetectionSources" => payload.sources_text
       }.compact

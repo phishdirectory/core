@@ -163,6 +163,9 @@ class Report::Case < ApplicationRecord
       sources: verdict_snapshot&.sources || [],
       detected_at: verdict_snapshot&.created_at&.iso8601,
       case_reference: case_number,
+      case_url: public_url,
+      scam_category: scam_category,
+      scam_subcategory: scam_subcategory,
       reporter: Report::Identity::ORG,
       reporter_email: email_address,
       **extra

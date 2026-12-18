@@ -108,6 +108,14 @@ class Xarf::ReportGeneratorTest < ActiveSupport::TestCase
     assert_equal report_case.case_number, report["Custom"]["CaseReference"]
   end
 
+  test "the public case page goes out in the notes and Custom" do
+    report_case = create_test_report_case
+    report = build(report_case)["Report"]
+
+    assert_includes report["ReporterNotes"], "Evidence: #{report_case.public_url}"
+    assert_equal report_case.public_url, report["Custom"]["CaseUrl"]
+  end
+
   test "confidence maps onto the severity values the schema allows" do
     assert_equal "high", build(create_test_report_case(confidence: 0.95))["Report"]["ReporterSeverity"]
     assert_equal "medium", build(create_test_report_case(confidence: 0.75))["Report"]["ReporterSeverity"]
