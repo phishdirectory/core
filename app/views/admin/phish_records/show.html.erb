@@ -23,6 +23,9 @@
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2 space-y-6">
       <%= render "admin/shared/verdict_card", verdict: @record.verdict, singular: record_config.singular %>
+      <% if record_config.xarf %>
+        <%= render "admin/shared/xarf_card", report: @xarf_report, singular: record_config.singular %>
+      <% end %>
       <%= render_optional "extras", record: @record %>
     </div>
 

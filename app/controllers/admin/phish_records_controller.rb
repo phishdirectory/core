@@ -3,18 +3,19 @@
 module Admin
   # Index and show for one kind of checked value (domain, URL, email, phone
   # number). A subclass names its record class and index columns with
-  # `manages`. Templates are shared; what differs is a partial in the
-  # subclass's view folder: _row, _details and _external_tools, and optionally
-  # _banner, _extras and _aside.
+  # `manages`, with xarf: true when the kind can be reported in X-ARF.
+  # Templates are shared; what differs is a partial in the subclass's view
+  # folder: _row, _details and _external_tools, and optionally _banner,
+  # _extras and _aside.
   class PhishRecordsController < BaseController
-    RecordConfig = Struct.new(:record_class, :title, :singular, :plural, :columns, :includes, :heading, keyword_init: true)
+    RecordConfig = Struct.new(:record_class, :title, :singular, :plural, :columns, :includes, :heading, :xarf, keyword_init: true)
 
     class_attribute :record_config
 
     helper_method :record_config, :record_value, :record_path, :records_path
 
-    def self.manages(record_class, title:, singular:, plural:, columns:, includes: [], heading: nil)
-      self.record_config = RecordConfig.new(record_class:, title:, singular:, plural:, columns:, includes: [ :verdict, *includes ], heading:)
+    def self.manages(record_class, title:, singular:, plural:, columns:, includes: [], heading: nil, xarf: false)
+      self.record_config = RecordConfig.new(record_class:, title:, singular:, plural:, columns:, includes: [ :verdict, *includes ], heading:, xarf:)
     end
 
     def index
@@ -23,15 +24,10 @@ module Admin
 
     def show
       @record = record_config.record_class.find_by_public_id!(params[:id])
-      @xarf_report = generate_xarf_report(@record)
+      @xarf_report = Xarf::ReportGenerator.json_for(@record) if record_config.xarf
     end
 
     private
-
-    # Only domains and URLs have an X-ARF report.
-    def generate_xarf_report(_record)
-      nil
-    end
 
     def record_value(record) = record.observed_value
 

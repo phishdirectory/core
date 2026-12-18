@@ -3,10 +3,6 @@
 module Admin
   class PhishDomainsController < PhishRecordsController
     manages Phish::Domain, title: "Phishing Domains", singular: "domain", plural: "domains",
-            columns: %w[Domain Classification Confidence Last\ Checked Added]
-
-    private
-
-    def generate_xarf_report(record) = Xarf::ReportGenerator.json_for(record)
+            columns: %w[Domain Classification Confidence Last\ Checked Added], xarf: true
   end
 end
