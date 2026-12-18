@@ -25,7 +25,7 @@ class Report::Case < ApplicationRecord
 
   has_one_attached :manual_review_pdf
 
-  before_validation :generate_public_token, on: :create
+  before_validation :generate_public_token
 
   belongs_to :reportable, polymorphic: true
   belongs_to :verdict_snapshot, class_name: "Verdict"
@@ -133,7 +133,16 @@ class Report::Case < ApplicationRecord
   # apart from case_number so the link can be rotated without changing the
   # reference printed on every report.
   def public_url
+    ensure_public_token!
     Rails.application.routes.url_helpers.public_case_url(public_token, host: Rails.application.config.x.app_host)
+  end
+
+  # A row written by code that predates the token has none until it is saved.
+  def ensure_public_token!
+    return if public_token.present?
+
+    generate_public_token
+    update_columns(public_token: public_token) if persisted?
   end
 
   def rotate_public_token!
