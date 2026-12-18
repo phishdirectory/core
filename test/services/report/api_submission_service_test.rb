@@ -95,6 +95,24 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
                  "Case #{@case.case_number}", reason
   end
 
+  test "the Yuri reason names only the sources that flagged the site" do
+    @case = create_test_report_case(sources: [
+      { "service" => "fish_fish", "verdict" => "phishing" },
+      { "service" => "virustotal", "verdict" => "clean" },
+      { "service" => "urlscan", "verdict" => "suspicious" }
+    ])
+    service = Report::ApiSubmissionService.new(submission_for(name: "FishFish"))
+
+    assert_match "Flagged by FishFish and urlscan.io.", service.send(:yuri_reason)
+  end
+
+  test "with no sources the Yuri reason says phish.directory flagged it" do
+    @case = create_test_report_case(sources: [])
+    service = Report::ApiSubmissionService.new(submission_for(name: "FishFish"))
+
+    assert_match "Flagged by phish.directory.", service.send(:yuri_reason)
+  end
+
   test "when FishFish cannot answer, the report goes ahead and the miss is logged" do
     log = StringIO.new
     service = Report::ApiSubmissionService.new(submission_for(name: "FishFish"), logger: Logger.new(log))

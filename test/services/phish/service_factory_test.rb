@@ -12,6 +12,11 @@ class Phish::ServiceFactoryTest < ActiveSupport::TestCase
     assert_equal "Google Safe Browsing", Phish::ServiceFactory.display_name(:google_safe_browsing)
   end
 
+  test "case and underscores do not make a second name for one vendor" do
+    assert_equal "FishFish", Phish::ServiceFactory.display_name("fishfish")
+    assert_equal "FishFish", Phish::ServiceFactory.display_name("FishFish")
+  end
+
   test "an unknown key is titleized and a name written for people stays" do
     assert_equal "Some Feed", Phish::ServiceFactory.display_name("some_feed")
     assert_equal "TestSource", Phish::ServiceFactory.display_name("TestSource")

@@ -50,8 +50,12 @@ module Phish
 
     # A name that is not a vendor key (a trusted source, or a name stored
     # before keys were used) is already written for people, so it stays.
+    # The lookup ignores case and underscores, so "FishFish", "fishfish"
+    # and "fish_fish" all name one vendor.
     def self.display_name(name)
-      DISPLAY_NAMES.fetch(name.to_s.to_sym) { name.to_s.match?(/\A[a-z0-9_]+\z/) ? name.to_s.titleize : name.to_s }
+      key = name.to_s.downcase.delete("_ ")
+      DISPLAY_NAMES.find { |vendor, _| vendor.to_s.delete("_") == key }&.last ||
+        (name.to_s.match?(/\A[a-z0-9_]+\z/) ? name.to_s.titleize : name.to_s)
     end
   end
 end

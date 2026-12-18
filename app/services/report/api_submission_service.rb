@@ -134,7 +134,8 @@ module Report
     # moderator reads it at a glance. The thread already says who sent it.
     def yuri_reason
       classification = (payload.classification.presence || "phishing").to_s.humanize
-      flagged_by = payload.source_names.any? ? payload.source_names.to_sentence : Report::Payload::DEFAULT_SOURCES
+      flagged = payload.flagging_source_names
+      flagged_by = flagged.any? ? flagged.to_sentence : Report::Identity::ORG
 
       [
         "#{classification}, #{payload.confidence_percent}% confidence",
