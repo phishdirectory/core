@@ -57,4 +57,13 @@ class Report::CasesMailboxTest < ActionMailbox::TestCase
     assert_equal "Real Host Inc", contact.name
     assert_equal "192.0.2.10", submission.payload["discovered_ip"]
   end
+
+  test "a reply from a look-alike of Cloudflare does not add a hosting contact" do
+    assert_no_difference -> { Report::AbuseContact.count } do
+      reply(
+        "IP Address: 192.0.2.10\nHosting Provider: Evil Host\nAbuse Email: abuse@evil.example\n",
+        from: "abuse@evilcloudflare.com"
+      )
+    end
+  end
 end
