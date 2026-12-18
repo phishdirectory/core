@@ -110,7 +110,7 @@
       </tr>
       <tr>
         <td><code class="text-ink font-medium">ReporterInfo</code></td>
-        <td>Who we are: organization, contact name and the reports address. In a downloaded report this block is always the same. A report that we send for you also has our case reply address, the case id and the IP address of the site.</td>
+        <td>Who we are: organization, contact name and the reports address. In a downloaded report this block is always the same. In a report that we send for you, <code class="text-ink font-medium">ReporterContactEmail</code> is the reply address of the case.</td>
       </tr>
       <tr>
         <td><code class="text-ink font-medium">Report.ReportClass</code>, <code class="text-ink font-medium">Report.ReportType</code></td>
@@ -119,6 +119,14 @@
       <tr>
         <td><code class="text-ink font-medium">Report.SourceUrl</code></td>
         <td>The value that you reported. A domain gets an <code class="text-ink font-medium">https://</code> prefix.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">Report.ReporterCaseID</code></td>
+        <td>Only in a report that we send for you: our case reference.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">Report.SourceIp</code></td>
+        <td>Only in a report that we send for you, and only when the domain resolves: the IP address of the site.</td>
       </tr>
       <tr>
         <td><code class="text-ink font-medium">Report.Date</code></td>
