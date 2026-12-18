@@ -64,43 +64,6 @@ module Phish
       end
     end
 
-    def check_urls_bulk(urls)
-      normalized_urls = urls.map { |url| normalize_url(url) }
-      log_info("Bulk checking #{normalized_urls.size} URLs")
-
-      with_rate_limit do
-        api_key!
-
-        conn = connection(base_url: BASE_URL)
-        response = post(conn, "threatMatches:find?key=#{api_key}", threat_request(*normalized_urls))
-
-        matches_by_url = (response["matches"] || []).group_by { |m| m.dig("threat", "url") }
-
-        normalized_urls.map do |url|
-          if matches_by_url[url].present?
-            build_result(
-              verdict: "phishing",
-              confidence: 0.95,
-              details: {
-                url: url,
-                matches: matches_by_url[url].map { |m| parse_match(m) },
-                source: "google_safe_browsing"
-              }
-            )
-          else
-            build_result(
-              verdict: "clean",
-              confidence: 0.9,
-              details: {
-                url: url,
-                source: "google_safe_browsing"
-              }
-            )
-          end
-        end
-      end
-    end
-
     private
 
     def threat_request(*urls)

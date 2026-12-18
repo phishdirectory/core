@@ -86,24 +86,7 @@ module Phish
       end
     end
 
-    # Get detailed indicator info including properties and links
-    def get_indicator_details(iid)
-      log_info("Getting indicator details for iid: #{iid}")
-
-      with_rate_limit do
-        conn = authenticated_connection
-        response = get(conn, "info.php", { iid: iid, get: "links,properties" })
-        ensure_hash_response(response)
-      end
-    end
-
     private
-
-    def authenticated_connection
-      api_key!
-
-      connection(base_url: BASE_URL)
-    end
 
     def query_indicator(indicator)
       api_key!

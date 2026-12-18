@@ -84,14 +84,6 @@ class Phish::CarrierTest < ActiveSupport::TestCase
     assert_not_includes Phish::Carrier.voip, mobile
   end
 
-  test "in_country scope filters by country_code" do
-    us_carrier = Phish::Carrier.create!(name: "US Carrier", country_code: "US")
-    uk_carrier = Phish::Carrier.create!(name: "UK Carrier", country_code: "GB")
-
-    assert_includes Phish::Carrier.in_country("US"), us_carrier
-    assert_not_includes Phish::Carrier.in_country("US"), uk_carrier
-  end
-
   test "supports soft delete" do
     carrier = Phish::Carrier.create!(name: "To Delete")
     carrier.discard

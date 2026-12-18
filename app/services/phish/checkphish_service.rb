@@ -41,16 +41,6 @@ module Phish
       end
     end
 
-    # Get scan status for a previously submitted job
-    def get_scan_status(job_id)
-      log_info("Fetching scan status: #{job_id}")
-
-      with_rate_limit do
-        response = fetch_scan_status(job_id)
-        parse_scan_result(response)
-      end
-    end
-
     private
 
     def api_connection

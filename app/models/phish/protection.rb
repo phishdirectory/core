@@ -22,7 +22,6 @@ class Phish::Protection < ApplicationRecord
 
   scope :for_domains, -> { where(protectable_type: "Phish::Domain") }
   scope :for_urls, -> { where(protectable_type: "Phish::Url") }
-  scope :by_user, ->(user) { where(protected_by: user) }
   scope :recent, -> { order(created_at: :desc) }
 
   class << self

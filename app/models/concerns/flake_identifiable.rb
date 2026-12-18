@@ -21,7 +21,6 @@ module FlakeIdentifiable
   extend ActiveSupport::Concern
 
   SEPARATOR = "_"
-  BASE36_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
 
   included do
     class_attribute :flake_prefix, default: nil

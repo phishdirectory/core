@@ -47,20 +47,11 @@ class Iok::Indicator < ApplicationRecord
     effective_severity == Iok::Severity::INFORMATIONAL
   end
   scope :tagged, ->(tag) { where("tags @> ?", [ tag ].to_json) }
-  scope :recently_synced, -> { order(synced_at: :desc) }
 
   # The compiled matcher for this indicator.
   # @return [Iok::Rule]
   def rule
     @rule ||= Iok::Rule.new(slug: slug, title: title, detection: detection)
-  end
-
-  # @return [Boolean] whether the detection block still compiles
-  def valid_rule?
-    rule
-    true
-  rescue Iok::Rule::InvalidRule
-    false
   end
 
   def matches?(snapshot)
