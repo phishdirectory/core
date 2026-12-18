@@ -302,7 +302,10 @@ module Phish::Observable
     pending_scans.each do |scan|
       PhishScanCollectJob
         .set(wait: PhishScanCollectJob::COLLECT_AFTER)
-        .perform_later(record_type: self.class.kind, record_id: id, service_name: scan[:service], scan_id: scan[:scan_id])
+        .perform_later(
+          record_type: self.class.kind, record_id: id, service_name: scan[:service], scan_id: scan[:scan_id],
+          checked_at: Time.current
+        )
     end
   end
 

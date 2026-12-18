@@ -199,11 +199,16 @@ class Phish::ObservableTest < ActiveSupport::TestCase
     result = result_for("unknown", confidence: 0.0)
     result[:details][:pending_scans] = [ { service: "cloudflare_radar", scan_id: "scan-xyz" } ]
 
-    assert_enqueued_with(
-      job: PhishScanCollectJob,
-      args: [ { record_type: "domain", record_id: @domain.id, service_name: "cloudflare_radar", scan_id: "scan-xyz" } ]
-    ) do
-      @domain.check!(aggregator: FakeAggregator.new(result))
+    freeze_time do
+      assert_enqueued_with(
+        job: PhishScanCollectJob,
+        args: [ {
+          record_type: "domain", record_id: @domain.id, service_name: "cloudflare_radar", scan_id: "scan-xyz",
+          checked_at: Time.current
+        } ]
+      ) do
+        @domain.check!(aggregator: FakeAggregator.new(result))
+      end
     end
   end
 

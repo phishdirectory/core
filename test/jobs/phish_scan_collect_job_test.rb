@@ -37,11 +37,11 @@ class PhishScanCollectJobTest < ActiveJob::TestCase
     }
   end
 
-  def collect(service, record_id: @domain.id, attempt: 1)
+  def collect(service, record_id: @domain.id, attempt: 1, checked_at: Time.current)
     Phish::ServiceFactory.stub(:build, service) do
       PhishScanCollectJob.perform_now(
         record_type: "domain", record_id: record_id,
-        service_name: "cloudflare_radar", scan_id: "scan-abc", attempt: attempt
+        service_name: "cloudflare_radar", scan_id: "scan-abc", attempt: attempt, checked_at: checked_at
       )
     end
   end
@@ -267,5 +267,30 @@ class PhishScanCollectJobTest < ActiveJob::TestCase
     scoring { collect(CollectableService.new(scan_result("suspicious", 0.75))) }
 
     assert_equal "phishing", @domain.reload.verdict.classification
+  end
+
+  # ===========================================
+  # How late a scan may be
+  # ===========================================
+
+  test "a rate limit that would push the collection past an hour gives up" do
+    assert_no_enqueued_jobs do
+      collect(CollectableService.new(Phish::BaseService::RateLimitError.new("slow down", retry_after: 2.hours.to_i)))
+    end
+  end
+
+  test "a scan that is still not ready an hour after the check gives up" do
+    assert_no_enqueued_jobs do
+      collect(CollectableService.new(nil), checked_at: 58.minutes.ago)
+    end
+  end
+
+  test "the next attempt keeps the time of the original check" do
+    checked_at = 10.minutes.ago.change(usec: 0)
+
+    collect(CollectableService.new(nil), checked_at: checked_at)
+
+    job = enqueued_collect.first
+    assert_equal checked_at, ActiveJob::Arguments.deserialize(job["arguments"]).first[:checked_at]
   end
 end

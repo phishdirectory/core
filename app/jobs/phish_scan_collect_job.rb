@@ -17,11 +17,16 @@ class PhishScanCollectJob < ApplicationJob
   # rescheduled rather than retried, so the wait grows without holding a worker.
   MAX_ATTEMPTS = 3
 
+  # A verdict that arrives later than this after the check is no longer news,
+  # and a long rate limit would otherwise hold the scan for hours.
+  MAX_DELAY = 1.hour
+
   # A missing key needs a person, not another attempt.
   discard_on Phish::BaseService::AuthenticationError
   discard_on Phish::ServiceFactory::UnknownService
 
-  def perform(record_type:, record_id:, service_name:, scan_id:, attempt: 1)
+  # checked_at is when the check that left the scan pending ran.
+  def perform(record_type:, record_id:, service_name:, scan_id:, attempt: 1, checked_at: Time.current)
     record = Phish::Observable.kind(record_type).find_by(id: record_id)
     return unless record
     # A trusted source's classification stands until the next full check.
@@ -29,23 +34,24 @@ class PhishScanCollectJob < ApplicationJob
 
     service = Phish::ServiceFactory.build(service_name)
     answer = service.collect(scan_id: scan_id, kind: record_type, key: record.observed_value)
-    return reschedule(attempt) unless answer
+    return reschedule(attempt, checked_at) unless answer
 
     record.recheck!(service_name, answer: answer)
   rescue Phish::BaseService::AuthenticationError
     raise
   rescue Phish::BaseService::RateLimitError => e
-    reschedule(attempt, wait: HttpClient.retry_wait(e.retry_after))
+    reschedule(attempt, checked_at, wait: HttpClient.retry_wait(e.retry_after))
   rescue Phish::BaseService::ServiceError => e
     Rails.logger.warn("[PhishScanCollect] #{service_name} scan #{scan_id} failed: #{e.message}")
-    reschedule(attempt)
+    reschedule(attempt, checked_at)
   end
 
   private
 
-  def reschedule(attempt, wait: COLLECT_AFTER)
+  def reschedule(attempt, checked_at, wait: COLLECT_AFTER)
     return if attempt >= MAX_ATTEMPTS
+    return if wait.from_now > checked_at + MAX_DELAY
 
-    self.class.set(wait: wait).perform_later(**arguments.first.merge(attempt: attempt + 1))
+    self.class.set(wait: wait).perform_later(**arguments.first.merge(attempt: attempt + 1, checked_at: checked_at))
   end
 end
