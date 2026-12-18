@@ -18,13 +18,14 @@ class Rack::Attack
 
   ### Prevent Brute-Force Login Attacks ###
   #
-  # These used to point at the wrong paths. POST /auth/login is the magic link
-  # request, not the password check, so the "logins" rules throttled magic
-  # links; and /auth/send_magic_link matches no route at all, so the
-  # "magic_links" rules never fired. The actual password endpoint,
-  # POST /auth/password_login, had nothing on it but the blanket per-IP rule.
+  # The POST paths the throttles below watch. A throttle on a path that no
+  # route serves never fires, so test/integration/rate_limiting_test.rb checks
+  # each one against the routes.
   PASSWORD_LOGIN_PATH = "/auth/password_login"
   MAGIC_LINK_PATH = "/auth/login"
+  FORGOT_PASSWORD_PATH = "/auth/password/forgot"
+  SIGNUP_PATH = "/signup"
+  THROTTLED_POST_PATHS = [ PASSWORD_LOGIN_PATH, MAGIC_LINK_PATH, FORGOT_PASSWORD_PATH, SIGNUP_PATH ].freeze
 
   def self.normalized_email(req)
     req.params["email"].to_s.downcase.gsub(/\s+/, "")
@@ -58,11 +59,11 @@ class Rack::Attack
   # Also unthrottled until now, and it sends mail to an address the caller
   # chooses.
   throttle("password_resets/ip", limit: 5, period: 1.hour) do |req|
-    req.ip if req.path == "/auth/password/forgot" && req.post?
+    req.ip if req.path == FORGOT_PASSWORD_PATH && req.post?
   end
 
   throttle("password_resets/email", limit: 3, period: 1.hour) do |req|
-    normalized_email(req).presence if req.path == "/auth/password/forgot" && req.post?
+    normalized_email(req).presence if req.path == FORGOT_PASSWORD_PATH && req.post?
   end
 
   ### API Rate Limiting (Sliding Window with Burst Support) ###
@@ -145,7 +146,7 @@ class Rack::Attack
 
   ### Signup Throttling ###
   throttle("signups/ip", limit: 5, period: 1.hour) do |req|
-    req.ip if req.path == "/signup" && req.post?
+    req.ip if req.path == SIGNUP_PATH && req.post?
   end
 
   ### Blocklist Bad Actors ###

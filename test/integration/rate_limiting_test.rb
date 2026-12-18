@@ -142,4 +142,11 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
     assert_not_instance_of ActiveSupport::Cache::MemoryStore, @original_attack_store,
                            "an in-process store multiplies every limit by the worker count"
   end
+
+  test "every throttled path is a real POST route" do
+    Rack::Attack::THROTTLED_POST_PATHS.each do |path|
+      route = Rails.application.routes.recognize_path(path, method: :post)
+      assert route[:controller].present?, "#{path} matches no POST route"
+    end
+  end
 end
