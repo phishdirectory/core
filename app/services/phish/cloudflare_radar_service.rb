@@ -47,6 +47,9 @@ module Phish
 
     CACHE_TTL = 12.hours
 
+    # An existing scan older than this is no answer about the page today.
+    MAX_SCAN_AGE = 24.hours
+
     # Submitting a URL that is already being scanned can block until the
     # default 30 second timeout, which would spend almost all of the
     # aggregator's budget on this one vendor. Failing fast costs nothing:
@@ -76,7 +79,7 @@ module Phish
       normalized = normalize_url(url)
       log_info("Checking URL: #{normalized}")
 
-      scan(normalized, kind: :url, key: normalized)
+      scan(without_query(normalized), kind: :url, key: normalized)
     end
 
     # Reads a scan that an earlier check left pending. This is the only way the
@@ -93,7 +96,7 @@ module Phish
       return nil if report.nil?
 
       result = build_scan_result(report, kind: kind, key: key, scan_id: scan_id)
-      Rails.cache.write(report_cache_key(kind, key), result, expires_in: CACHE_TTL)
+      cache_decisive(kind, key, result)
       result
     end
 
@@ -123,20 +126,44 @@ module Phish
       scan_id, report = with_rate_limit { resolve_report(url) }
       result = build_scan_result(report, kind: kind, key: key, scan_id: scan_id)
 
-      # A pending scan is not an answer, so caching it would hide the finished
-      # report for the whole TTL.
-      Rails.cache.write(report_cache_key(kind, key), result, expires_in: CACHE_TTL) if report
+      cache_decisive(kind, key, result)
 
       result
     end
 
     # Returns the scan id and its report. The report is nil while the scan is
-    # still running.
+    # still running. Cloudflare takes no new scan while it answers 409, so an
+    # existing scan older than MAX_SCAN_AGE gives neither: there is nothing
+    # worth collecting, and a later check submits a fresh scan.
     def resolve_report(url)
       uuid = submit_scan(url)
       return [ nil, nil ] if uuid.blank?
 
-      [ uuid, fetch_report(uuid) ]
+      report = fetch_report(uuid)
+      return [ nil, nil ] if report && stale?(report)
+
+      [ uuid, report ]
+    end
+
+    def stale?(report)
+      scanned_at = Time.zone.parse(report[:scanned_at].to_s)
+      scanned_at.present? && scanned_at < MAX_SCAN_AGE.ago
+    rescue ArgumentError
+      false
+    end
+
+    # Only a report with a finding or a clean verdict is cached. A pending or
+    # "unknown" report would hide the next real answer for the whole TTL.
+    def cache_decisive(kind, key, result)
+      return if result[:verdict] == "unknown"
+
+      Rails.cache.write(report_cache_key(kind, key), result, expires_in: CACHE_TTL)
+    end
+
+    # A query string or fragment can hold a magic link or a reset token. The
+    # scanner's browser visit would use it up, and Cloudflare would keep it.
+    def without_query(url)
+      url.split(/[?#]/, 2).first
     end
 
     # ===========================================

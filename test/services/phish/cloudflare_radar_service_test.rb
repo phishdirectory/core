@@ -397,6 +397,59 @@ class Phish::CloudflareRadarServiceTest < ActiveSupport::TestCase
     Rails.cache = original_cache
   end
 
+  # A pasted magic link or reset token must not reach Cloudflare, whose
+  # browser visit would also use it up.
+  test "check_url sends the url without its query or fragment" do
+    stub_submit("scan-private")
+    stub_missing_report("scan-private")
+
+    @service.check_url("https://example.com/reset?token=secret#step-2")
+
+    assert_requested :post, scan_url, body: hash_including("url" => "https://example.com/reset")
+  end
+
+  test "a report without verdicts is not cached" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+
+    stub_submit("scan-quiet")
+    stub_report("scan-quiet", report_body(uuid: "scan-quiet", url: "https://quiet.com", malicious: false, has_verdicts: false))
+
+    assert_equal "unknown", @service.check_domain("quiet.com")[:verdict]
+    @service.check_domain("quiet.com")
+
+    assert_requested :post, scan_url, times: 2
+  ensure
+    Rails.cache = original_cache
+  end
+
+  test "collect does not cache a report without verdicts" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+
+    stub_report("scan-quiet", report_body(uuid: "scan-quiet", url: "https://quiet.com", malicious: false, has_verdicts: false))
+    @service.collect(scan_id: "scan-quiet", kind: :domain, key: "quiet.com")
+
+    assert_nil Rails.cache.read("cloudflare_radar:domain:#{Digest::SHA256.hexdigest("quiet.com")}")
+  ensure
+    Rails.cache = original_cache
+  end
+
+  # Cloudflare will not take a new scan while it answers 409, so an old
+  # existing scan is no answer: report pending, with nothing to collect.
+  test "check_domain ignores an existing scan older than a day" do
+    stub_conflict("old-scan")
+    stub_report("old-scan", report_body(
+      uuid: "old-scan", url: "https://repeat.com", malicious: true, phishing: [ "phishing" ], scanned_at: 2.days.ago
+    ))
+
+    result = @service.check_domain("repeat.com")
+
+    assert_equal "unknown", result[:verdict]
+    assert_equal "pending", result[:details][:status]
+    assert_nil result[:details][:scan_id]
+  end
+
   test "check_domain raises AuthenticationError when credentials are missing" do
     assert_raises(Phish::BaseService::AuthenticationError) do
       Phish::CloudflareRadarService.new.check_domain("example.com")
@@ -478,9 +531,9 @@ class Phish::CloudflareRadarServiceTest < ActiveSupport::TestCase
   # envelope, and domainCategories lists each hostname with nested "content"
   # categories.
   def report_body(uuid:, url:, malicious:, has_verdicts: true, phishing: [], phishing_v2: [],
-                  categories: [], risks: [])
+                  categories: [], risks: [], scanned_at: 1.hour.ago)
     {
-      task: { uuid: uuid, url: url, time: 1.hour.ago.iso8601, visibility: "Unlisted" },
+      task: { uuid: uuid, url: url, time: scanned_at.iso8601, visibility: "Unlisted" },
       page: { url: url },
       verdicts: { overall: { malicious: malicious, hasVerdicts: has_verdicts, categories: [], tags: [] } },
       meta: {
