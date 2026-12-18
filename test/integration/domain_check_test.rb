@@ -19,6 +19,26 @@ class DomainCheckTest < ActionDispatch::IntegrationTest
     assert json["created_at"].present?
   end
 
+  test "a domain check says whether the site is still up" do
+    domain = Phish::Domain.create!(domain: "taken-down.netlify.app")
+    domain.update_availability!(dns_resolvable: true, http_reachable: false)
+
+    get api_v1_domain_check_path, params: { domain: "taken-down.netlify.app" }, headers: @headers
+
+    json = JSON.parse(response.body)
+    assert_equal false, json["active"]
+    assert_equal domain.reload.availability_checked_at.iso8601, json["active_checked_at"]
+  end
+
+  test "a domain that was never checked has a null active status" do
+    get api_v1_domain_check_path, params: { domain: "unchecked.example.com" }, headers: @headers
+
+    json = JSON.parse(response.body)
+    assert json.key?("active")
+    assert_nil json["active"]
+    assert_nil json["active_checked_at"]
+  end
+
   test "domain check normalizes input" do
     get api_v1_domain_check_path,
         params: { domain: "https://WWW.EXAMPLE.COM/path?query=1" },

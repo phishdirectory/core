@@ -55,6 +55,17 @@ class DomainAvailabilityCheckJobTest < ActiveJob::TestCase
     end
   end
 
+  test "rechecks a domain nobody looked up lately once its last check is old" do
+    @domain.update!(last_seen_at: 30.days.ago, availability_checked_at: 2.days.ago)
+    fresh = Phish::Domain.create!(domain: "fresh.example.com", last_seen_at: 30.days.ago, availability_checked_at: 2.hours.ago)
+
+    DomainAvailabilityCheckJob.perform_now
+
+    enqueued = enqueued_jobs.select { |job| job["job_class"] == "DomainAvailabilityCheckJob" }.map { |job| job["arguments"].first }
+    assert_includes enqueued, @domain.id
+    assert_not_includes enqueued, fresh.id
+  end
+
   test "handles missing domain gracefully" do
     # Should not raise error for non-existent domain
     assert_nothing_raised do

@@ -1,1 +1,6 @@
 <%= render "admin/shared/field", label: "Domain", value: record.domain, code: true %>
+<%= render "admin/shared/field", label: "Site status",
+      value: { true => "Up", false => "Down", nil => "Not checked yet" }.fetch(record.active) %>
+<% if record.availability_checked_at %>
+  <%= render "admin/shared/field", label: "Status checked", value: l(record.availability_checked_at, format: :long) %>
+<% end %>

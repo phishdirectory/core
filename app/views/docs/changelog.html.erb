@@ -9,7 +9,32 @@
   <div class="space-y-8">
     <div class="border-l-2 border-line-solid pl-6">
       <div class="flex items-center gap-3 mb-2">
-        <%= render "shared/badge", label: "v1.2.0", tone: :info, mono: true %>
+        <%= render "shared/badge", label: "v1.3.0", tone: :info, mono: true %>
+        <span class="text-secondary text-sm">December 2026</span>
+      </div>
+      <h3 class="text-lg font-medium mb-2">Site status for domains</h3>
+      <ul class="space-y-2 font-light">
+        <li class="flex items-start gap-2">
+          <span class="mt-1">+</span>
+          <span>
+            Domain results add <code class="text-ink font-medium">active</code> and
+            <code class="text-ink font-medium">active_checked_at</code>: whether the site was up at its last check
+          </span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="mt-1">+</span>
+          <span>A site on netlify.app or vercel.app counts as down when the host answers that it has no site at that name, though the name still resolves</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="mt-1">+</span>
+          <span>A site that is down keeps its verdict. No existing field changed</span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="border-l-2 border-line pl-6">
+      <div class="flex items-center gap-3 mb-2">
+        <%= render "shared/badge", label: "v1.2.0", tone: :neutral, mono: true %>
         <span class="text-secondary text-sm">September 2026</span>
       </div>
       <h3 class="text-lg font-medium mb-2">Trusted source ingestion</h3>
