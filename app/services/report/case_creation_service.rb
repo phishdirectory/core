@@ -7,7 +7,7 @@ module Report
   class CaseCreationService
     include Report::Logging
 
-    DEFAULT_CONFIDENCE_THRESHOLD = 0.8
+    DEFAULT_CONFIDENCE_THRESHOLD = Verdict::HIGH_CONFIDENCE
 
     attr_reader :reportable, :verdict, :logger
 

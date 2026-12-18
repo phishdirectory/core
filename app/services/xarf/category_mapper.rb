@@ -17,18 +17,18 @@ module Xarf
       "suspicious" => { report_class: "Content", report_type: "Phishing" }
     }.freeze
 
-    # ReporterSeverity is a closed low/medium/high enum.
+    # ReporterSeverity is a closed low/medium/high enum. Its bands are
+    # stricter than Verdict::HIGH_CONFIDENCE: every reported verdict is
+    # already high confidence, and "high" severity asks a desk to act first.
     HIGH_CONFIDENCE = 0.9
     MEDIUM_CONFIDENCE = 0.7
 
     class << self
-      # @return [Hash, nil] { report_class:, report_type: }, or nil when the
-      #   classification is never reported
+      # nil when the classification is never reported.
       def to_xarf(classification)
         CLASSIFICATION_TO_XARF[classification.to_s]
       end
 
-      # @return [String] "low", "medium" or "high"
       def severity_for_confidence(confidence)
         case confidence.to_f
         when HIGH_CONFIDENCE.. then "high"
