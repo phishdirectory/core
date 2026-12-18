@@ -71,6 +71,27 @@ class Phish::ApivoidServiceTest < ActiveSupport::TestCase
     assert_equal 0.55, result[:confidence]
   end
 
+  test "check_domain returns suspicious at the suspicious boundary" do
+    stub_domain(risk: 30)
+
+    assert_equal "suspicious", @service.check_domain("odd.example")[:verdict]
+  end
+
+  test "check_domain returns phishing at the phishing boundary with a blocklist hit" do
+    stub_domain(risk: 70, detected: [ "Phishing Database" ])
+
+    assert_equal "phishing", @service.check_domain("evil.example")[:verdict]
+  end
+
+  test "check_domain keeps a high risk score with no blocklist hit at suspicious" do
+    stub_domain(risk: 90)
+
+    result = @service.check_domain("new-login-example.xyz")
+
+    assert_equal "suspicious", result[:verdict]
+    assert_equal 0.9, result[:confidence]
+  end
+
   test "check_domain returns a weak clean for a low risk score and no detections" do
     stub_domain(risk: 0)
 
@@ -133,13 +154,32 @@ class Phish::ApivoidServiceTest < ActiveSupport::TestCase
 
   test "results are cached to save credits" do
     with_memory_cache do
-      stub_domain(risk: 90)
+      stub_domain(risk: 90, detected: [ "Phishing Database" ])
 
       first = @service.check_domain("evil.example")
       second = @service.check_domain("evil.example")
 
       assert_equal first[:verdict], second[:verdict]
       assert_requested :post, DOMAIN_ENDPOINT, times: 1
+    end
+  end
+
+  test "an unknown result is not cached" do
+    with_memory_cache do
+      stub_request(:post, DOMAIN_ENDPOINT).to_return(json({}))
+
+      @service.check_domain("evil.example")
+      @service.check_domain("evil.example")
+
+      assert_requested :post, DOMAIN_ENDPOINT, times: 2
+    end
+  end
+
+  test "raises ServiceError when APIVoid has a server error" do
+    stub_request(:post, DOMAIN_ENDPOINT).to_return(json({ error: "Server error" }, status: 503))
+
+    assert_raises(Phish::BaseService::ServiceError) do
+      @service.check_domain("evil.example")
     end
   end
 

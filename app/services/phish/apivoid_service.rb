@@ -23,14 +23,19 @@ module Phish
     BASE_URL = "https://api.apivoid.com/v2/"
 
     # The URL scan fetches the page and "can take up to 60 seconds". The docs
-    # ask for a client timeout of at least 90.
+    # ask for a client timeout of at least 90. AggregatorService gives every
+    # vendor 35 seconds (OVERALL_TIMEOUT) and then kills the call, so call
+    # check_url directly, from a job, not through the aggregator.
     URL_TIMEOUT = 90
 
     CACHE_TTL = 12.hours
 
-    # risk_score.result at or above this is phishing.
+    # The docs give no thresholds for risk_score, so these are ours. A high
+    # score is phishing only with evidence behind it: a blocklist hit, or a
+    # match of APIVoid's phishing rules. Host heuristics alone (dashes, a
+    # young domain, an abused TLD) can push the score up, so a high score with
+    # no hit is suspicious.
     PHISHING_RISK = 70
-    # At or above this, or on any blocklist, is suspicious.
     SUSPICIOUS_RISK = 30
 
     # A blocklist miss is weak evidence: a new phishing domain is on no list
@@ -100,7 +105,7 @@ module Phish
         [ "phishing", [ (risk || 0) / 100.0, PHISHING_HEURISTIC_CONFIDENCE ].max.round(2) ]
       elsif risk.nil?
         [ "unknown", 0.0 ]
-      elsif risk >= PHISHING_RISK
+      elsif risk >= PHISHING_RISK && detections.positive?
         [ "phishing", (risk / 100.0).round(2) ]
       elsif risk >= SUSPICIOUS_RISK || detections.positive?
         [ "suspicious", [ risk / 100.0, MIN_SUSPICIOUS_CONFIDENCE ].max.round(2) ]
@@ -124,9 +129,16 @@ module Phish
       engines.filter_map { |engine| engine["name"] if engine.is_a?(Hash) && engine["detected"] == true }
     end
 
-    def cached(kind, value, &)
+    # An unknown is no answer (an empty or broken body), so it is not kept:
+    # the next check asks again.
+    def cached(kind, value)
       key = "apivoid:#{kind}:#{Digest::SHA256.hexdigest(value)}"
-      Rails.cache.read(key) || yield.tap { |result| Rails.cache.write(key, result, expires_in: CACHE_TTL) }
+      cached = Rails.cache.read(key)
+      return cached if cached
+
+      result = yield
+      Rails.cache.write(key, result, expires_in: CACHE_TTL) unless result[:verdict] == "unknown"
+      result
     end
   end
 end
