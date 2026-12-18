@@ -20,8 +20,8 @@ module Xarf
     # ReporterSeverity is a closed low/medium/high enum. Its bands are
     # stricter than Verdict::HIGH_CONFIDENCE: every reported verdict is
     # already high confidence, and "high" severity asks a desk to act first.
-    HIGH_CONFIDENCE = 0.9
-    MEDIUM_CONFIDENCE = 0.7
+    HIGH_SEVERITY_CONFIDENCE = 0.9
+    MEDIUM_SEVERITY_CONFIDENCE = 0.7
 
     class << self
       # nil when the classification is never reported.
@@ -31,8 +31,8 @@ module Xarf
 
       def severity_for_confidence(confidence)
         case confidence.to_f
-        when HIGH_CONFIDENCE.. then "high"
-        when MEDIUM_CONFIDENCE...HIGH_CONFIDENCE then "medium"
+        when HIGH_SEVERITY_CONFIDENCE.. then "high"
+        when MEDIUM_SEVERITY_CONFIDENCE...HIGH_SEVERITY_CONFIDENCE then "medium"
         else "low"
         end
       end
