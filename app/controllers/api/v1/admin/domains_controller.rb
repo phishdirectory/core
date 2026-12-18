@@ -10,7 +10,6 @@ module Api
         # bounded: this used to accept an unbounded array and hand it to a job.
         MAX_IMPORT_SIZE = 5_000
 
-        # POST /api/v1/admin/domain/bulk_import
         def bulk_import
           domains = Array(params[:domains]).map { |d| d&.strip&.downcase }.compact.uniq
 
@@ -25,7 +24,6 @@ module Api
             }, status: :bad_request
           end
 
-          # Queue the import job
           job = BulkDomainImportJob.perform_later(domains, current_user.id)
 
           render json: {
@@ -33,14 +31,6 @@ module Api
             job_id: job.job_id,
             message: "Domains queued for processing"
           }, status: :accepted
-        end
-
-        private
-
-        def require_admin!
-          return if current_user&.admin?
-
-          render json: { error: "Admin access required" }, status: :forbidden
         end
       end
     end

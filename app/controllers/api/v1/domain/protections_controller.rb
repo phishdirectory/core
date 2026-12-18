@@ -44,7 +44,7 @@ module Api
         private
 
         def set_protection
-          @protection = find_by_public_or_uuid!(Phish::Protection, params[:id], prefix: "prt")
+          @protection = Phish::Protection.find(params[:id])
         end
 
         def protection_params
@@ -59,12 +59,6 @@ module Api
             protected_by: protection.protected_by.public_id,
             created_at: protection.created_at.iso8601
           }
-        end
-
-        def require_admin!
-          return if current_user&.admin?
-
-          render json: { error: "Admin access required" }, status: :forbidden
         end
       end
     end

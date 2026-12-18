@@ -4,17 +4,14 @@ module Api
   module V1
     module User
       class UsersController < BaseController
-        # Require user authentication (not service)
         before_action :require_user!
 
-        # GET /api/v1/user/me
         def me
           render json: {
             user: serialize_user(current_user)
           }
         end
 
-        # PUT /api/v1/user/me
         def update
           if current_user.update(user_params)
             render json: {
