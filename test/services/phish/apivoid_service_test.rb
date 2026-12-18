@@ -92,6 +92,16 @@ class Phish::ApivoidServiceTest < ActiveSupport::TestCase
     assert_equal 0.9, result[:confidence]
   end
 
+  test "check_domain counts is_domain_blacklisted as a hit when detections is missing" do
+    stub_request(:post, DOMAIN_ENDPOINT).to_return(json({
+      host: "listed.example",
+      security_checks: { is_domain_blacklisted: true },
+      risk_score: { result: 15 }
+    }))
+
+    assert_equal "suspicious", @service.check_domain("listed.example")[:verdict]
+  end
+
   test "check_domain returns a weak clean for a low risk score and no detections" do
     stub_domain(risk: 0)
 

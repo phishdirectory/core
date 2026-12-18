@@ -82,8 +82,9 @@ module Phish
       risk = risk_score(response)
       detections = blacklist["detections"].is_a?(Integer) ? blacklist["detections"] : 0
       phishing_heuristic = checks["is_phishing_heuristic"] == true
+      listed = detections.positive? || checks["is_domain_blacklisted"] == true
 
-      verdict, confidence = classify(risk, detections, phishing_heuristic)
+      verdict, confidence = classify(risk, listed, phishing_heuristic)
 
       build_result(
         verdict: verdict,
@@ -100,14 +101,14 @@ module Phish
       )
     end
 
-    def classify(risk, detections, phishing_heuristic)
+    def classify(risk, listed, phishing_heuristic)
       if phishing_heuristic
         [ "phishing", [ (risk || 0) / 100.0, PHISHING_HEURISTIC_CONFIDENCE ].max.round(2) ]
       elsif risk.nil?
         [ "unknown", 0.0 ]
-      elsif risk >= PHISHING_RISK && detections.positive?
+      elsif risk >= PHISHING_RISK && listed
         [ "phishing", (risk / 100.0).round(2) ]
-      elsif risk >= SUSPICIOUS_RISK || detections.positive?
+      elsif risk >= SUSPICIOUS_RISK || listed
         [ "suspicious", [ risk / 100.0, MIN_SUSPICIOUS_CONFIDENCE ].max.round(2) ]
       else
         [ "clean", CLEAN_CONFIDENCE ]
