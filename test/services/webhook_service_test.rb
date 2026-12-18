@@ -59,7 +59,7 @@ class WebhookServiceTest < ActiveSupport::TestCase
 
   test "broadcasting an event nobody defined is a programming error" do
     assert_raises(ArgumentError) do
-      WebhookService.send(:broadcast_event, "totally.made.up", {})
+      WebhookService.send(:broadcast_event, "totally.made.up", {}, webhooks: Service::Webhook.all)
     end
   end
 

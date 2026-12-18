@@ -8,7 +8,7 @@ class WebhookService
         new_access_level: new_level,
         old_access_level: old_level,
         changed_at: Time.current.iso8601
-      })
+      }, webhooks: Service::Webhook.all)
     end
 
     # The payload carries the user's email, so only the service that created
@@ -27,7 +27,7 @@ class WebhookService
         classification: verdict.classification,
         confidence: verdict.confidence_score,
         checked_at: Time.current.iso8601
-      })
+      }, webhooks: Service::Webhook.all)
     end
 
     def notify_url_verdict(url, verdict)
@@ -37,7 +37,7 @@ class WebhookService
         classification: verdict.classification,
         confidence: verdict.confidence_score,
         checked_at: Time.current.iso8601
-      })
+      }, webhooks: Service::Webhook.all)
     end
 
     private
@@ -45,7 +45,7 @@ class WebhookService
     # Only endpoints that asked for this event receive it. Previously every
     # webhook received every event, so user.created delivered a new user's
     # email address to every registered endpoint of every service.
-    def broadcast_event(event, payload, webhooks: Service::Webhook.all)
+    def broadcast_event(event, payload, webhooks:)
       unless Service::Webhook::EVENTS.include?(event)
         raise ArgumentError, "Unknown webhook event: #{event}"
       end
