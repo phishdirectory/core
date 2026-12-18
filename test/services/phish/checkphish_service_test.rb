@@ -73,12 +73,14 @@ class Phish::CheckphishServiceTest < ActiveSupport::TestCase
   end
 
   test "check_url reports an unrecognized disposition as unknown, not as a risk" do
-    stub_scan(disposition: "adult")
+    [ "adult", "mortgage", nil ].each do |disposition|
+      stub_scan(disposition: disposition)
 
-    result = @service.check_url("https://other.example")
+      result = @service.check_url("https://other.example")
 
-    assert_equal "unknown", result[:verdict]
-    assert_equal 0.0, result[:confidence]
+      assert_equal "unknown", result[:verdict], disposition.inspect
+      assert_equal 0.0, result[:confidence]
+    end
   end
 
   test "check_url is pending when the scan does not finish" do
