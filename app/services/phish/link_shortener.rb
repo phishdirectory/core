@@ -21,10 +21,9 @@ class Phish::LinkShortener
     ow.ly
     is.gd v.gd
     buff.ly
-    rebrand.ly
+    rebrand.ly rb.gy
     cutt.ly
     shorturl.at
-    rb.gy
     t.ly
     tiny.cc
     bl.ink
@@ -32,16 +31,30 @@ class Phish::LinkShortener
     lnkd.in
     dlvr.it
     qrco.de
-    shorturl.com
     short.gy
-    tiny.one
     urlz.fr
     clck.ru
+    gg.gg
+    x.co
+    kurl.ru
+    7ink.ru
+    u.to
+    n9.cl
+    shorter.me
+    go-link.ru
+    surl.li
+    e.vg
+    dub.sh
+    snl.ink
+    snick.link
   ].to_set.freeze
 
   MAX_REDIRECTS = 5
-  TIMEOUT = 10
-  OPEN_TIMEOUT = 5
+  TIMEOUT = 5
+  OPEN_TIMEOUT = 3
+  # A check can run inside a web request (the dashboard, the public X-ARF
+  # tool), so an expansion gives up after this long, however many hops are left.
+  DEADLINE = 10
 
   # The outcome of an expansion. destination is nil when the link did not
   # lead off the shortener, and error says why.
@@ -74,8 +87,10 @@ class Phish::LinkShortener
   def expand(url)
     current = url.to_s
     hops = [ current ]
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + DEADLINE
 
     MAX_REDIRECTS.times do
+      return failure(hops, "gave up after #{DEADLINE} seconds") if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
       return failure(hops, "refusing to fetch internal address #{current}") if WebhookAddressPolicy.internal?(current)
 
       location = redirect_target(current)
@@ -104,15 +119,21 @@ class Phish::LinkShortener
     location = location.to_s.strip
     return nil if location.blank?
 
-    target = URI.join(url, location)
+    target = URI.join(url, escape(location))
     target.is_a?(URI::HTTP) ? target.to_s : nil
+  end
+
+  # Shorteners pass the destination through as it was given, so a Location can
+  # hold raw UTF-8 or spaces, which URI will not parse.
+  def escape(location)
+    location.gsub(/[^\x21-\x7e]/) { |char| char.bytes.map { |byte| format("%%%02X", byte) }.join }
   end
 
   # TinyURL sends some links to a preview page instead of redirecting. The
   # page names the destination in one known link.
   def preview_target(url, response)
     uri = URI.parse(url)
-    return nil unless response.status == 200 && uri.host == "tinyurl.com" && uri.path.start_with?("/preview/")
+    return nil unless response.status == 200 && uri.host.to_s.delete_prefix("www.") == "tinyurl.com" && uri.path.start_with?("/preview/")
 
     Nokogiri::HTML5(response.body.to_s).at_css("a#long-link")&.[]("href")
   end

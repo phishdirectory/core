@@ -67,6 +67,43 @@ class Phish::LinkShortenerTest < ActiveSupport::TestCase
     assert_equal "https://evil.test/login", Phish::LinkShortener.expand("https://tinyurl.com/google").destination
   end
 
+  test "reads the preview page of a www.tinyurl.com link too" do
+    redirect("https://www.tinyurl.com/google", "https://tinyurl.com/preview/google", status: 302)
+    stub_request(:get, "https://tinyurl.com/preview/google")
+      .to_return(status: 200, body: '<a id="long-link" href="https://evil.test/">here</a>')
+
+    assert_equal "https://evil.test/", Phish::LinkShortener.expand("https://www.tinyurl.com/google").destination
+  end
+
+  test "expands a Location with raw UTF-8 and spaces in it" do
+    stub_request(:get, "https://bit.ly/abc")
+      .to_return(status: 301, headers: { "Location" => "https://evil.test/caf\u00e9 login" })
+
+    assert_equal "https://evil.test/caf%C3%A9%20login", Phish::LinkShortener.expand("https://bit.ly/abc").destination
+  end
+
+  test "gives up when the shorteners take too long in total" do
+    redirect("https://bit.ly/a", "https://tinyurl.com/b")
+    clock = [ 0, 0, Phish::LinkShortener::DEADLINE + 1 ]
+
+    expansion = Process.stub(:clock_gettime, ->(*) { clock.shift || 100 }) do
+      Phish::LinkShortener.expand("https://bit.ly/a")
+    end
+
+    assert_not expansion.expanded?
+    assert_match "gave up", expansion.error
+  end
+
+  test "every seeded link shortener contact names its host, and the host is known" do
+    require Rails.root.join("db/seeds/abuse_contacts")
+    seeded = Seeds::AbuseContacts::CONTACTS.select { |contact| Phish::LinkShortener.shortener?(contact[:name]) }
+
+    assert seeded.size > 20
+    seeded.each do |contact|
+      assert_includes Array(contact[:hostname_patterns]), contact[:name].downcase, "#{contact[:name]} needs a hostname pattern"
+    end
+  end
+
   test "a link that does not redirect has no destination" do
     stub_request(:get, "https://bit.ly/gone").to_return(status: 404)
 

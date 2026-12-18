@@ -14,6 +14,9 @@ Full URL: <%= @payload[:url] %>
 <% if @payload[:destination_url].present? %>
 Leads to: <%= @payload[:destination_url] %>
 <% end %>
+<% if @payload[:shortened_url].present? %>
+Reached through the short link: <%= @payload[:shortened_url] %>
+<% end %>
 Classification: <%= @payload[:classification]&.titleize %>
 Confidence: <%= (@payload[:confidence].to_f * 100).round(1) %>%
 Detected At: <%= @payload[:detected_at] %>
