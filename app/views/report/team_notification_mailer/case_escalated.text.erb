@@ -1,0 +1,17 @@
+CASE ESCALATED
+==============
+
+CASE DETAILS
+------------
+Case Number: <%= @case.case_number %>
+Domain: <%= @case.domain_name %>
+<% if @case.url_value.present? -%>
+URL: <%= @case.url_value %>
+<% end -%>
+Created: <%= @case.created_at.strftime("%Y-%m-%d %H:%M UTC") %>
+
+REASON
+------
+<%= @reason %>
+
+View Case: <%= admin_report_case_url(@case) %>

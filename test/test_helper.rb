@@ -107,10 +107,7 @@ module ActiveSupport
     end
 
     def create_test_submission(report_case, contact)
-      report_case.submissions.create!(
-        abuse_contact: contact,
-        payload: report_case.submissions.build(abuse_contact: contact).build_payload
-      )
+      report_case.add_submission!(contact)
     end
   end
 end

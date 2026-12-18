@@ -1,102 +1,59 @@
 # frozen_string_literal: true
 
 module Report
-  # Submits an individual report to an abuse contact
+  # Delivers one submission to its abuse contact.
+  #
+  # This is the only place that decides what a delivery attempt means: the
+  # channel classes only send, and the submission's state machine records the
+  # outcome. A failed attempt is retried on the submission's own schedule,
+  # not ActiveJob's, so the wait survives in the database.
   class SubmitReportJob < ApplicationJob
     queue_as QUEUE_DEFAULT
 
-    # Don't use ActiveJob retry - we manage retries ourselves via submission state
-    discard_on StandardError do |job, error|
-      submission = Report::Submission.find_by(id: job.arguments.first)
-      if submission
-        Rails.logger.error("[Report::SubmitReportJob] Submission #{submission.public_id} failed: #{error.message}")
-        schedule_retry(submission, error)
-      end
-    end
+    CHANNELS = {
+      "email" => Report::EmailSubmissionService,
+      "api" => Report::ApiSubmissionService,
+      "web_form" => Report::WebFormSubmissionService
+    }.freeze
 
     def perform(submission_id)
       submission = Report::Submission.find_by(id: submission_id)
+      return unless submission&.undelivered?
 
-      unless submission
-        Rails.logger.warn("[Report::SubmitReportJob] Submission not found: #{submission_id}")
-        return
-      end
+      # The dependency's own delivery enqueues this job again once it settles.
+      return unless submission.dependency_satisfied?
 
-      # Check if submission is in valid state
-      unless submission.status_pending? || submission.status_queued?
-        Rails.logger.info("[Report::SubmitReportJob] Submission #{submission.public_id} not pending/queued (#{submission.status})")
-        return
-      end
+      submission.enqueue! if submission.pending?
+      submission.start_attempt!
+      channel = CHANNELS.fetch(submission.abuse_contact.method).new(submission)
 
-      # Check dependency
-      unless submission.dependency_satisfied?
-        Rails.logger.info("[Report::SubmitReportJob] Submission #{submission.public_id} waiting for dependency")
-        # Re-queue with delay
-        Report::SubmitReportJob.set(wait: 1.minute).perform_later(submission_id)
-        return
-      end
-
-      # Enqueue if still pending
-      submission.enqueue! if submission.status_pending?
-
-      # Submit based on contact method
-      success = case submission.abuse_contact.method
-      when "email"
-        Report::EmailSubmissionService.new(submission).submit!
-      when "api"
-        Report::ApiSubmissionService.new(submission).submit!
-      when "web_form"
-        Report::WebFormSubmissionService.new(submission).submit!
+      begin
+        outcome = channel.deliver
+      rescue StandardError => e
+        record_failure(submission, channel, e)
       else
-        Rails.logger.error("[Report::SubmitReportJob] Unknown contact method: #{submission.abuse_contact.method}")
-        false
+        outcome == :skipped ? submission.skip! : submission.mark_sent!
       end
 
-      if success
-        # Trigger dependent submissions
-        submission.dependent_submissions.pending.each do |dependent|
-          Report::SubmitReportJob.perform_later(dependent.id)
-        end
-
-        # Update case status
-        update_case_status(submission.case)
-      end
+      release_dependents(submission) unless submission.undelivered?
     end
 
     private
 
-    def update_case_status(report_case)
-      report_case.reload
+    def record_failure(submission, channel, error)
+      logger.error("[Report::SubmitReportJob] Submission #{submission.public_id} failed: #{error.class} #{error.message}")
+      submission.record_failure!(error.message, retry_in: error.try(:retry_after)&.seconds)
 
-      # Check if all submissions are done (sent, resolved, failed, or skipped)
-      pending_count = report_case.submissions.where(status: %w[pending queued]).count
-
-      if pending_count.zero?
-        sent_count = report_case.submissions.where(status: %w[sent acknowledged]).count
-
-        if sent_count > 0 && report_case.may_await_responses?
-          report_case.await_responses!
-          Rails.logger.info("[Report::SubmitReportJob] Case #{report_case.case_number} now awaiting responses")
-        end
+      if submission.failed?
+        channel.permanently_failed(error)
+      else
+        self.class.set(wait_until: submission.next_retry_at).perform_later(submission.id)
       end
-
-      report_case.update_status_from_submissions!
     end
 
-    # Schedule a retry for failed submissions
-    def self.schedule_retry(submission, error)
-      submission.record_response!(
-        status_code: 0,
-        body: error.message
-      )
-
-      if submission.retryable?
-        wait_time = submission.retry_delay
-        Report::SubmitReportJob.set(wait: wait_time).perform_later(submission.id)
-        Rails.logger.info("[Report::SubmitReportJob] Scheduled retry for #{submission.public_id} in #{wait_time.inspect}")
-      else
-        submission.fail!("Max attempts reached: #{error.message}") if submission.may_fail?
-        Rails.logger.error("[Report::SubmitReportJob] Submission #{submission.public_id} failed permanently after #{submission.attempts} attempts")
+    def release_dependents(submission)
+      submission.dependent_submissions.pending.find_each do |dependent|
+        self.class.perform_later(dependent.id)
       end
     end
   end

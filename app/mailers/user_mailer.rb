@@ -25,30 +25,6 @@ class UserMailer < ApplicationMailer
     )
   end
 
-  def login_notification
-    @user = params[:user]
-    @ip_address = params[:ip_address]
-    @timestamp = params[:timestamp]
-    @user_agent = params[:user_agent]
-    @location = params[:location]
-
-    mail(
-      to: email_address_with_name(@user.email, @user.full_name),
-      from: email_address_with_name("logins@transactional.phish.directory", "phish.directory"),
-      subject: env_subject("New Sign-in Detected - phish.directory")
-    )
-  end
-
-  def api_key_created
-    @user = params[:user]
-    @api_key_name = params[:api_key_name]
-
-    mail(
-      to: email_address_with_name(@user.email, @user.full_name),
-      subject: env_subject("New API Key Created")
-    )
-  end
-
   def password_reset
     @user = params[:user]
     @reset_url = reset_password_url(token: params[:token])

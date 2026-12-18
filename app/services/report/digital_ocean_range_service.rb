@@ -19,7 +19,7 @@ module Report
       cidrs = parse_cidrs(fetch_ranges)
 
       if cidrs.empty?
-        log_error("Range list was empty", ServiceError.new("no usable CIDR blocks"))
+        log_error("Range list had no usable CIDR blocks")
         return { success: false, error: "No IP ranges returned" }
       end
 
@@ -50,12 +50,7 @@ module Report
     def parse_cidrs(body)
       body.each_line.filter_map do |line|
         cidr = line.split(",").first.to_s.strip
-        next if cidr.blank?
-
-        IPAddr.new(cidr)
-        cidr
-      rescue IPAddr::InvalidAddressError
-        nil
+        cidr if Report::Network.ip(cidr)
       end
     end
   end

@@ -7,12 +7,6 @@ module Admin
 
     private
 
-    def generate_xarf_report(domain)
-      generator = Xarf::ReportGenerator.new
-      report = generator.generate_for_domain(domain)
-      return nil if report[:error]
-
-      JSON.pretty_generate(report)
-    end
+    def generate_xarf_report(record) = Xarf::ReportGenerator.json_for(record)
   end
 end

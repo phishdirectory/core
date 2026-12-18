@@ -12,12 +12,14 @@ class Report::Case < ApplicationRecord
   set_flake_prefix "case"
   set_flake_column :case_number
 
+  # The address a case is CC'd and replied to on. Flake ids are lowercase
+  # base36, so the address survives mail systems that change its case.
+  INBOUND_ADDRESS = /\A(#{flake_prefix}_[a-z0-9]+)@#{Regexp.escape(Report::Identity::CASES_DOMAIN)}\z/i
+
   has_paper_trail
 
-  # Active Storage for manual review PDFs
   has_one_attached :manual_review_pdf
 
-  # Associations
   belongs_to :reportable, polymorphic: true
   belongs_to :verdict_snapshot, class_name: "Verdict"
 
@@ -34,31 +36,16 @@ class Report::Case < ApplicationRecord
 
   has_many :abuse_contacts, through: :submissions
 
-  # Enum
-  enum :status, {
-    pending: "pending",
-    submitting: "submitting",
-    awaiting_response: "awaiting_response",
-    partially_resolved: "partially_resolved",
-    resolved: "resolved",
-    escalated: "escalated"
-  }, prefix: true
-
-  # Validations
   validates :case_number, presence: true, uniqueness: true
   validates :confidence_at_creation, presence: true,
             numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }
   validates :reportable_type, inclusion: { in: %w[Phish::Domain Phish::Url] }
 
-  # Scopes
-  scope :active, -> { where(status: %w[pending submitting awaiting_response]) }
-  scope :needs_attention, -> { where(status: %w[pending escalated]) }
+  # Every case that is not resolved is still being worked, so a new case for
+  # the same site would only send the same reports again.
+  scope :unresolved, -> { where.not(status: "resolved") }
   scope :needs_manual_review, -> { where(requires_manual_review: true) }
-  scope :for_domain, ->(domain_id) { where(reportable_type: "Phish::Domain", reportable_id: domain_id) }
-  scope :for_url, ->(url_id) { where(reportable_type: "Phish::Url", reportable_id: url_id) }
-  scope :recent, -> { order(created_at: :desc) }
 
-  # AASM State Machine (uses PostgreSQL enum, not Rails enum)
   aasm column: :status do
     state :pending, initial: true
     state :submitting
@@ -67,100 +54,98 @@ class Report::Case < ApplicationRecord
     state :resolved
     state :escalated
 
+    after_all_events :update_activity!
+
     event :start_submitting do
       transitions from: :pending, to: :submitting
-      after do
-        update!(first_submitted_at: Time.current)
-        update_activity!
-      end
+      after { update!(first_submitted_at: Time.current) }
     end
 
     event :await_responses do
       transitions from: :submitting, to: :awaiting_response
-      after { update_activity! }
     end
 
     event :partial_resolve do
       transitions from: %i[submitting awaiting_response], to: :partially_resolved
-      after { update_activity! }
     end
 
     event :resolve do
       transitions from: %i[awaiting_response partially_resolved escalated], to: :resolved
-      after do
-        update!(resolved_at: Time.current)
-        update_activity!
-      end
+      after { update!(resolved_at: Time.current) }
     end
 
     event :escalate do
       transitions from: %i[pending submitting awaiting_response partially_resolved], to: :escalated
-      after { update_activity! }
     end
 
     event :reopen do
       transitions from: %i[resolved escalated], to: :awaiting_response
-      after { update_activity! }
     end
   end
 
-  # Instance methods
+  # @param addresses [Array<String>] the recipients of an inbound email
+  def self.find_by_address(addresses)
+    case_number = Array(addresses).lazy.filter_map { |address| address.to_s[INBOUND_ADDRESS, 1] }.first
+    find_by_flake_id(case_number)
+  end
 
-  # Get the domain name (works for both Domain and URL reportables)
   def domain_name
-    case reportable_type
-    when "Phish::Domain"
-      reportable&.domain
-    when "Phish::Url"
-      reportable&.domain
-    end
+    reportable&.domain
   end
 
-  # Get URL if reportable is a URL
   def url_value
-    reportable_type == "Phish::Url" ? reportable&.url : nil
+    reportable&.url if reportable.is_a?(Phish::Url)
   end
 
-  # Email address for CC'ing on reports (enables reply threading)
+  # CC'd on every report so that replies thread back onto the case.
   def email_address
-    "#{case_number}@cases.phish.directory"
+    "#{case_number}@#{Report::Identity::CASES_DOMAIN}"
   end
 
-  # Update last_activity_at timestamp
+  # What every submission of this case reports. The facts come from the
+  # verdict snapshot taken when the case opened, not the live verdict.
+  def report_payload(**extra)
+    {
+      domain: domain_name,
+      url: url_value,
+      classification: verdict_snapshot&.classification,
+      confidence: confidence_at_creation,
+      sources: verdict_snapshot&.sources || [],
+      detected_at: verdict_snapshot&.created_at&.iso8601,
+      case_reference: case_number,
+      reporter: Report::Identity::ORG,
+      reporter_email: email_address,
+      **extra
+    }.compact
+  end
+
+  def add_submission!(contact, depends_on: nil, **extra)
+    submissions.create!(
+      abuse_contact: contact,
+      payload: report_payload(**extra),
+      depends_on_submission: depends_on
+    )
+  end
+
   def update_activity!
     update!(last_activity_at: Time.current)
   end
 
-  # Check if all submissions are resolved
-  def all_submissions_resolved?
-    submissions.where.not(status: %w[resolved skipped failed]).empty?
-  end
-
-  # Check if any submissions are still pending/queued
-  def has_pending_submissions?
-    submissions.where(status: %w[pending queued]).exists?
-  end
-
-  # Get submissions ready to be sent
-  def ready_submissions
-    submissions.pending.select(&:dependency_satisfied?)
-  end
-
-  # Update case status based on submissions
+  # Moves the case along as its submissions settle. Called after every
+  # submission state change.
   def update_status_from_submissions!
-    return if status_resolved? || status_escalated?
+    return if resolved? || escalated?
 
-    if all_submissions_resolved?
+    if submissions.unfinished.none?
       resolve! if may_resolve?
-    elsif submissions.where(status: "resolved").exists?
+    elsif submissions.resolved.exists?
       partial_resolve! if may_partial_resolve?
-    elsif !has_pending_submissions? && submissions.where(status: "sent").exists?
+    elsif submissions.undelivered.none? && submissions.awaiting_reply.exists?
       await_responses! if may_await_responses?
     end
   end
 
-  # Mark for manual review
-  def mark_for_manual_review!(reason = nil)
+  def mark_for_manual_review!(reason)
     update!(
       requires_manual_review: true,
       notes: [ notes, "Manual review required: #{reason}" ].compact.join("\n")

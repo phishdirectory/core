@@ -10,10 +10,16 @@ class Report::AbuseContact < ApplicationRecord
 
   has_paper_trail
 
-  # Lockbox encryption for API credentials
   has_encrypted :api_endpoint, :api_key
 
-  # Associations
+  # Priority for a new contact of each type. Lower numbers are reported first.
+  DEFAULT_PRIORITIES = {
+    "registrar" => 10,
+    "security_vendor" => 20,
+    "hosting" => 30,
+    "other" => 50
+  }.freeze
+
   has_many :submissions, class_name: "Report::Submission",
            foreign_key: :abuse_contact_id,
            dependent: :restrict_with_error,
@@ -29,7 +35,6 @@ class Report::AbuseContact < ApplicationRecord
            dependent: :nullify,
            inverse_of: :matched_registrar_contact
 
-  # Enums
   enum :contact_type, {
     registrar: "registrar",
     hosting: "hosting",
@@ -43,7 +48,6 @@ class Report::AbuseContact < ApplicationRecord
     api: "api"
   }, prefix: :contact
 
-  # Validations
   validates :name, presence: true
   validates :contact_type, presence: true
   validates :method, presence: true
@@ -53,19 +57,13 @@ class Report::AbuseContact < ApplicationRecord
   validates :web_form_url, format: { with: URI::DEFAULT_PARSER.make_regexp(%w[http https]) }, allow_blank: true
   validates :priority, numericality: { only_integer: true, greater_than: 0 }
 
-  # Scopes
   scope :active, -> { where(active: true) }
-  scope :inactive, -> { where(active: false) }
   scope :registrars, -> { where(contact_type: "registrar") }
-  scope :hosting_providers, -> { where(contact_type: "hosting") }
-  scope :security_vendors, -> { where(contact_type: "security_vendor") }
   scope :trusted, -> { where(trusted_reporter: true) }
   scope :by_priority, -> { order(priority: :asc) }
   scope :with_ip_ranges, -> { where("jsonb_array_length(ip_ranges) > 0") }
 
-  # Class methods
   class << self
-    # Find contact matching a registrar name
     def find_for_registrar(registrar_name)
       return nil if registrar_name.blank?
 
@@ -90,7 +88,6 @@ class Report::AbuseContact < ApplicationRecord
 
       active.by_priority.find { |contact| contact.matches_hostname?(hostnames) }
     end
-    alias_method :find_for_nameservers, :find_for_hostnames
 
     # Find contact whose published IP ranges cover any of the given addresses
     #
@@ -101,27 +98,30 @@ class Report::AbuseContact < ApplicationRecord
     # @param addresses [Array<String>] IP addresses the domain resolves to
     # @return [Report::AbuseContact, nil]
     def find_for_ip(addresses)
-      ips = Array(addresses).filter_map { |address| parse_ip(address) }
+      ips = Array(addresses).filter_map { |address| Report::Network.ip(address) }
       return nil if ips.empty?
 
       active.with_ip_ranges.by_priority.find { |contact| contact.covers_ip?(ips) }
     end
 
-    # Get all contacts that should always receive reports
+    # Contacts that receive every report, whoever hosts the site
     def always_report_to
       active.trusted.by_priority
     end
-
-    private
-
-    def parse_ip(address)
-      IPAddr.new(address.to_s)
-    rescue IPAddr::InvalidAddressError
-      nil
-    end
   end
 
-  # Instance methods
+  # The handler a submission service uses for this contact: the one named in
+  # web_form_fields, or else the first whose name patterns match the contact
+  # name. Contacts created by hand rarely set the field, so the name decides.
+  #
+  # @param handlers [Hash{String => Array<String>}] handler => name patterns
+  # @return [String, nil]
+  def handler_in(handlers)
+    configured = web_form_fields.to_h.values_at("handler", "api_type").compact.first.to_s.downcase
+    return configured if handlers.key?(configured)
+
+    handlers.find { |_handler, patterns| patterns.any? { |pattern| name.downcase.include?(pattern) } }&.first
+  end
 
   # Check whether any of the given hostnames matches this contact's patterns
   #
@@ -131,14 +131,12 @@ class Report::AbuseContact < ApplicationRecord
   # @param hostnames [Array<String>] hostnames from the zone
   # @return [Boolean]
   def matches_hostname?(hostnames)
-    patterns = Array(hostname_patterns).compact_blank
+    patterns = Report::Network.hostnames(hostname_patterns)
     return false if patterns.empty?
 
-    names = Array(hostnames).map { |name| name.to_s.downcase.chomp(".") }
+    names = Report::Network.hostnames(hostnames)
 
     patterns.any? do |pattern|
-      pattern = pattern.to_s.downcase.chomp(".")
-
       names.any? do |name|
         File.fnmatch?(pattern, name, File::FNM_CASEFOLD) ||
           name == pattern ||
@@ -159,10 +157,6 @@ class Report::AbuseContact < ApplicationRecord
     end
   end
 
-  def operational?
-    active? && kept?
-  end
-
   def record_submission_sent!
     increment!(:reports_sent)
   end
@@ -172,20 +166,11 @@ class Report::AbuseContact < ApplicationRecord
     update_response_stats!
   end
 
-  # Display name with organization
-  def display_name
-    organization.present? ? "#{name} (#{organization})" : name
-  end
-
   private
 
   # DigitalOcean publishes around 1200 ranges, so parse them once per record.
   def cidr_ranges
-    @cidr_ranges ||= Array(ip_ranges).filter_map do |range|
-      IPAddr.new(range.to_s)
-    rescue IPAddr::InvalidAddressError
-      nil
-    end
+    @cidr_ranges ||= Array(ip_ranges).filter_map { |range| Report::Network.ip(range) }
   end
 
   def update_response_stats!

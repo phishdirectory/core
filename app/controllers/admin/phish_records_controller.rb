@@ -33,9 +33,7 @@ module Admin
       nil
     end
 
-    def record_value(record)
-      record.public_send(record_config.record_class.model_name.element)
-    end
+    def record_value(record) = record.observed_value
 
     def record_path(record)
       public_send("admin_#{record_config.record_class.model_name.element}_path", record)

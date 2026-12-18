@@ -8,7 +8,7 @@
   <div class="flex items-center gap-3">
     <%= form_with url: admin_report_cases_path, method: :get, class: "flex items-center gap-2" do |f| %>
       <%= f.text_field :q, placeholder: "Search cases...", value: params[:q], class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 w-56" %>
-      <%= f.select :status, options_for_select([["All Statuses", ""], ["Pending", "pending"], ["Submitting", "submitting"], ["Awaiting Response", "awaiting_response"], ["Resolved", "resolved"], ["Escalated", "escalated"]], params[:status]), {}, class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 focus:outline-none focus:border-accent" %>
+      <%= f.select :status, options_for_select([ [ "All Statuses", "" ] ] + case_status_options, params[:status]), {}, class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 focus:outline-none focus:border-accent" %>
       <%= f.submit "Filter", class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
     <% end %>
     <% if Report::Case.needs_manual_review.count > 0 %>
@@ -50,10 +50,7 @@
                   <%= (report_case.confidence_at_creation * 100).round(1) %>%
                 </td>
                 <td class="px-5 py-3">
-                  <% status_colors = { "pending" => "bg-surface-300 text-surface-600", "submitting" => "bg-info/10 text-info", "awaiting_response" => "bg-warning/10 text-warning", "partially_resolved" => "bg-success/10 text-success", "resolved" => "bg-success/10 text-success", "escalated" => "bg-danger/10 text-danger" } %>
-                  <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium <%= status_colors[report_case.status] %>">
-                    <%= report_case.status.titleize %>
-                  </span>
+                  <%= case_status_badge(report_case) %>
                 </td>
                 <td class="px-5 py-3 text-surface-600 text-sm">
                   <%= report_case.submissions_count %> total

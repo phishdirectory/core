@@ -39,8 +39,8 @@ module Report
     # @param domain [String] the domain to resolve
     # @return [Hash] records keyed by type, empty types omitted
     def sweep(domain)
-      domain = domain.to_s.strip.downcase
-      return {} if domain.blank?
+      domain = Report::Network.hostname(domain)
+      return {} if domain.nil?
 
       records = {}
 
@@ -72,7 +72,7 @@ module Report
     def self.serving_hostnames(records)
       records = records.to_h.with_indifferent_access
 
-      normalize(
+      Report::Network.hostnames(
         Array(records["CNAME"]) +
         Array(records["PTR"]).map { |_address, name| name }
       )
@@ -87,21 +87,8 @@ module Report
     # @param records [Hash] output of #sweep
     # @return [Array<String>] hostnames, lowercased and without trailing dots
     def self.nameserver_hostnames(records)
-      normalize(Array(records.to_h.with_indifferent_access["NS"]))
+      Report::Network.hostnames(records.to_h.with_indifferent_access["NS"])
     end
-
-    # Every hostname the sweep found, in precedence order
-    #
-    # @param records [Hash] output of #sweep
-    # @return [Array<String>]
-    def self.hostnames(records)
-      (serving_hostnames(records) + nameserver_hostnames(records)).uniq
-    end
-
-    def self.normalize(names)
-      names.compact_blank.map { |name| name.to_s.downcase.chomp(".") }.uniq
-    end
-    private_class_method :normalize
 
     private
 
