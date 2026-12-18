@@ -22,11 +22,36 @@ module Phish
       iok: "Phish::IokService"
     }.freeze
 
+    # How each vendor writes its own name, for text people read.
+    DISPLAY_NAMES = {
+      walshy: "Walshy",
+      google_safe_browsing: "Google Safe Browsing",
+      virustotal: "VirusTotal",
+      urlscan: "urlscan.io",
+      fish_fish: "FishFish",
+      sinking_yachts: "Sinking Yachts",
+      openphish: "OpenPhish",
+      phishdestroy: "PhishDestroy",
+      ipqualityscore: "IPQualityScore",
+      emailrep: "EmailRep",
+      pulsedive: "Pulsedive",
+      checkphish: "CheckPhish",
+      urldna: "urlDNA",
+      hybrid_analysis: "Hybrid Analysis",
+      iok: "IOK"
+    }.freeze
+
     class UnknownService < ArgumentError; end
 
     def self.build(name, logger: Rails.logger)
       class_name = SERVICES[name.to_sym] or raise UnknownService, "Unknown service: #{name}"
       class_name.constantize.new(logger: logger)
+    end
+
+    # A name that is not a vendor key (a trusted source, or a name stored
+    # before keys were used) is already written for people, so it stays.
+    def self.display_name(name)
+      DISPLAY_NAMES.fetch(name.to_s.to_sym) { name.to_s.match?(/\A[a-z0-9_]+\z/) ? name.to_s.titleize : name.to_s }
     end
   end
 end

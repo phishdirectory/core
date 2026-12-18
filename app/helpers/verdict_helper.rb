@@ -65,7 +65,7 @@ module VerdictHelper
     result = entry.verdict&.to_s
 
     VerdictSource.new(
-      entry.service&.to_s&.titleize || "Unknown Source",
+      entry.service.present? ? Phish::ServiceFactory.display_name(entry.service) : "Unknown Source",
       result&.titleize || "—",
       SOURCE_RESULT_CLASSES.fetch(result, "text-secondary"),
       entry.confidence,

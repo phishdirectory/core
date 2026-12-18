@@ -136,7 +136,7 @@ class AdminPagesTest < ActionDispatch::IntegrationTest
 
     assert_select "h2", text: "Verdict"
     assert_select "div", text: "banking"
-    assert_select "div", text: "Virustotal"
+    assert_select "div", text: "VirusTotal"
   end
 
   test "the slow filter label follows the threshold" do

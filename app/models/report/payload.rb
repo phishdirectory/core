@@ -54,8 +54,9 @@ module Report
     # rather than "service".
     def source_names
       sources.filter_map do |source|
-        source.is_a?(Hash) ? source.with_indifferent_access.values_at(:service, :name).compact.first : source.to_s.presence
-      end
+        name = source.is_a?(Hash) ? source.with_indifferent_access.values_at(:service, :name).compact.first : source.to_s.presence
+        Phish::ServiceFactory.display_name(name) if name.present?
+      end.uniq
     end
 
     def sources_text
