@@ -9,9 +9,6 @@ module Api
       # parameter the action reads.
       wrap_parameters false
 
-      # How stale users.last_api_activity_at may get before we write it again.
-      API_ACTIVITY_THROTTLE = 5.minutes
-
       before_action :authenticate_request!
       before_action :require_user_agent!
       around_action :log_api_request
@@ -114,10 +111,7 @@ module Api
         duration_ms = ((Time.current - start_time) * 1000).round
         status = response_code || response.status
 
-        # Track the user's last API activity, but not on every single request:
-        # that is an extra UPDATE per call and the value is only read at day
-        # granularity.
-        touch_api_activity_throttled
+        @current_user&.touch_api_activity
 
         ApiRequest.create!(
           authenticatable: loggable_authenticatable,
@@ -167,15 +161,6 @@ module Api
         )
       end
 
-      def touch_api_activity_throttled
-        return unless @current_user
-
-        last_seen = @current_user.last_api_activity_at
-        return if last_seen.present? && last_seen > API_ACTIVITY_THROTTLE.ago
-
-        @current_user.touch_api_activity!
-      end
-
       private
 
       def loggable_authenticatable
@@ -208,7 +193,7 @@ module Api
         body = request.body.read
         request.body.rewind
         body&.truncate(10_000)
-      rescue StandardError
+      rescue IOError, SystemCallError
         nil
       end
 

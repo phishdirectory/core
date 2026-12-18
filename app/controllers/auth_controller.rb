@@ -16,27 +16,12 @@ class AuthController < ApplicationController
       return
     end
 
+    # One answer for every way this can fail, as in the identity API:
+    # separate answers for no account, no password and an inactive account
+    # told anyone which addresses have accounts and in what state.
     user = User.find_by(email: email)
 
-    if user.nil?
-      flash.now[:alert] = "Invalid email or password."
-      render :login, status: :unprocessable_entity
-      return
-    end
-
-    unless user.has_password?
-      flash.now[:alert] = "This account uses magic link login. Please use the magic link option."
-      render :login, status: :unprocessable_entity
-      return
-    end
-
-    unless user.can_authenticate?
-      flash.now[:alert] = "Your account is not active. Please contact support."
-      render :login, status: :unprocessable_entity
-      return
-    end
-
-    if user.authenticate(password)
+    if user&.has_password? && user.can_authenticate? && user.authenticate(password)
       sign_in(user)
       redirect_back_or(dashboard_root_path)
     else
@@ -55,19 +40,9 @@ class AuthController < ApplicationController
     end
 
     user = User.find_by(email: email)
+    user.send_token(:magic_link) if user&.can_authenticate?
 
-    if user
-      if user.can_authenticate?
-        user.send_token(:magic_link)
-        redirect_to login_path, notice: "Check your email for a magic link to sign in."
-      else
-        flash.now[:alert] = "Your account is not active. Please contact support."
-        render :login, status: :unprocessable_entity
-      end
-    else
-      # Don't reveal whether email exists - always show success message
-      redirect_to login_path, notice: "If an account exists with that email, you'll receive a magic link."
-    end
+    redirect_to login_path, notice: "If an account exists with that email, you'll receive a magic link."
   end
 
   def magic_link_login
@@ -88,10 +63,7 @@ class AuthController < ApplicationController
       return
     end
 
-    # Following the link proves the address, so the first one verifies it.
-    verification = user.email_verified? ? {} : { email_verified: true, email_verified_at: Time.current }
-
-    if user.redeem_token(:magic_link, **verification)
+    if user.redeem_magic_link
       sign_in(user)
       redirect_back_or(dashboard_root_path)
     else

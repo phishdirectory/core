@@ -37,30 +37,12 @@ class Service::Webhook < ApplicationRecord
 
   scope :subscribed_to, ->(event) { where("events @> ARRAY[?]::varchar[]", event) }
 
-  def subscribed_to?(event)
-    events.include?(event)
-  end
-
   # The timestamp is part of the signed string, so a captured delivery stops
   # verifying once it falls outside the receiver's tolerance. Signing the body
   # alone left every delivery replayable forever.
-  SIGNATURE_TOLERANCE = 5.minutes
-
   def self.sign(secret, payload, timestamp:)
     payload_string = payload.is_a?(String) ? payload : payload.to_json
     OpenSSL::HMAC.hexdigest("SHA256", secret, "#{timestamp}.#{payload_string}")
-  end
-
-  def sign_payload(payload, timestamp: Time.current.to_i)
-    self.class.sign(secret, payload, timestamp: timestamp)
-  end
-
-  def verify_signature(payload, signature, timestamp:)
-    return false if timestamp.blank?
-    return false if (Time.current.to_i - timestamp.to_i).abs > SIGNATURE_TOLERANCE.to_i
-
-    expected = sign_payload(payload, timestamp: timestamp)
-    ActiveSupport::SecurityUtils.secure_compare(expected, signature.to_s)
   end
 
   # The job reads the secret from this webhook when it runs, so the secret

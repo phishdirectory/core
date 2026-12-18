@@ -4,6 +4,7 @@ class UserApiKey < ApplicationRecord
   include SoftDeletable
   include EncodedIds::UuidIdentifiable
   include DigestedKey
+  include ThrottledTouch
 
   set_public_id_prefix "uak"
 
@@ -25,19 +26,20 @@ class UserApiKey < ApplicationRecord
   end
 
   def self.authenticate(plaintext)
-    super&.tap(&:touch_last_used!)
+    super&.tap(&:touch_last_used)
   end
 
   def expired?
     expires_at.present? && expires_at <= Time.current
   end
 
+  # A key acts as its user, so it stops working while the user cannot sign in.
   def usable?
-    active? && !expired?
+    active? && !expired? && user.can_authenticate?
   end
 
-  def touch_last_used!
-    update!(last_used_at: Time.current)
+  def touch_last_used
+    touch_throttled(:last_used_at)
   end
 
   def revoke!

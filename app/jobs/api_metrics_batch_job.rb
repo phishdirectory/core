@@ -16,10 +16,8 @@ class ApiMetricsBatchJob < ApplicationJob
     api_key_count = UserApiKey.where(active: true).count
     api_keys_used_today = UserApiKey.where("last_used_at > ?", today.beginning_of_day).count
 
-    if defined?(StatsD)
-      StatsD.gauge("api.keys.total", api_key_count)
-      StatsD.gauge("api.keys.used_today", api_keys_used_today)
-    end
+    StatsD.gauge("api.keys.total", api_key_count)
+    StatsD.gauge("api.keys.used_today", api_keys_used_today)
 
     Rails.logger.info("[ApiMetricsBatch] API Keys: #{api_key_count} total, #{api_keys_used_today} used today")
   end
@@ -28,10 +26,8 @@ class ApiMetricsBatchJob < ApplicationJob
     service_count = Service.where(status: :active).count
     service_key_count = Service::Key.where(status: :active).count
 
-    if defined?(StatsD)
-      StatsD.gauge("services.total", service_count)
-      StatsD.gauge("services.keys.total", service_key_count)
-    end
+    StatsD.gauge("services.total", service_count)
+    StatsD.gauge("services.keys.total", service_key_count)
 
     Rails.logger.info("[ApiMetricsBatch] Services: #{service_count} active, #{service_key_count} active keys")
   end

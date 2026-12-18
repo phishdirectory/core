@@ -202,7 +202,7 @@ module Phish::Observable
 
   def apply_check!(result)
     record_check!(result)
-    ApiMetricsService.record_phish_check(type: self.class.kind, verdict: result[:verdict], cached: false)
+    StatsD.increment("phish.checks", tags: { type: self.class.kind.to_s, verdict: result[:verdict].to_s, cached: "false" })
     schedule_retries(result.dig(:details, :rate_limited_services) || [])
     after_phishing_verdict if result[:verdict] == "phishing"
     result

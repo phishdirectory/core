@@ -45,4 +45,38 @@ class WebhookAddressPolicyTest < ActiveSupport::TestCase
     assert WebhookAddressPolicy.blocked_ip?(IPAddr.new("169.254.169.254"))
     assert_not WebhookAddressPolicy.blocked_ip?(IPAddr.new("93.184.216.34"))
   end
+
+  test "blocks IPv4-mapped IPv6 forms of blocked addresses" do
+    assert WebhookAddressPolicy.obviously_internal?("http://[::ffff:127.0.0.1]/hook")
+    assert WebhookAddressPolicy.obviously_internal?("http://[::ffff:169.254.169.254]/latest/meta-data/")
+    assert WebhookAddressPolicy.obviously_internal?("http://[::ffff:10.0.0.5]/hook")
+    assert_not WebhookAddressPolicy.obviously_internal?("http://[::ffff:93.184.216.34]/hook")
+  end
+
+  test "internal? blocks a name that resolves to a blocked address" do
+    with_resolver([ "::ffff:169.254.169.254" ]) do
+      assert WebhookAddressPolicy.internal?("https://hooks.example.com/notify")
+    end
+  end
+
+  test "internal? blocks a name that does not resolve" do
+    with_resolver([]) do
+      assert WebhookAddressPolicy.internal?("https://hooks.example.com/notify")
+    end
+  end
+
+  test "internal? allows a name that resolves to public addresses" do
+    with_resolver([ "93.184.216.34" ]) do
+      assert_not WebhookAddressPolicy.internal?("https://hooks.example.com/notify")
+    end
+  end
+
+  private
+
+  def with_resolver(addresses)
+    WebhookAddressPolicy.resolver = PUBLIC_TEST_RESOLVER.class.new(addresses)
+    yield
+  ensure
+    WebhookAddressPolicy.resolver = PUBLIC_TEST_RESOLVER
+  end
 end

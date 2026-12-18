@@ -11,23 +11,19 @@ module Saml
 
     has_paper_trail
 
-    # Associations
     belongs_to :service, optional: true
     has_many :authentications, class_name: "Saml::Authentication",
              foreign_key: :service_provider_id,
              dependent: :destroy,
              inverse_of: :service_provider
 
-    # Validations
     validates :name, presence: true
     validates :entity_id, presence: true, uniqueness: { conditions: -> { kept } }
     validates :assertion_consumer_service_url, presence: true
     validates :name_id_format, presence: true
 
-    # Scopes
     scope :enabled, -> { where(enabled: true) }
 
-    # Default name ID formats
     NAME_ID_FORMATS = {
       email: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
       persistent: "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
@@ -46,15 +42,26 @@ module Saml
       NAME_ID_FORMATS[:unspecified] => [ "1.1", :unspecified, ->(user) { user.email } ]
     }.freeze
 
-    # ===========================================
-    # Configuration helpers
-    # ===========================================
+    # The user values a provider's attribute_statement may name.
+    ATTRIBUTE_SOURCES = {
+      "email" => ->(user) { user.email },
+      "pd_id" => ->(user) { user.pd_id },
+      "public_id" => ->(user) { user.public_id },
+      "username" => ->(user) { user.username },
+      "first_name" => ->(user) { user.first_name },
+      "last_name" => ->(user) { user.last_name },
+      "full_name" => ->(user) { user.full_name },
+      "access_level" => ->(user) { user.access_level },
+      "staff" => ->(user) { user.staff? },
+      "pd_dev" => ->(user) { user.pd_dev? }
+    }.freeze
 
-    def usable?
-      enabled? && !discarded?
+    # The provider that may receive assertions for this entity ID: enabled,
+    # and not discarded (the default scope hides discarded rows).
+    def self.find_usable(entity_id)
+      enabled.find_by(entity_id: entity_id)
     end
 
-    # Get the name ID for a user based on format
     def name_id_for(user)
       _version, _key, getter = name_id_builder
       getter.call(user)
@@ -87,7 +94,10 @@ module Saml
       nil
     end
 
-    # Build attribute statement for SAML assertion
+    # The attributes sent in every assertion, plus the provider's
+    # attribute_statement, which maps an attribute name to one of
+    # ATTRIBUTE_SOURCES. The source is typed by an admin, so it is looked up
+    # in that list and never sent to the user object as a method name.
     def attributes_for(user)
       base_attributes = {
         "email" => user.email,
@@ -97,17 +107,12 @@ module Saml
         "last_name" => user.last_name
       }
 
-      # Add custom attributes from attribute_statement config
-      custom_attrs = attribute_statement.transform_values do |attr_source|
-        user.public_send(attr_source) if user.respond_to?(attr_source)
+      custom_attrs = attribute_statement.to_h.transform_values do |source|
+        ATTRIBUTE_SOURCES[source.to_s]&.call(user)
       end
 
       base_attributes.merge(custom_attrs.compact)
     end
-
-    # ===========================================
-    # Logging
-    # ===========================================
 
     def log_authentication(user:, session_index:, status:, ip_address: nil, user_agent: nil, error_message: nil)
       authentications.create!(

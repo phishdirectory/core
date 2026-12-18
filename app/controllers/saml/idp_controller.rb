@@ -113,9 +113,8 @@ module Saml
     def find_service_provider
       entity_id = saml_request.issuer
 
-      @service_provider = Saml::ServiceProvider.enabled.find_by(entity_id: entity_id)
-
-      return if @service_provider&.usable?
+      @service_provider = Saml::ServiceProvider.find_usable(entity_id)
+      return if @service_provider
 
       Rails.logger.warn("SAML: unknown or disabled service provider: #{entity_id.inspect}")
       render plain: "Unknown or disabled service provider", status: :forbidden

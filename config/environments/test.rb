@@ -22,10 +22,6 @@ Rails.application.configure do
   config.consider_all_requests_local = true
   config.cache_store = :null_store
 
-  # The webhook address policy resolves hostnames before delivering. Tests
-  # must not depend on DNS; WebhookAddressPolicy is unit tested directly.
-  config.x.webhooks.resolve_addresses = false
-
   # Only development and production set this, so the SAML issuer and entity ID
   # came out as a bare "/saml" under test.
   config.x.app_host = "http://www.example.com"

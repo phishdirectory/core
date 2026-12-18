@@ -18,7 +18,7 @@ class UserAuthTokenTest < ActiveSupport::TestCase
       token = @user.issue_token!(kind)
 
       stored = User.find(@user.id)[User.digest_column(kind)]
-      assert_equal DigestedKey.digest(token), stored, kind
+      assert_equal SecretDigest.call(token), stored, kind
       assert_not_equal token, stored, kind
     end
   end
@@ -126,22 +126,49 @@ class UserAuthTokenTest < ActiveSupport::TestCase
     assert_not @user.reset_password("Str0ng-Passw0rd!", "Str0ng-Passw0rd!")
   end
 
-  test "the raw token is handed to the mailer, not read back from the record" do
-    assert_enqueued_with(job: ActionMailer::MailDeliveryJob) do
-      @user.send_token(:magic_link)
-    end
+  test "the mail issues the token it carries" do
+    ActionMailer::Base.deliveries.clear
+    perform_enqueued_jobs { @user.send_token(:magic_link) }
 
-    _mailer, action, _delivery, options = ActiveJob::Arguments.deserialize(enqueued_jobs.last[:args])
-    raw_token = options[:params][:token]
+    mail = ActionMailer::Base.deliveries.last
+    raw_token = mail.text_part.body.to_s[%r{magic_link/([\w-]+)}, 1]
 
-    assert_equal "magic_link", action
-    assert raw_token.is_a?(String)
+    assert_equal [ @user.email ], mail.to
     assert_equal @user, User.find_by_token(:magic_link, raw_token)
+  end
+
+  test "no raw token is put in the job queue" do
+    User::EmailedTokens::KINDS.each_key do |kind|
+      @user.send_token(kind)
+
+      _mailer, _action, _delivery, options = ActiveJob::Arguments.deserialize(enqueued_jobs.last[:args])
+      assert_equal({ user: @user }, options[:params], kind)
+      assert_not @user.reload.token_valid?(kind), "#{kind}: nothing is issued until the mail renders"
+    end
   end
 
   test "mail goes on the emails queue" do
     @user.send_token(:password_reset)
 
     assert_equal "emails", enqueued_jobs.last[:queue]
+  end
+
+  test "a reset with a blank password keeps the token and fails" do
+    @user.issue_token!(:password_reset)
+
+    assert_not @user.reset_password("", "")
+
+    assert @user.errors.added?(:password, :blank)
+    assert @user.reload.token_valid?(:password_reset)
+  end
+
+  test "a reset with a mismatched confirmation keeps the token and fails" do
+    @user.issue_token!(:password_reset)
+
+    assert_not @user.reset_password("Str0ng-Passw0rd!", "Different-Passw0rd!")
+
+    assert @user.errors.of_kind?(:password_confirmation, :confirmation)
+    assert @user.reload.token_valid?(:password_reset)
+    assert_not @user.has_password?
   end
 end

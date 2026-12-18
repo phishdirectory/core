@@ -35,7 +35,7 @@ module Api
           end
 
           user = ::User.new(user_params)
-          user.assign_attributes(email_verified: true, email_verified_at: Time.current) if params[:skip_confirmation]
+          user.assign_attributes(user.email_verification_changes) if params[:skip_confirmation]
 
           if user.save
             WebhookService.notify_user_created(user)

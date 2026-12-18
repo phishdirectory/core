@@ -123,6 +123,17 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
                     "per-key buckets do not bound an attacker who sends a new bogus key each time"
   end
 
+  test "api key buckets are named by a digest of the key, not the key" do
+    plaintext_key = @user.user_api_keys.create!(name: "Test Key").plaintext_key
+
+    get api_v1_domain_check_path, params: { domain: "x.com" },
+                                  headers: from.merge(api_headers(api_key: plaintext_key))
+
+    keys = Rails.cache.instance_variable_get(:@data).keys
+    assert keys.any? { |key| key.include?(SecretDigest.call(plaintext_key)) }
+    assert keys.none? { |key| key.include?(plaintext_key) }
+  end
+
   # ===========================================
   # The store
   # ===========================================

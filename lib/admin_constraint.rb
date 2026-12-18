@@ -12,7 +12,10 @@ class AdminConstraint
   end
 
   def matches?(request)
-    user = User::Session.from_cookie(request.session)&.user
+    # Reads the session without recording the visit. Engines whose
+    # controllers inherit ApplicationController record it themselves, and
+    # recording it here as well wrote it twice per request.
+    user = User::Session.find_active(request.session[User::Session::COOKIE_KEY])&.user
     user.present? && user.at_least?(@minimum_level)
   end
 end

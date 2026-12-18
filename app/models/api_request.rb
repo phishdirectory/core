@@ -21,22 +21,6 @@ class ApiRequest < ApplicationRecord
   validates :request_method, presence: true
   validates :requested_at, presence: true
 
-  def success?
-    response_code.present? && response_code.between?(200, 299)
-  end
-
-  def client_error?
-    response_code.present? && response_code.between?(400, 499)
-  end
-
-  def server_error?
-    response_code.present? && response_code.between?(500, 599)
-  end
-
-  def slow?(threshold_ms = 1000)
-    duration_ms.present? && duration_ms > threshold_ms
-  end
-
   def user_api_key?
     authenticatable_type == UserApiKey.name
   end

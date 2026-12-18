@@ -102,12 +102,6 @@ Rails.application.routes.draw do
   get "signup", to: "users#new", as: :signup
   post "signup", to: "users#create"
 
-  resources :users, only: [ :show, :edit, :update ] do
-    member do
-      get :sessions
-    end
-  end
-
   # Public avatar URLs
   scope "/u/:pd_id", constraints: { pd_id: /PDU\d[a-zA-Z0-9]{7}/ } do
     get "avatar", to: "users/avatars#show", as: :user_avatar

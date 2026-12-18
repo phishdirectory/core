@@ -5,6 +5,7 @@ class User < ApplicationRecord
   include SoftDeletable
   include EncodedIds::UuidIdentifiable
   include User::EmailedTokens
+  include ThrottledTouch
 
   set_public_id_prefix "usr"
 
@@ -15,7 +16,8 @@ class User < ApplicationRecord
   AVATAR_SIZES = { thumb: 100, medium: 200, large: 400 }.freeze
 
   has_paper_trail
-  has_secure_password validations: false # Password is optional (magic links still work)
+  # Optional: an account without a password signs in with magic links.
+  has_secure_password validations: false
 
   has_many :visits, class_name: "Ahoy::Visit", dependent: :destroy
   has_many :user_sessions, class_name: "User::Session", dependent: :destroy
@@ -56,6 +58,7 @@ class User < ApplicationRecord
                          message: "must include uppercase, lowercase, number, and special character"
                        },
                        if: -> { password.present? }
+  validates :password, confirmation: true
 
   validates :profile_photo,
             content_type: { in: %w[image/jpeg image/png image/webp], message: "must be a JPEG, PNG, or WebP image" },
@@ -99,12 +102,11 @@ class User < ApplicationRecord
   end
 
   # The level this user acts with: predicates, route constraints, flags and
-  # admin pages all read it. An admin who has set pretend_is_not_admin, or
-  # whose account cannot sign in (suspended, deactivated, locked), acts as a
-  # plain user. A suspended user's open session still shows their dashboard,
-  # but no longer any admin page.
+  # admin pages all read it. A user whose account cannot sign in (suspended,
+  # deactivated, locked) acts as a plain user. A suspended user's open session
+  # still shows their dashboard, but no longer any admin page.
   def effective_level
-    return AccessLevel.lowest if pretend_is_not_admin || !can_authenticate?
+    return AccessLevel.lowest unless can_authenticate?
 
     granted_level
   end
@@ -145,23 +147,15 @@ class User < ApplicationRecord
     update!(access_level: "user")
   end
 
-  # Whether +other+ may view and manage this user in the admin area. Judged on
-  # the level this user was granted, so a target's own pretend_is_not_admin
-  # does not lower it.
+  # Whether +other+ may change, impersonate or delete this user in the admin
+  # area. Judged on the level this user was granted. Nobody manages their own
+  # account there: an admin who could would lift their own suspension or level.
   def manageable_by?(other)
-    other.effective_level.manages?(granted_level)
+    self != other && other.effective_level.manages?(granted_level)
   end
 
   def viewable_by?(viewer)
     self == viewer || manageable_by?(viewer)
-  end
-
-  def impersonatable_by?(impersonator)
-    self != impersonator && manageable_by?(impersonator)
-  end
-
-  def can_impersonate?
-    admin?
   end
 
   def can_authenticate?
@@ -185,12 +179,10 @@ class User < ApplicationRecord
     password_digest.present?
   end
 
-  def email_verified?
-    email_verified
-  end
-
-  def verify_email!
-    update!(email_verified: true, email_verified_at: Time.current)
+  # The attributes that mark the email address verified, or none when it
+  # already is, so the first verification time is kept.
+  def email_verification_changes
+    email_verified? ? {} : { email_verified: true, email_verified_at: Time.current }
   end
 
   def confirmed?
@@ -198,10 +190,23 @@ class User < ApplicationRecord
   end
 
   def confirm_email
-    redeem_token(:confirmation, email_verified: true, email_verified_at: Time.current)
+    redeem_token(:confirmation, **email_verification_changes)
   end
 
+  # Following the link proves the address, so the first one verifies it.
+  def redeem_magic_link
+    redeem_token(:magic_link, **email_verification_changes)
+  end
+
+  # The password is checked before the token is spent. has_secure_password
+  # ignores a blank password, so without the presence check a blank form
+  # spent the token and reported success.
   def reset_password(new_password, new_password_confirmation)
+    if new_password.blank?
+      errors.add(:password, :blank)
+      return false
+    end
+
     redeem_token(:password_reset, password: new_password, password_confirmation: new_password_confirmation)
   end
 
@@ -239,8 +244,8 @@ class User < ApplicationRecord
     user_sessions.maximum(:created_at)
   end
 
-  def touch_api_activity!
-    update!(last_api_activity_at: Time.current)
+  def touch_api_activity
+    touch_throttled(:last_api_activity_at)
   end
 
   # Per-service roles override the global access level for one service.

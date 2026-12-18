@@ -7,10 +7,6 @@
 module DigestedKey
   extend ActiveSupport::Concern
 
-  def self.digest(plaintext)
-    Digest::SHA256.hexdigest(plaintext.to_s)
-  end
-
   included do
     attr_accessor :plaintext_key
 
@@ -21,7 +17,7 @@ module DigestedKey
     def find_by_key(plaintext)
       return nil if plaintext.blank?
 
-      find_by(key_digest: DigestedKey.digest(plaintext))
+      find_by(key_digest: SecretDigest.call(plaintext))
     end
 
     def authenticate(plaintext)
@@ -36,6 +32,6 @@ module DigestedKey
     return if key_digest.present?
 
     self.plaintext_key = plaintext
-    self.key_digest = DigestedKey.digest(plaintext)
+    self.key_digest = SecretDigest.call(plaintext)
   end
 end
