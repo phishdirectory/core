@@ -1,33 +1,31 @@
-<h1>Manual Review Required</h1>
+<h1 style="margin: 0 0 20px; font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; color: #3d3b4f;">Manual review required</h1>
 
-<p>A phishing case requires manual review.</p>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">A phishing case requires manual review.</p>
 
-<h2>Case Details</h2>
-<ul>
-  <li><strong>Case Number:</strong> <%= @case.case_number %></li>
-  <li><strong>Domain:</strong> <%= @domain %></li>
-  <% if @case.url_value.present? %>
-  <li><strong>URL:</strong> <%= @case.url_value %></li>
-  <% end %>
-  <li><strong>Status:</strong> <%= @case.status.humanize %></li>
-  <li><strong>Created:</strong> <%= @case.created_at.strftime("%Y-%m-%d %H:%M UTC") %></li>
+<h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Case details</h2>
+<ul style="margin: 0 0 16px; padding-left: 20px; font-size: 14px; color: #3d3b4f;">
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Case number:</strong> <%= @case.case_number %></li>
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Domain:</strong> <%= @domain %></li>
+<% if @case.url_value.present? %>
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">URL:</strong> <%= @case.url_value %></li>
+<% end %>
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Status:</strong> <%= @case.status.humanize %></li>
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Created:</strong> <%= @case.created_at.strftime("%Y-%m-%d %H:%M UTC") %></li>
 </ul>
 
-<h2>Reason for Manual Review</h2>
-<p><%= @reason %></p>
+<h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Reason for manual review</h2>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;"><%= @reason %></p>
 
-<h2>Action Required</h2>
-<ol>
-  <li>Research the registrar and hosting provider for this domain</li>
-  <li>Find the appropriate abuse contact information</li>
-  <li>Add the contact to the phish.directory database</li>
-  <li>Re-trigger reporting for this case</li>
+<h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Action required</h2>
+<ol style="margin: 0 0 16px; padding-left: 20px; font-size: 14px; color: #3d3b4f;">
+  <li style="margin: 0 0 4px;">Research the registrar and hosting provider for this domain</li>
+  <li style="margin: 0 0 4px;">Find the appropriate abuse contact information</li>
+  <li style="margin: 0 0 4px;">Add the contact to the phish.directory database</li>
+  <li style="margin: 0 0 4px;">Re-trigger reporting for this case</li>
 </ol>
 
 <% if @case.manual_review_pdf.attached? %>
-<p><strong>Note:</strong> A detailed PDF report is attached to this email.</p>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;"><strong style="font-weight: 500;">Note:</strong> A detailed PDF report is attached to this email.</p>
 <% end %>
 
-<p>
-  <a href="<%= admin_report_case_url(@case) %>">View Case in Admin</a>
-</p>
+<%= render "layouts/mailer/button", url: admin_report_case_url(@case), label: "View case in admin" %>
