@@ -74,9 +74,9 @@ SamlIdp.configure do |config|
   # It needs both cert and fingerprint to be present before it will check, so
   # a provider that wants signed requests must also have a certificate on file.
   config.service_provider.finder = lambda { |issuer_or_entity_id|
-    sp = Saml::ServiceProvider.enabled.find_by(entity_id: issuer_or_entity_id)
+    sp = Saml::ServiceProvider.find_usable(issuer_or_entity_id)
 
-    if sp&.usable?
+    if sp
       {
         acs_url: sp.assertion_consumer_service_url,
         assertion_consumer_logout_service_url: sp.single_logout_service_url,

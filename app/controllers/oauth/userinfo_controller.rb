@@ -6,22 +6,21 @@ module Oauth
 
     # The OpenID Connect UserInfo endpoint (OpenID Connect Core, section 5.3).
     def show
-      user = User.find(doorkeeper_token.resource_owner_id)
+      user = User.find_by(id: doorkeeper_token.resource_owner_id)
+      return render json: { error: "invalid_token" }, status: :unauthorized unless user&.can_authenticate?
+
       scopes = doorkeeper_token.scopes
 
       response = { sub: user.pd_id }
 
-      # Profile scope - basic identity info
       if scopes.include?("profile") || scopes.include?("read")
         response.merge!(profile_claims(user))
       end
 
-      # Email scope
       if scopes.include?("email") || scopes.include?("read")
         response.merge!(email_claims(user))
       end
 
-      # Admin scope - admin/staff info
       if scopes.include?("admin")
         response.merge!(admin_claims(user))
       end

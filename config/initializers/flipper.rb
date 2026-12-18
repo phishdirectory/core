@@ -8,7 +8,7 @@ Flipper.configure do |config|
 end
 
 # Groups that can be enabled from the Flipper UI. The level groups read the
-# User predicates, which honour pretend_is_not_admin.
+# User predicates, so a user who cannot sign in drops out of them.
 {
   trusted: :trusted?,
   admins: :admin?,

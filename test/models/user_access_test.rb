@@ -12,14 +12,6 @@ class UserAccessTest < ActiveSupport::TestCase
     assert_not superadmin.owner?
   end
 
-  test "pretend_is_not_admin makes a user act as a plain user" do
-    owner = create_test_user(access_level: :owner, pretend_is_not_admin: true)
-
-    assert_not owner.trusted?
-    assert_not owner.at_least?(:admin)
-    assert_not owner.can_impersonate?
-  end
-
   test "a user who cannot sign in acts as a plain user" do
     admin = create_test_user(access_level: :admin)
     admin.suspend!
@@ -27,26 +19,22 @@ class UserAccessTest < ActiveSupport::TestCase
     assert_not admin.admin?
   end
 
-  test "a target's own pretend flag does not make them manageable" do
-    admin = create_test_user(access_level: :admin)
-    owner = create_test_user(access_level: :owner, pretend_is_not_admin: true)
-
-    assert_not owner.viewable_by?(admin)
-    assert_not owner.impersonatable_by?(admin)
-  end
-
-  test "a pretending admin cannot manage anyone" do
-    admin = create_test_user(access_level: :superadmin, pretend_is_not_admin: true)
+  test "a suspended admin cannot manage anyone" do
+    admin = create_test_user(access_level: :superadmin)
     user = create_test_user
+    admin.suspend!
 
     assert_not user.viewable_by?(admin)
   end
 
-  test "users can always view themselves but never impersonate themselves" do
+  test "users can always view themselves but never manage themselves" do
     owner = create_test_user(access_level: :owner)
+    superadmin = create_test_user(access_level: :superadmin)
 
     assert owner.viewable_by?(owner)
-    assert_not owner.impersonatable_by?(owner)
+    assert_not owner.manageable_by?(owner)
+    assert_not superadmin.manageable_by?(superadmin)
+    assert create_test_user(access_level: :superadmin).manageable_by?(superadmin)
   end
 
   test "find_by_any_id! accepts a pd_id, a public id or a UUID" do

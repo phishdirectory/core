@@ -91,19 +91,28 @@ class Rack::Attack
     req.path.start_with?("/api/") && !req.path.start_with?("/api/v1/health")
   end
 
+  # The bucket for an API request: a digest of its key, so the plaintext key
+  # never becomes part of a cache key.
+  def self.api_key_bucket(req)
+    return unless api_request?(req)
+
+    key = ApiCredential.from(req)
+    SecretDigest.call(key) if key
+  end
+
   # Burst limit - allows quick bursts of requests
   throttle("api/burst", limit: 60, period: 10.seconds) do |req|
-    ApiCredential.from(req) if api_request?(req)
+    api_key_bucket(req)
   end
 
   # Short-term limit - smooths out request patterns
   throttle("api/minute", limit: 200, period: 1.minute) do |req|
-    ApiCredential.from(req) if api_request?(req)
+    api_key_bucket(req)
   end
 
   # Hourly limit - overall cap per API key
   throttle("api/hour", limit: 1000, period: 1.hour) do |req|
-    ApiCredential.from(req) if api_request?(req)
+    api_key_bucket(req)
   end
 
   # The per-key limits above bucket on the credential itself, so probing with a

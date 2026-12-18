@@ -165,6 +165,28 @@ class SamlIdpTest < ActionDispatch::IntegrationTest
     assert_equal "Ell", asserted_attribute("last_name")
   end
 
+  test "a custom attribute is sent only when its source is allowlisted" do
+    @service_provider.update!(attribute_statement: {
+      "handle" => "username",
+      "digest" => "password_digest",
+      "wipe" => "destroy"
+    })
+
+    attributes = @service_provider.attributes_for(@user)
+
+    assert_equal @user.username, attributes["handle"]
+    assert_not attributes.key?("digest")
+    assert_not attributes.key?("wipe")
+    assert User.exists?(@user.id)
+  end
+
+  test "a disabled provider is not usable" do
+    assert_equal @service_provider, Saml::ServiceProvider.find_usable(ENTITY_ID)
+
+    @service_provider.update!(enabled: false)
+    assert_nil Saml::ServiceProvider.find_usable(ENTITY_ID)
+  end
+
   test "the response refers back to the request it answers" do
     sign_in(@user)
     request_id = "_#{SecureRandom.uuid}"

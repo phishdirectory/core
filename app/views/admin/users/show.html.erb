@@ -314,7 +314,7 @@
         </div>
         <div class="p-5 space-y-3">
           <%# Impersonation %>
-          <% if current_user.can_impersonate? && @user.impersonatable_by?(current_user) %>
+          <% if @user.manageable_by?(current_user) %>
             <%= button_to "Impersonate User", impersonate_admin_user_path(@user), method: :post, class: "w-full px-4 py-2.5 text-sm font-medium text-surface-700 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer text-left" %>
           <% end %>
 

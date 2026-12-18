@@ -34,7 +34,7 @@ class IdentityMaintenanceJobsTest < ActiveJob::TestCase
   end
 
   test "the heartbeat counts recently seen users from their sessions" do
-    User::Session.create_for_user(create_test_user).touch_last_seen!
+    User::Session.create_for_user(create_test_user).touch_last_seen
 
     assert_nothing_raised { HeartbeatJob.perform_now }
     assert_equal 1, User.last_seen_within(24.hours.ago).count

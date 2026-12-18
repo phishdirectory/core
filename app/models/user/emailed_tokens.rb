@@ -5,8 +5,8 @@
 #
 # Only a digest of each token is stored, in <kind>_token_digest, so read access
 # to the users table is not account takeover. The raw token exists only in the
-# call that issues it, long enough to hand to the mailer. Redeeming a token
-# clears its digest, which is what makes it single use.
+# call that issues it: UserMailer issues the token while it renders the mail.
+# Redeeming a token clears its digest, which is what makes it single use.
 module User::EmailedTokens
   extend ActiveSupport::Concern
 
@@ -42,7 +42,7 @@ module User::EmailedTokens
     def find_by_token(kind, raw_token)
       return nil if raw_token.blank?
 
-      find_by(digest_column(kind) => DigestedKey.digest(raw_token))
+      find_by(digest_column(kind) => SecretDigest.call(raw_token))
     end
 
     def digest_column(kind)
@@ -51,19 +51,18 @@ module User::EmailedTokens
     end
   end
 
-  # Issues a new token of this kind and mails it. Issuing replaces any token
-  # of the same kind that is still outstanding.
+  # Queues the mail that issues a new token of this kind. The job carries the
+  # user only, never a token.
   def send_token(kind)
-    raw_token = issue_token!(kind)
-    UserMailer.with(user: self, token: raw_token).public_send(KINDS.fetch(kind).mail).deliver_later
+    UserMailer.with(user: self).public_send(KINDS.fetch(kind).mail).deliver_later
   end
 
-  # Returns the raw token. Callers other than send_token are tests.
+  # Returns the raw token. Callers other than UserMailer are tests.
   def issue_token!(kind)
     spec = KINDS.fetch(kind)
     raw_token = SecureRandom.urlsafe_base64(32)
 
-    self[self.class.digest_column(kind)] = DigestedKey.digest(raw_token)
+    self[self.class.digest_column(kind)] = SecretDigest.call(raw_token)
     self[spec.sent_at] = Time.current
     self[spec.expires_at] = spec.ttl.from_now if spec.expires_at
     save!

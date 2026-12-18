@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class User::Session < ApplicationRecord
+  include ThrottledTouch
+
   self.table_name = "user_sessions"
 
   # The key in the Rails cookie session that holds the session token.
@@ -43,8 +45,8 @@ class User::Session < ApplicationRecord
     impersonated_by_id.present?
   end
 
-  def touch_last_seen!
-    update!(last_seen_at: Time.current)
+  def touch_last_seen
+    touch_throttled(:last_seen_at)
   end
 
   def sign_out!
@@ -57,12 +59,14 @@ class User::Session < ApplicationRecord
     find_by(session_token_bidx: generate_session_token_bidx(token))
   end
 
-  def self.authenticate(token)
+  # The active session for a token, without recording the visit.
+  def self.find_active(token)
     session = find_by_token(token)
-    return nil unless session&.active?
+    session if session&.active?
+  end
 
-    session.touch_last_seen!
-    session
+  def self.authenticate(token)
+    find_active(token)&.tap(&:touch_last_seen)
   end
 
   def self.from_cookie(rails_session)

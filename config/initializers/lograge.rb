@@ -1,45 +1,35 @@
 # frozen_string_literal: true
 
-# Lograge: Structured logging for Rails
-# Transforms verbose Rails logs into structured, parseable format
-#
-# In production: JSON format for log aggregation (DataDog, Splunk, etc.)
-# In development: Key-value format for readability
+# One structured log line per request: JSON in production for log
+# aggregation, key-value elsewhere.
 
 Rails.application.configure do
   config.lograge.enabled = true
 
-  # Use JSON formatter in production for log aggregation systems
   if Rails.env.production?
     config.lograge.formatter = Lograge::Formatters::Json.new
   end
 
-  # Include additional custom data in every log line
-  config.lograge.custom_options = lambda do |event|
-    {
-      request_id: event.payload[:request_id],
-      user_id: event.payload[:user_id],
-      service_id: event.payload[:service_id],
-      ip: event.payload[:ip],
-      host: event.payload[:host],
-      user_agent: event.payload[:user_agent]
-    }.compact
-  end
+  # Lograge adds the custom payload only to the controllers under these
+  # classes. The API controllers descend from ActionController::API, so with
+  # the default (ActionController::Base alone) their lines had no user.
+  config.lograge.base_controller_class = %w[ActionController::Base ActionController::API]
 
-  # Add custom payload data from controllers
-  # Controllers can set these via append_info_to_payload
+  # The API controllers keep current_user and current_service protected, so
+  # they are read with send rather than try, which sees public methods only.
   config.lograge.custom_payload do |controller|
+    reader = ->(name) { controller.send(name) if controller.respond_to?(name, true) }
+
     {
       request_id: controller.request.request_id,
-      user_id: controller.try(:current_user)&.id,
-      service_id: controller.try(:current_service)&.id,
+      user_id: reader.call(:current_user)&.id,
+      service_id: reader.call(:current_service)&.id,
       ip: controller.request.remote_ip,
       host: controller.request.host,
       user_agent: controller.request.user_agent
-    }
+    }.compact
   end
 
-  # Ignore specific paths (health checks, assets)
   config.lograge.ignore_actions = [
     "OkComputer::OkComputerController#index",
     "OkComputer::OkComputerController#show"

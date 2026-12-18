@@ -57,16 +57,6 @@ module Admin
     end
 
     def impersonate
-      unless current_user.can_impersonate?
-        redirect_to admin_user_path(@user), alert: "You cannot impersonate users."
-        return
-      end
-
-      unless @user.impersonatable_by?(current_user)
-        redirect_to admin_user_path(@user), alert: "You cannot impersonate this user."
-        return
-      end
-
       sign_in(@user, impersonator: current_user)
       redirect_to dashboard_root_path, notice: "Now impersonating #{@user.full_name}."
     end
@@ -139,7 +129,7 @@ module Admin
     end
 
     def authorize_manage!
-      unless @user.viewable_by?(current_user)
+      unless @user.manageable_by?(current_user)
         redirect_to admin_users_path, alert: "You cannot manage this user."
       end
     end
