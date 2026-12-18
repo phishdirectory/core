@@ -112,6 +112,7 @@ class PasswordResetFlowTest < ActionDispatch::IntegrationTest
     get reset_password_path(token: token), headers: browser
 
     assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_equal "no-store", response.headers["Cache-Control"]
     assert_not Ahoy::Visit.where("landing_page LIKE ?", "%#{token}%").exists?
   end
 

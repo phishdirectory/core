@@ -7,9 +7,13 @@ module Auth
 
     # The reset token is in the path and stays valid for two hours. Ahoy
     # stores a new visit's landing page, and a browser sends the page URL as
-    # the Referer, so neither may see these pages.
+    # the Referer, so neither may see these pages. The browser may not cache
+    # them either.
     skip_before_action :track_ahoy_visit, only: [ :edit, :update ]
-    before_action -> { response.set_header("Referrer-Policy", "no-referrer") }, only: [ :edit, :update ]
+    before_action only: [ :edit, :update ] do
+      response.set_header("Referrer-Policy", "no-referrer")
+      response.set_header("Cache-Control", "no-store")
+    end
 
     def new
     end
