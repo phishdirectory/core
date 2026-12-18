@@ -226,4 +226,34 @@ class Phish::ObservableTest < ActiveSupport::TestCase
   test "a domain is cut out of a pasted link" do
     assert_equal "evil.example.com", Phish::Domain.normalize(" https://user@Evil.Example.com:8443/a?b#c ")
   end
+
+  test "a protection entered as a link protects the domain" do
+    admin = create_test_user(access_level: :admin)
+    Phish::Protection.create!(protectable_type: "Phish::Domain", protectable_value: "https://Protected-Example.com/login", protected_by: admin)
+
+    assert Phish::Domain.protection_for("protected-example.com")
+  end
+
+  test "a protection that is not a valid value of its type is rejected" do
+    admin = create_test_user(access_level: :admin)
+    protection = Phish::Protection.new(protectable_type: "Phish::Domain", protectable_value: "not a domain", protected_by: admin)
+
+    assert_not protection.valid?
+  end
+
+  test "refresh! reports an outage as a failure" do
+    outage = { verdict: "unknown", confidence: 0.0, details: { all_services_failed: true } }
+
+    Phish::AggregatorService.stub(:new, FakeAggregator.new(outage)) do
+      assert_not @domain.refresh!
+    end
+  end
+
+  test "refresh! does not check a fresh record" do
+    @domain.update!(last_checked_at: 1.minute.ago)
+
+    Phish::AggregatorService.stub(:new, -> { raise "should not check" }) do
+      assert @domain.refresh!
+    end
+  end
 end

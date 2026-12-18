@@ -122,13 +122,11 @@ module Dashboard
       @classifiable = Phish::Observable.kind(type).find_by_public_id!(id)
     end
 
-    def classification_queue
-      # Get both domains and URLs that need classification
-      domains = Phish::Domain.classification_queue_for(current_user, limit: 5)
-      urls = Phish::Url.classification_queue_for(current_user, limit: 5)
+    def classifiable_models = CLASSIFIABLE_KINDS.map { |kind| Phish::Observable.kind(kind) }
 
-      # Combine and sort by created_at
-      (domains.to_a + urls.to_a).sort_by(&:created_at).first(10)
+    def classification_queue
+      classifiable_models.flat_map { |model| model.classification_queue_for(current_user, limit: 5).to_a }
+                         .sort_by(&:created_at).first(10)
     end
 
     def classification_stats
@@ -140,12 +138,9 @@ module Dashboard
       }
     end
 
+    # Domains come before URLs.
     def next_item
-      # Get the next item from the queue (prioritize domains, then URLs)
-      domain = Phish::Domain.classification_queue_for(current_user, limit: 1).first
-      return domain if domain
-
-      Phish::Url.classification_queue_for(current_user, limit: 1).first
+      classifiable_models.lazy.filter_map { |model| model.classification_queue_for(current_user, limit: 1).first }.first
     end
 
     def next_or_index

@@ -12,12 +12,8 @@
 module Phish::Observable
   extend ActiveSupport::Concern
 
-  # How stale a verdict may be before somebody asking about the record right
-  # now triggers a fresh check.
-  ACTIVE_QUERY_THRESHOLD = 4.hours
-
-  # How stale a verdict may be before the background sweep checks it again.
-  STALE_AFTER = 24.hours
+  # How old a verdict may be before a lookup of the record checks it again.
+  RECHECK_AFTER = 4.hours
 
   # Classifications that represent real knowledge about a record. A check that
   # learned nothing ("unknown") never replaces one of these.
@@ -47,13 +43,7 @@ module Phish::Observable
     class_attribute :observed_attribute, instance_writer: false
     class_attribute :vendor_check_method, instance_writer: false
 
-    scope :checked, -> { where.not(last_checked_at: nil) }
-    scope :unchecked, -> { where(last_checked_at: nil) }
-    scope :stale, ->(threshold = STALE_AFTER) { where(last_checked_at: ...threshold.ago) }
-    scope :needs_check, -> { unchecked.or(stale) }
-    scope :with_verdict, -> { where.not(verdict_id: nil) }
     scope :seen_recently, ->(threshold = 7.days) { where("last_seen_at > ?", threshold.ago) }
-    scope :not_seen_recently, ->(threshold = 7.days) { where("last_seen_at IS NULL OR last_seen_at <= ?", threshold.ago) }
     scope :classified_as, ->(classification) { joins(:verdict).where(verdicts: { classification: classification }) }
     scope :phishing, -> { classified_as("phishing") }
     scope :suspicious, -> { classified_as("suspicious") }
@@ -86,6 +76,15 @@ module Phish::Observable
       find_or_create_by_natural_key!(observed_attribute => normalize(value))
     end
 
+    # Records that someone asked about value, which must be valid, and queues
+    # a check when its verdict is stale.
+    def observe(value)
+      find_or_create_for(value).tap do |record|
+        record.touch_last_seen!
+        record.enqueue_check if record.stale?
+      end
+    end
+
     def protection_for(value)
       Phish::Protection.protection_for(name, normalize(value))
     end
@@ -102,9 +101,7 @@ module Phish::Observable
 
   def checked? = last_checked_at.present?
 
-  def stale?(threshold = STALE_AFTER) = last_checked_at.nil? || last_checked_at < threshold.ago
-
-  def needs_check?(threshold = STALE_AFTER) = stale?(threshold)
+  def stale? = last_checked_at.nil? || last_checked_at < RECHECK_AFTER.ago
 
   def protection = self.class.protection_for(observed_value)
 
@@ -122,6 +119,14 @@ module Phish::Observable
   # Runs every vendor for this kind and records the outcome.
   def check!(aggregator: Phish::AggregatorService.new)
     apply_check!(aggregator.check(self.class, observed_value))
+  end
+
+  # Checks now when the verdict is stale. Returns false when that check
+  # reached no vendor at all, which is an outage and not a finding.
+  def refresh!
+    return true unless stale?
+
+    !check!.dig(:details, :all_services_failed)
   end
 
   # Asks one vendor again after it was rate limited during a check. Returns

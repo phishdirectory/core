@@ -20,7 +20,7 @@ class BulkDomainImportJob < ApplicationJob
       phish_domain = Phish::Domain.find_or_create_for(domain)
       phish_domain.touch_last_seen!
 
-      if phish_domain.needs_check?(Phish::Domain::ACTIVE_QUERY_THRESHOLD) && phish_domain.enqueue_check
+      if phish_domain.stale? && phish_domain.enqueue_check
         imported += 1
       else
         skipped += 1

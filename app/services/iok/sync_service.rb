@@ -43,14 +43,6 @@ module Iok
       LOCAL_RULE_PATH
     end
 
-    def check_domain(_domain)
-      raise NotImplementedError, "#{service_name} does not check domains"
-    end
-
-    def check_url(_url)
-      raise NotImplementedError, "#{service_name} does not check URLs"
-    end
-
     # Local rules come first, and deliberately outside the begin/rescue around
     # the download. They need no network, so a GitHub outage must not stop a
     # rule we wrote ourselves from reaching the database.

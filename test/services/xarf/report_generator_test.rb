@@ -153,7 +153,7 @@ class Xarf::ReportGeneratorTest < ActiveSupport::TestCase
     domain = Phish::Domain.create!(domain: "bad-#{SecureRandom.hex(4)}.com")
     domain.update!(verdict: Verdict.create!(classification: "phishing", confidence_score: 0.95))
 
-    report = @generator.generate_for_domain(domain)
+    report = @generator.generate_for_record(domain)
 
     assert_equal "3", report["Version"]
     assert_equal "Content", report.dig("Report", "ReportClass")
@@ -164,7 +164,7 @@ class Xarf::ReportGeneratorTest < ActiveSupport::TestCase
     url = Phish::Url.create!(url: "https://bad-#{SecureRandom.hex(4)}.com/login")
     url.update!(verdict: Verdict.create!(classification: "phishing", confidence_score: 0.95))
 
-    report = @generator.generate_for_url(url)
+    report = @generator.generate_for_record(url)
 
     assert_equal url.url, report.dig("Report", "SourceUrl")
   end
@@ -173,7 +173,7 @@ class Xarf::ReportGeneratorTest < ActiveSupport::TestCase
     domain = Phish::Domain.create!(domain: "good-#{SecureRandom.hex(4)}.com")
     domain.update!(verdict: Verdict.create!(classification: "clean", confidence_score: 0.99))
 
-    assert Xarf::ReportGenerator.new.generate_for_domain(domain)[:error].present?
+    assert Xarf::ReportGenerator.new.generate_for_record(domain)[:error].present?
   end
 
   test "the admin page gets pretty JSON for a reportable record and nothing otherwise" do

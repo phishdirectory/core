@@ -4,7 +4,7 @@ module Api
   module V1
     # The check and bulk endpoints every kind shares. A lookup answers from the
     # stored verdict at once and queues a fresh check when that verdict is
-    # missing or older than Phish::Observable::ACTIVE_QUERY_THRESHOLD.
+    # stale.
     module ObservableChecks
       extend ActiveSupport::Concern
 
@@ -31,11 +31,7 @@ module Api
         value = observable_model.normalize(input)
         return bad_request(invalid_message) unless observable_model.valid_value?(value)
 
-        record = observable_model.find_or_create_for(value)
-        record.touch_last_seen!
-        record.enqueue_check if record.needs_check?(Phish::Observable::ACTIVE_QUERY_THRESHOLD)
-
-        render json: record.as_api_json
+        render json: observable_model.observe(value).as_api_json
       end
 
       def bulk
@@ -51,7 +47,7 @@ module Api
 
         records = find_or_create_all(values.values.uniq)
         records.each_value do |record|
-          record.enqueue_check if record.needs_check?(Phish::Observable::ACTIVE_QUERY_THRESHOLD)
+          record.enqueue_check if record.stale?
         end
 
         results = records.values.map(&:as_api_json)

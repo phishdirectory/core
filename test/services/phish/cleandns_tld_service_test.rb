@@ -69,14 +69,12 @@ class Phish::CleandnsTldServiceTest < ActiveSupport::TestCase
     assert_includes tld.registrars, "Namecheap"
   end
 
-  test "sync handles API errors gracefully" do
+  # A failed sync raises, so the job fails where Mission Control shows it.
+  test "sync raises when the API fails" do
     stub_request(:get, "https://api.cleandns.dev/v2/abuse/clients")
       .to_return(status: 500, body: "Internal Server Error")
 
-    result = @service.sync
-
-    assert_not result[:success]
-    assert_match(/error/i, result[:error])
+    assert_raises(Phish::BaseService::ServiceError) { @service.sync }
   end
 
   test "sync handles invalid response format" do

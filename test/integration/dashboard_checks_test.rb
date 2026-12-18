@@ -120,7 +120,7 @@ class DashboardChecksTest < ActionDispatch::IntegrationTest
   # ===========================================
 
   test "a check that errors says so instead of showing unknown" do
-    with_aggregator(->(_model, _value) { raise Phish::BaseService::ServiceError, "upstream down" }) do
+    with_aggregator(->(_model, _value) { { verdict: "unknown", confidence: 0.0, details: { all_services_failed: true } } }) do
       post dashboard_check_path, params: { domain: "broken.example.com" }
     end
 

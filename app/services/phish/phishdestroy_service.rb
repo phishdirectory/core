@@ -10,7 +10,6 @@ module Phish
   class PhishdestroyService < BaseService
     FEED_URL = "https://raw.githubusercontent.com/phishdestroy/destroylist/main/list.json"
 
-    # Conservative rate limits (simple file fetch)
     rate_limit :minute, requests: 10, period: 1.minute
     rate_limit :daily, requests: 100, period: 1.day
 
@@ -18,20 +17,7 @@ module Phish
       normalized = normalize_domain(domain)
       log_info("Checking domain against PhishDestroy: #{normalized}")
 
-      cached_result = check_local_cache(normalized)
-      return cached_result if cached_result
-
-      nil # PhishDestroy is feed-based, not API-based
-    end
-
-    def check_url(url)
-      normalized = normalize_url(url)
-      log_info("Checking URL against PhishDestroy: #{normalized}")
-
-      cached_result = check_local_url_cache(normalized)
-      return cached_result if cached_result
-
-      nil # Feed-based, not API-based
+      check_local_cache(normalized)
     end
 
     def sync_feed
@@ -40,11 +26,6 @@ module Phish
       with_rate_limit do
         process_feed(get(connection(accept: "text/plain"), FEED_URL))
       end
-    rescue RateLimitError => e
-      { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue ServiceError => e
-      log_error("Failed to fetch PhishDestroy feed", e)
-      { success: false, error: e.message }
     end
 
     private
@@ -86,30 +67,12 @@ module Phish
       )
     end
 
-    def check_local_url_cache(url)
-      return nil unless Rails.cache.exist?(url_cache_key(url))
-
-      build_result(
-        verdict: "phishing",
-        confidence: 0.95,
-        details: { source: "phishdestroy", cached: true, url: url }
-      )
-    end
-
     def cache_domain(domain)
       Rails.cache.write(domain_cache_key(domain), true, expires_in: 24.hours)
     end
 
-    def cache_url(url)
-      Rails.cache.write(url_cache_key(url), true, expires_in: 24.hours)
-    end
-
     def domain_cache_key(domain)
       "phishdestroy:domain:#{domain.downcase}"
-    end
-
-    def url_cache_key(url)
-      "phishdestroy:url:#{Digest::SHA256.hexdigest(url.downcase)}"
     end
   end
 end

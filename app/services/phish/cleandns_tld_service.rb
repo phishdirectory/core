@@ -27,12 +27,6 @@ module Phish
 
         process_response(response)
       end
-    rescue RateLimitError => e
-      log_error("Rate limit exceeded", e)
-      { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue ServiceError => e
-      log_error("Service error", e)
-      { success: false, error: e.message }
     end
 
     private

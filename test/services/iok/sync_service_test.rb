@@ -223,8 +223,8 @@ class Iok::SyncServiceTest < ActiveSupport::TestCase
   test "does not check domains or urls" do
     service = Iok::SyncService.new
 
-    assert_raises(NotImplementedError) { service.check_domain("example.com") }
-    assert_raises(NotImplementedError) { service.check_url("https://example.com") }
+    assert_not service.respond_to?(:check_domain)
+    assert_not service.respond_to?(:check_url)
   end
 
   # ===========================================

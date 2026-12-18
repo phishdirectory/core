@@ -55,11 +55,6 @@ module Phish
         response = get(conn, "/v2/all")
         process_full_list(response)
       end
-    rescue RateLimitError => e
-      { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue ServiceError => e
-      log_error("Failed to sync full list", e)
-      { success: false, error: e.message }
     end
 
     # Sync recent changes via HTTP polling
@@ -71,11 +66,6 @@ module Phish
         response = get(conn, "/v2/recent/#{seconds}")
         process_changes(response)
       end
-    rescue RateLimitError => e
-      { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue ServiceError => e
-      log_error("Failed to sync recent changes", e)
-      { success: false, error: e.message }
     end
 
     private

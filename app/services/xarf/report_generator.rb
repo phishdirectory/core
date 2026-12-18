@@ -31,8 +31,6 @@ module Xarf
 
       build_report(payload, mapping)
     end
-    alias_method :generate_for_domain, :generate_for_record
-    alias_method :generate_for_url, :generate_for_record
 
     # The document that goes out as an abuse report's xarf.json.
     #

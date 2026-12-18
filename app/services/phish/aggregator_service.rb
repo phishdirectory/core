@@ -16,8 +16,7 @@ module Phish
       iok
     ].freeze
 
-    # Vendors left out here (urlscan, urldna, hybrid_analysis, pulsedive,
-    # emailrep) cost quota or a key we only spend on demand.
+    # ServiceFactory names more vendors. The ones left out are asked on demand.
     DEFAULT_SERVICES = {
       "domain" => WEB_SERVICES,
       "url" => WEB_SERVICES,
@@ -92,20 +91,27 @@ module Phish
     end
 
     # The calls are IO bound, so threads run them side by side and a check
-    # takes as long as the slowest vendor, not the sum of them.
+    # takes as long as the slowest vendor, not the sum of them. All of them
+    # share one deadline; a vendor still running then counts as failed.
     def call_services(services, method, value)
-      threads = services.select { |service| service.respond_to?(method) }.map do |service|
-        Thread.new do
+      threads = services.select { |service| service.respond_to?(method) }.to_h do |service|
+        thread = Thread.new do
           ActiveRecord::Base.connection_pool.with_connection { call_one(service, method, value) }
         end
+        [ service, thread ]
       end
 
-      threads.filter_map do |thread|
-        thread.join(OVERALL_TIMEOUT)&.value || begin
-          thread.kill
-          nil
-        end
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + OVERALL_TIMEOUT
+      threads.map do |service, thread|
+        remaining = [ deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0 ].max
+        thread.join(remaining)&.value || timed_out(service, thread)
       end
+    end
+
+    def timed_out(service, thread)
+      thread.kill
+      @logger.error("[aggregator] #{service.service_name} did not answer within #{OVERALL_TIMEOUT}s")
+      { failed: { service: service.service_name, error: "Timeout", message: "No answer within #{OVERALL_TIMEOUT}s" } }
     end
 
     # Response parsing happens outside BaseService#with_error_handling, so a

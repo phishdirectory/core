@@ -376,4 +376,18 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
 
     assert_nil result
   end
+
+  test "a vendor that does not answer in time counts as failed" do
+    hung = FakeService.new("walshy")
+    hung.define_singleton_method(:check_domain) { |_value| sleep 5 }
+    original = Phish::AggregatorService::OVERALL_TIMEOUT
+    silence_warnings { Phish::AggregatorService.const_set(:OVERALL_TIMEOUT, 0.2) }
+
+    result = aggregator(hung).check(Phish::Domain, "hung.com")
+
+    assert result[:details][:all_services_failed]
+    assert_equal "Timeout", result[:details][:failed_services].first[:error]
+  ensure
+    silence_warnings { Phish::AggregatorService.const_set(:OVERALL_TIMEOUT, original) }
+  end
 end

@@ -17,8 +17,6 @@ module Phish
   #   # => { domain: "example.com", registrar: "...", expires_at: ..., ... }
   #
   class DomainExpiryService < BaseService
-    include RateLimitable
-
     # Rate limits for external WHOIS/RDAP servers
     # RDAP bootstrap servers have moderate limits
     # WHOIS servers have stricter per-TLD limits

@@ -144,7 +144,7 @@ class XarfToolTest < ActionDispatch::IntegrationTest
   test "a source outage is reported as an outage, not as a verdict" do
     record = Phish::Url.find_or_create_by_natural_key!(url: "https://down-#{SecureRandom.hex(4)}.example.com/")
 
-    with_aggregator(->(_model, _value) { raise StandardError, "upstream is down" }) do
+    with_aggregator(->(_model, _value) { { verdict: "unknown", confidence: 0.0, details: { all_services_failed: true } } }) do
       post xarf_path, params: { type: "url", value: record.url }
     end
 

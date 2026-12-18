@@ -55,4 +55,20 @@ class Phish::BaseServiceTest < ActiveSupport::TestCase
   test "a feed entry that is not a domain is skipped" do
     assert_not Phish::OpenphishService.new.send(:import_domain, "not a domain")
   end
+
+  class TestableIpqualityscoreService < Phish::IpqualityscoreService
+    private
+
+    def credentials = { api_key: "test_api_key" }
+  end
+
+  test "a refused IPQualityScore request is a failure, not an unknown answer" do
+    stub_request(:get, %r{ipqualityscore\.com/api/json/email/})
+      .to_return(status: 200, body: { success: false, message: "Insufficient credits" }.to_json,
+                 headers: { "Content-Type" => "application/json" })
+
+    assert_raises(Phish::BaseService::ServiceError) do
+      TestableIpqualityscoreService.new.check_email("someone@example.com")
+    end
+  end
 end

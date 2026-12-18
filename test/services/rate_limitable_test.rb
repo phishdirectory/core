@@ -78,4 +78,12 @@ class RateLimitableTest < ActiveSupport::TestCase
 
     assert_equal :called, other.call
   end
+
+  # DomainExpiryService, Pulsedive and Hybrid Analysis have a cache_key(domain)
+  # of their own, which used to replace the limiter's and raise ArgumentError.
+  test "a service with its own cache_key still passes the limiter" do
+    service = Class.new(Limited) { def cache_key(domain) = "own:#{domain}" }.new("own-#{SecureRandom.hex(4)}")
+
+    assert_equal :called, service.call
+  end
 end

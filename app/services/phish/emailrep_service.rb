@@ -41,15 +41,6 @@ module Phish
       end
     end
 
-    # This service doesn't support domain/URL checks
-    def check_domain(_domain)
-      nil
-    end
-
-    def check_url(_url)
-      nil
-    end
-
     private
 
     def build_headers

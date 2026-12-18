@@ -9,7 +9,6 @@ module Classifiable
   included do
     belongs_to :marked_clean_by, class_name: "User", optional: true
     has_many :scam_classifications, as: :classifiable, class_name: "Scam::Classification", dependent: :destroy
-    has_many :classifying_users, through: :scam_classifications, source: :user
     has_many :scam_skips, as: :classifiable, class_name: "Scam::Skip", dependent: :destroy
 
     scope :needs_classification, -> {
@@ -36,28 +35,13 @@ module Classifiable
       )
     }
 
-    scope :categorized, -> { where.not(scam_category: nil) }
-    scope :uncategorized, -> { where(scam_category: nil) }
-    scope :marked_clean, -> { where.not(marked_clean_at: nil) }
-    scope :by_scam_category, ->(category) { where(scam_category: category) }
-    scope :by_scam_subcategory, ->(subcategory) { where(scam_subcategory: subcategory) }
-
     validates :scam_category, inclusion: { in: Scam::CATEGORIES }, allow_nil: true
     validates :scam_subcategory, inclusion: { in: Scam::SUBCATEGORIES }, allow_nil: true
     validate :scam_subcategory_matches_category
   end
 
-
   def classifiable?
     verdict&.dangerous?
-  end
-
-  def needs_classification?
-    classifiable? && !categorized? && !marked_clean?
-  end
-
-  def categorized?
-    scam_category.present?
   end
 
   def marked_clean?
@@ -68,39 +52,9 @@ module Classifiable
     scam_classifications.exists?(user: user)
   end
 
-  def classification_by(user)
-    scam_classifications.find_by(user: user)
-  end
-
-  def classification_count
-    scam_classifications.count
-  end
-
-  def skipped_by?(user)
-    scam_skips.exists?(user: user)
-  end
-
-  def skip_by(user)
-    scam_skips.find_by(user: user)
-  end
-
   def record_skip!(user)
     Scam::Skip.record!(user: user, classifiable: self)
   end
-
-
-  def scam_category_name
-    return nil unless scam_category
-
-    Scam.category_name(scam_category)
-  end
-
-  def valid_subcategories
-    return [] unless scam_category
-
-    Scam.subcategories_for(scam_category)
-  end
-
 
   def add_classification!(user:, category:, subcategory: nil, notes: nil)
     raise ArgumentError, "User has already classified this item" if classified_by?(user)
@@ -117,7 +71,6 @@ module Classifiable
     recalculate_consensus!
   end
 
-  # Mark a suspicious item as clean (staff override)
   def mark_as_clean!(user:)
     raise ArgumentError, "Item is not suspicious" unless verdict&.suspicious?
     raise ArgumentError, "Item has already been marked clean" if marked_clean?
@@ -127,24 +80,6 @@ module Classifiable
       marked_clean_by_id: user.id
     )
   end
-
-  def unmark_clean!
-    raise ArgumentError, "Item is not marked as clean" unless marked_clean?
-
-    update!(
-      marked_clean_at: nil,
-      marked_clean_by_id: nil
-    )
-  end
-
-  def set_scam_category!(category, subcategory = nil)
-    update!(scam_category: category, scam_subcategory: subcategory)
-  end
-
-  def clear_scam_category!
-    update!(scam_category: nil, scam_subcategory: nil)
-  end
-
 
   def recalculate_consensus!
     return if scam_classifications.empty?
@@ -166,13 +101,6 @@ module Classifiable
       scam_subcategory: consensus_subcategory
     )
   end
-
-  def classification_consensus
-    return nil if scam_classifications.empty?
-
-    scam_classifications.group(:scam_category).count.max_by { |_, v| v }&.first
-  end
-
 
   class_methods do
     # Orders items that haven't been skipped first, then by skip time (oldest skips first)

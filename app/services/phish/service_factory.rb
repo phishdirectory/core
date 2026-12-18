@@ -12,6 +12,7 @@ module Phish
       fish_fish: "Phish::FishFishService",
       sinking_yachts: "Phish::SinkingYachtsService",
       openphish: "Phish::OpenphishService",
+      phishdestroy: "Phish::PhishdestroyService",
       ipqualityscore: "Phish::IpqualityscoreService",
       emailrep: "Phish::EmailrepService",
       pulsedive: "Phish::PulsediveService",

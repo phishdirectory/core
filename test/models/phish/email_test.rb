@@ -55,15 +55,14 @@ class Phish::EmailTest < ActiveSupport::TestCase
     email = Phish::Email.create!(email: "test@example.com")
 
     assert_not email.checked?
-    assert email.needs_check?
+    assert email.stale?
 
     email.update!(last_checked_at: Time.current)
     assert email.checked?
-    assert_not email.needs_check?
+    assert_not email.stale?
 
-    email.update!(last_checked_at: 25.hours.ago)
+    email.update!(last_checked_at: 5.hours.ago)
     assert email.stale?
-    assert email.needs_check?
   end
 
   test "touch_last_seen! updates last_seen_at" do
@@ -91,23 +90,10 @@ class Phish::EmailTest < ActiveSupport::TestCase
     email.update!(verdict: verdict)
 
     assert email.phishing?
-    assert email.dangerous?
     assert_not email.clean?
-    assert_not email.safe?
     assert_equal 0.9, email.confidence_score
   end
 
-  test "scopes filter correctly" do
-    checked = Phish::Email.create!(email: "checked@example.com", last_checked_at: Time.current)
-    unchecked = Phish::Email.create!(email: "unchecked@example.com")
-    stale = Phish::Email.create!(email: "stale@example.com", last_checked_at: 25.hours.ago)
-
-    assert_includes Phish::Email.checked, checked
-    assert_includes Phish::Email.unchecked, unchecked
-    assert_includes Phish::Email.stale, stale
-    assert_includes Phish::Email.needs_check, unchecked
-    assert_includes Phish::Email.needs_check, stale
-  end
 
   test "verdict association" do
     verdict = Verdict.create!(classification: "phishing")

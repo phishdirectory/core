@@ -40,11 +40,6 @@ module Phish
       with_rate_limit do
         process_feed(get(connection(accept: "text/plain"), FEED_URL))
       end
-    rescue RateLimitError => e
-      { success: false, error: "Rate limited", retry_after: e.retry_after }
-    rescue ServiceError => e
-      log_error("Failed to fetch OpenPhish feed", e)
-      { success: false, error: e.message }
     end
 
     private

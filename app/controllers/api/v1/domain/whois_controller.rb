@@ -46,8 +46,8 @@ module Api
             return render json: { error: "Missing required parameter: domains" }, status: :bad_request
           end
 
-          if domains.size > 100
-            return render json: { error: "Maximum 100 domains per request" }, status: :bad_request
+          if domains.size > ObservableChecks::MAX_BULK
+            return render json: { error: "Maximum #{ObservableChecks::MAX_BULK} domains per request" }, status: :bad_request
           end
 
           normalized = domains.index_with { |d| Phish::Domain.normalize(d) }

@@ -69,7 +69,7 @@ module RateLimitable
     claimed = []
 
     _rate_limits.each do |name, config|
-      count = claim_slot(cache_key(name, action), config[:period])
+      count = claim_slot(rate_limit_key(name, action), config[:period])
 
       if count > config[:requests]
         release(claimed)
@@ -81,7 +81,7 @@ module RateLimitable
         )
       end
 
-      claimed << cache_key(name, action)
+      claimed << rate_limit_key(name, action)
     end
   end
 
@@ -101,7 +101,7 @@ module RateLimitable
     keys.each { |key| Rails.cache.decrement(key, 1) }
   end
 
-  def cache_key(limit_name, action)
+  def rate_limit_key(limit_name, action)
     "rate_limit:#{service_name}:#{action}:#{limit_name}"
   end
 end

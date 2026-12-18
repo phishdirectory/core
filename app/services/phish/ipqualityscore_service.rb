@@ -119,15 +119,7 @@ module Phish
       response = ensure_hash_response(response)
       target = url || domain
 
-      # Check for API errors
-      if response["success"] == false
-        log_error("API error: #{response['message']}", StandardError.new(response.to_json))
-        return build_result(
-          verdict: "unknown",
-          confidence: 0.0,
-          details: { domain: domain, url: url, error: response["message"], source: "ipqualityscore" }
-        )
-      end
+      raise_api_error(response)
 
       risk_score = response["risk_score"].to_i
       is_phishing = response["phishing"] == true
@@ -137,10 +129,7 @@ module Phish
       is_parking = response["parking"] == true
       is_spamming = response["spamming"] == true
 
-      # Determine verdict based on risk score and flags
-      verdict = if is_phishing || is_malware || risk_score >= HIGH_RISK_THRESHOLD
-        "phishing"
-      elsif is_unsafe || is_spamming || risk_score >= MEDIUM_RISK_THRESHOLD
+      verdict = if is_phishing || is_malware || is_unsafe || is_spamming || risk_score >= MEDIUM_RISK_THRESHOLD
         "phishing"
       elsif is_suspicious || is_parking || risk_score >= SUSPICIOUS_THRESHOLD
         "suspicious"
@@ -193,15 +182,7 @@ module Phish
     def parse_email_response(response, email)
       response = ensure_hash_response(response)
 
-      # Check for API errors
-      if response["success"] == false
-        log_error("API error: #{response['message']}", StandardError.new(response.to_json))
-        return build_result(
-          verdict: "unknown",
-          confidence: 0.0,
-          details: { email: email, error: response["message"], source: "ipqualityscore" }
-        )
-      end
+      raise_api_error(response)
 
       fraud_score = response["fraud_score"].to_i
       valid = response["valid"] == true
@@ -282,15 +263,7 @@ module Phish
     def parse_phone_response(response, phone_number)
       response = ensure_hash_response(response)
 
-      # Check for API errors
-      if response["success"] == false
-        log_error("API error: #{response['message']}", StandardError.new(response.to_json))
-        return build_result(
-          verdict: "unknown",
-          confidence: 0.0,
-          details: { phone_number: phone_number, error: response["message"], source: "ipqualityscore" }
-        )
-      end
+      raise_api_error(response)
 
       fraud_score = response["fraud_score"].to_i
       valid = response["valid"] == true
@@ -356,6 +329,14 @@ module Phish
           source: "ipqualityscore"
         }
       )
+    end
+
+    # IPQualityScore reports a refused request (bad key, no credits) as a
+    # 200 with success: false. It is a failure, not an answer.
+    def raise_api_error(response)
+      return unless response["success"] == false
+
+      raise ServiceError, "#{service_name} error: #{response['message']}"
     end
   end
 end

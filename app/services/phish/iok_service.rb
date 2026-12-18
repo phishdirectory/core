@@ -37,10 +37,6 @@ module Phish
     rate_limit :hourly, requests: 3000, period: 1.hour
 
     def check_domain(domain)
-      # Checked before normalising: BaseService#normalize_domain raises
-      # NoMethodError on a blank value rather than returning one.
-      raise ServiceError, "#{service_name} was given an empty domain" if domain.to_s.strip.blank?
-
       normalized = normalize_domain(domain)
       raise ServiceError, "#{service_name} could not parse #{domain.inspect}" if normalized.blank?
 

@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 module Dashboard
-  # One controller behind every dashboard lookup. The domain, email and phone
-  # controllers were three copies of the same twenty lines, which is how they
-  # drifted apart, and adding the long-advertised URL check meant a fourth.
+  # One controller behind every dashboard lookup. A lookup that reached no
+  # vendor shows as failed, not as an unknown verdict.
   class ChecksController < BaseController
     Result = Struct.new(
       :value, :verdict, :confidence, :sources, :last_checked, :created_at,
@@ -29,9 +28,9 @@ module Dashboard
         return render :new
       end
 
-      @value = @check.normalize(input)
+      @value = @check.model.normalize(input)
 
-      unless @check.valid?(@value)
+      unless @check.model.valid_value?(@value)
         flash.now[:alert] = @check.invalid_message
         return render :new
       end
@@ -47,13 +46,9 @@ module Dashboard
     end
 
     def perform_check(original_input)
-      record = @check.find_or_create(@value)
-      failed = false
-
-      if record.needs_check?
-        failed = !run_check(record)
-        record.reload
-      end
+      record = @check.model.find_or_create_for(@value)
+      failed = !record.refresh!
+      record.reload
 
       Result.new(
         value: @value,
@@ -66,17 +61,6 @@ module Dashboard
         note: @check.normalization_note(original_input, @value),
         failed: failed
       )
-    end
-
-    # A failed lookup and a lookup that genuinely found nothing used to render
-    # the same "Unknown" badge, so an outage was indistinguishable from a clean
-    # result. The caller needs to be able to tell those apart.
-    def run_check(record)
-      @check.run(record)
-      true
-    rescue StandardError => e
-      Rails.logger.error("[#{@check.key.camelize}Check] #{@value}: #{e.class} #{e.message}")
-      false
     end
   end
 end

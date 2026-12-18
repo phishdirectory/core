@@ -62,15 +62,14 @@ class Phish::PhoneNumberTest < ActiveSupport::TestCase
     phone = Phish::PhoneNumber.create!(phone_number: "+14155551234")
 
     assert_not phone.checked?
-    assert phone.needs_check?
+    assert phone.stale?
 
     phone.update!(last_checked_at: Time.current)
     assert phone.checked?
-    assert_not phone.needs_check?
+    assert_not phone.stale?
 
-    phone.update!(last_checked_at: 25.hours.ago)
+    phone.update!(last_checked_at: 5.hours.ago)
     assert phone.stale?
-    assert phone.needs_check?
   end
 
   test "touch_last_seen! updates last_seen_at" do
@@ -97,23 +96,10 @@ class Phish::PhoneNumberTest < ActiveSupport::TestCase
     phone.update!(verdict: verdict)
 
     assert phone.phishing?
-    assert phone.dangerous?
     assert_not phone.clean?
-    assert_not phone.safe?
     assert_equal 0.9, phone.confidence_score
   end
 
-  test "scopes filter correctly" do
-    checked = Phish::PhoneNumber.create!(phone_number: "+14155551234", last_checked_at: Time.current)
-    unchecked = Phish::PhoneNumber.create!(phone_number: "+14155555678")
-    stale = Phish::PhoneNumber.create!(phone_number: "+14155559999", last_checked_at: 25.hours.ago)
-
-    assert_includes Phish::PhoneNumber.checked, checked
-    assert_includes Phish::PhoneNumber.unchecked, unchecked
-    assert_includes Phish::PhoneNumber.stale, stale
-    assert_includes Phish::PhoneNumber.needs_check, unchecked
-    assert_includes Phish::PhoneNumber.needs_check, stale
-  end
 
   test "carrier association with counter_cache" do
     carrier = Phish::Carrier.create!(name: "Test Carrier")
