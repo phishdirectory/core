@@ -15,10 +15,6 @@ module Phish::Observable
   # How old a verdict may be before a lookup of the record checks it again.
   RECHECK_AFTER = 4.hours
 
-  # Classifications that represent real knowledge about a record. A check that
-  # learned nothing ("unknown") never replaces one of these.
-  MEANINGFUL_CLASSIFICATIONS = %w[phishing suspicious clean protected].freeze
-
   # Every kind, keyed by the name the API, the jobs and the dashboard use for it.
   def self.kinds
     {
@@ -145,7 +141,7 @@ module Phish::Observable
   # outage quietly downgrade a confirmed phishing record. The verdict we have
   # stays; only the attempt is logged.
   def record_check!(result)
-    if result[:verdict] == "unknown" && MEANINGFUL_CLASSIFICATIONS.include?(verdict&.classification)
+    if result[:verdict] == "unknown" && Verdict::KNOWN.include?(verdict&.classification)
       Rails.logger.warn(
         "[#{self.class.name}] Keeping #{verdict.classification} verdict for #{id}: this check returned " \
         "unknown (#{result.dig(:details, :reason) || "no reason given"})"

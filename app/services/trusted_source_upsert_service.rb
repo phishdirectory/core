@@ -24,7 +24,7 @@ class TrustedSourceUpsertService
   # one. "protected" is excluded because the protected list is an operator
   # decision, recorded in phish_protections, and it is not a source's to hand
   # out.
-  CLASSIFICATIONS = %w[phishing suspicious clean].freeze
+  CLASSIFICATIONS = Verdict::JUDGEMENTS
 
   # Confidence used when a source states a classification but not how sure it
   # is. A trusted source is taken at its word, so the default is certainty.

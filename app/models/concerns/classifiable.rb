@@ -13,7 +13,7 @@ module Classifiable
 
     scope :needs_classification, -> {
       joins(:verdict)
-        .where(verdicts: { classification: %w[phishing suspicious] })
+        .where(verdicts: { classification: Verdict::THREATS })
         .where(scam_category: nil)
         .where(marked_clean_at: nil)
     }

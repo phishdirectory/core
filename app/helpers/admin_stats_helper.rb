@@ -23,7 +23,7 @@ module AdminStatsHelper
 
   # The phishing / suspicious / clean pills of an index header.
   def classification_counts(counts)
-    %w[phishing suspicious clean].map do |classification|
+    Verdict::JUDGEMENTS.map do |classification|
       { label: classification, count: counts[classification].to_i, tone: verdict_tone(classification) }
     end
   end

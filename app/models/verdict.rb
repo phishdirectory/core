@@ -5,7 +5,13 @@ class Verdict < ApplicationRecord
 
   set_public_id_prefix "vrd"
 
-  CLASSIFICATIONS = %w[phishing suspicious clean unknown protected].freeze
+  # The value is, or may be, malicious.
+  THREATS = %w[phishing suspicious].freeze
+  # What a check can conclude about the value itself.
+  JUDGEMENTS = (THREATS + %w[clean]).freeze
+  CLASSIFICATIONS = (JUDGEMENTS + %w[unknown protected]).freeze
+  # Real knowledge about a record: everything but "unknown".
+  KNOWN = (CLASSIFICATIONS - %w[unknown]).freeze
 
   # A score from HIGH_CONFIDENCE up is trusted enough to report; one under
   # MEDIUM_CONFIDENCE is a guess.
@@ -29,7 +35,7 @@ class Verdict < ApplicationRecord
   scope :protected_classification, -> { where(classification: "protected") }
   scope :high_confidence, -> { where(confidence_score: HIGH_CONFIDENCE..) }
   scope :low_confidence, -> { where(confidence_score: ...MEDIUM_CONFIDENCE) }
-  scope :dangerous, -> { phishing.or(suspicious) }
+  scope :dangerous, -> { where(classification: THREATS) }
 
   def phishing? = classification == "phishing"
 
@@ -41,7 +47,7 @@ class Verdict < ApplicationRecord
 
   def protected_classification? = classification == "protected"
 
-  def dangerous? = phishing? || suspicious?
+  def dangerous? = THREATS.include?(classification)
 
   def safe? = clean? || protected_classification?
 
