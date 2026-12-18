@@ -233,6 +233,9 @@ How this app applies it (`app/assets/tailwind/application.css`):
   badge always says its state in words. Only danger is red.
 - Component classes: `btn` (+ `btn-solid`, `btn-outline`, `btn-danger`, `btn-ghost`, `btn-sm`),
   `field`, `panel`, `data-table`, `label-mono`, `link`, `tag`, `node-mark`.
+- The logo is a hook with the brand node as its eye. Render it with `shared/_logo_mark` in pages.
+  Mail uses `public/logo-mark.png` (`layouts/_mailer_wordmark`), the PDF has its own SVG
+  (`layouts/_pdf_wordmark`), and `public/icon.svg` is the favicon. Change all four together.
 
 ## Code Style
 

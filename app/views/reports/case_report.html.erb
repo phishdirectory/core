@@ -1,14 +1,15 @@
 <%# PDF Case Report Template %>
 <div class="case-report">
   <header>
-    <h1>Phishing Case Report</h1>
+    <%= render "layouts/pdf_wordmark" %>
+    <h1>Phishing case report</h1>
     <p class="case-number">Case: <%= @report_case.case_number %></p>
     <p class="generated">Generated: <%= @generated_at.strftime("%Y-%m-%d %H:%M UTC") %></p>
   </header>
 
   <section class="summary">
     <h2>Summary</h2>
-    <table>
+    <table class="data">
       <tr>
         <th>Domain</th>
         <td><%= @domain %></td>
@@ -24,7 +25,7 @@
         <td><%= @report_case.status.humanize %></td>
       </tr>
       <tr>
-        <th>Requires Manual Review</th>
+        <th>Requires manual review</th>
         <td><%= @report_case.requires_manual_review? ? "Yes" : "No" %></td>
       </tr>
       <tr>
@@ -36,19 +37,19 @@
 
   <% if @verdict.present? %>
   <section class="verdict">
-    <h2>Detection Verdict</h2>
-    <table>
+    <h2>Detection verdict</h2>
+    <table class="data">
       <tr>
         <th>Classification</th>
-        <td><%= @verdict.classification %></td>
+        <td><span class="tag tag-<%= %w[phishing suspicious clean].include?(@verdict.classification.to_s) ? @verdict.classification : "unknown" %>"><%= @verdict.classification %></span></td>
       </tr>
       <tr>
-        <th>Confidence Score</th>
+        <th>Confidence score</th>
         <td><%= number_to_percentage(@verdict.confidence_score * 100, precision: 1) %></td>
       </tr>
       <% if @verdict.sources.present? %>
       <tr>
-        <th>Detection Sources</th>
+        <th>Detection sources</th>
         <td>
           <ul>
             <% @verdict.sources.each do |source| %>
@@ -59,7 +60,7 @@
       </tr>
       <% end %>
       <tr>
-        <th>Detected At</th>
+        <th>Detected at</th>
         <td><%= @verdict.created_at.strftime("%Y-%m-%d %H:%M UTC") %></td>
       </tr>
     </table>
@@ -68,8 +69,8 @@
 
   <% if @domain_info.present? %>
   <section class="domain-info">
-    <h2>Domain Information</h2>
-    <table>
+    <h2>Domain information</h2>
+    <table class="data">
       <% if @domain_info["registrar"].present? %>
       <tr>
         <th>Registrar</th>
@@ -78,13 +79,13 @@
       <% end %>
       <% if @domain_info["registrar_abuse_email"].present? %>
       <tr>
-        <th>Registrar Abuse Email</th>
+        <th>Registrar abuse email</th>
         <td><%= @domain_info["registrar_abuse_email"] %></td>
       </tr>
       <% end %>
       <% if @domain_info["hosting_provider"].present? %>
       <tr>
-        <th>Hosting Provider</th>
+        <th>Hosting provider</th>
         <td><%= @domain_info["hosting_provider"] %></td>
       </tr>
       <% end %>
@@ -102,7 +103,7 @@
       <% end %>
       <% if @domain_info["a_records"].present? %>
       <tr>
-        <th>A Records</th>
+        <th>A records</th>
         <td>
           <ul>
             <% @domain_info["a_records"].each do |ip| %>
@@ -114,7 +115,7 @@
       <% end %>
       <% if @domain_info["aaaa_records"].present? %>
       <tr>
-        <th>AAAA Records</th>
+        <th>AAAA records</th>
         <td>
           <ul>
             <% @domain_info["aaaa_records"].each do |ip| %>
@@ -138,7 +139,7 @@
       <% end %>
       <% if @domain_info.dig("dns_records", "PTR").present? %>
       <tr>
-        <th>Reverse Lookups</th>
+        <th>Reverse lookups</th>
         <td>
           <ul>
             <% @domain_info["dns_records"]["PTR"].each do |address, name| %>
@@ -150,7 +151,7 @@
       <% end %>
       <% if @domain_info["mail_hosts"].present? %>
       <tr>
-        <th>Mail Hosts (MX)</th>
+        <th>Mail hosts (MX)</th>
         <td>
           <ul>
             <% @domain_info["mail_hosts"].each do |host| %>
@@ -195,7 +196,7 @@
   <% end %>
 
   <section class="action-required">
-    <h2>Action Required</h2>
+    <h2>Action required</h2>
     <p>
       This case requires manual review because no matching abuse contacts were found
       in our database. Please:
@@ -210,7 +211,7 @@
 
   <footer>
     <p>
-      phish.directory - Automated Phishing Takedown Service<br>
+      phish.directory: Automated phishing takedown service<br>
       Report issues: <%= Report::Identity::SUPPORT_EMAIL %>
     </p>
   </footer>

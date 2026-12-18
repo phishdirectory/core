@@ -1,71 +1,20 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1a1a1a; margin: 0; padding: 0; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 40px 20px;">
-    <tr>
-      <td align="center">
-        <table width="560" cellpadding="0" cellspacing="0" style="background: #ffffff; border-radius: 8px; overflow: hidden;">
-          <!-- Header -->
-          <tr>
-            <td style="background: #f59e0b; padding: 20px 24px;">
-              <span style="font-size: 16px; font-weight: 600; color: #ffffff;">Username Conflict - Action Required</span>
-            </td>
-          </tr>
+<h1 style="margin: 0 0 20px; font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; color: #3d3b4f;">Username conflict: action required</h1>
 
-          <!-- Content -->
-          <tr>
-            <td style="padding: 24px;">
-              <p style="margin: 0 0 16px; color: #4a4a4a; font-size: 14px;">A user signup failed because all username variants were taken.</p>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">A user signup failed because all username variants were taken.</p>
 
-              <!-- Warning info block -->
-              <table width="100%" cellpadding="0" cellspacing="0" style="background: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px;">
-                <tr>
-                  <td style="padding: 16px;">
-                    <table width="100%" cellpadding="0" cellspacing="0">
-                      <tr>
-                        <td style="padding: 6px 0;">
-                          <span style="font-size: 11px; font-weight: 600; color: #92400e; text-transform: uppercase;">Email</span><br>
-                          <span style="font-family: monospace; color: #1a1a1a; font-size: 14px;"><%= @email %></span>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style="padding: 6px 0; border-top: 1px solid #fcd34d;">
-                          <span style="font-size: 11px; font-weight: 600; color: #92400e; text-transform: uppercase;">Desired Username</span><br>
-                          <span style="font-family: monospace; color: #1a1a1a; font-size: 14px;">@<%= @desired_username %></span>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style="padding: 6px 0; border-top: 1px solid #fcd34d;">
-                          <span style="font-size: 11px; font-weight: 600; color: #92400e; text-transform: uppercase;">Timestamp</span><br>
-                          <span style="font-family: monospace; color: #1a1a1a; font-size: 14px;"><%= @timestamp.strftime("%Y-%m-%d %H:%M:%S UTC") %></span>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-              </table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top: 1px solid #d8d8dc; border-top: 1px solid rgba(85, 83, 104, 0.2); margin: 0 0 20px;">
+  <%= render "layouts/mailer/field", label: "Email", value: @email, first: true %>
+  <%= render "layouts/mailer/field", label: "Desired username", value: "@#{@desired_username}" %>
+  <%= render "layouts/mailer/field", label: "Timestamp", value: @timestamp.strftime("%Y-%m-%d %H:%M:%S UTC") %>
+</table>
 
-              <!-- Action block -->
-              <table width="100%" cellpadding="0" cellspacing="0" style="background: #f9f9f9; border-radius: 6px; margin-top: 16px;">
-                <tr>
-                  <td style="padding: 16px;">
-                    <span style="font-weight: 600; color: #1a1a1a;">Action Required:</span>
-                    <span style="color: #4a4a4a;"> Please manually create a username for this user and reach out to them within 24 hours.</span>
-                  </td>
-                </tr>
-              </table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f5d3b6; border-radius: 5px;">
+  <tr>
+    <td style="padding: 14px 16px; font-size: 14px; color: #3d3b4f;">
+      <span style="font-weight: 600;">Action required:</span>
+      Please manually create a username for this user and reach out to them within 24 hours.
+    </td>
+  </tr>
+</table>
 
-              <!-- Footer -->
-              <p style="margin: 24px 0 0; font-size: 12px; color: #888888;">This is an automated notification from phish.directory ops.</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
+<% content_for :footnote, "This is an automated notification from phish.directory ops." %>

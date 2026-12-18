@@ -1,38 +1,37 @@
-<h1>Web Form Submission Failed</h1>
+<h1 style="margin: 0 0 20px; font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; color: #3d3b4f;">Web form submission failed</h1>
 
-<p>An automated web form submission has failed and requires manual intervention.</p>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">An automated web form submission has failed and requires manual intervention.</p>
 
-<h2>Contact Details</h2>
-<ul>
-  <li><strong>Contact:</strong> <%= @contact.name %></li>
-  <li><strong>Web Form URL:</strong> <a href="<%= @contact.web_form_url %>"><%= @contact.web_form_url %></a></li>
+<h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Contact details</h2>
+<ul style="margin: 0 0 16px; padding-left: 20px; font-size: 14px; color: #3d3b4f;">
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Contact:</strong> <%= @contact.name %></li>
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Web form URL:</strong> <a href="<%= @contact.web_form_url %>" style="color: #b01840; text-decoration: underline; word-break: break-all;"><%= @contact.web_form_url %></a></li>
 </ul>
 
-<h2>Case Details</h2>
-<ul>
-  <li><strong>Case Number:</strong> <%= @case.case_number %></li>
-  <li><strong>Domain:</strong> <%= @domain %></li>
-  <% if @case.url_value.present? %>
-  <li><strong>URL:</strong> <%= @case.url_value %></li>
-  <% end %>
+<h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Case details</h2>
+<ul style="margin: 0 0 16px; padding-left: 20px; font-size: 14px; color: #3d3b4f;">
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Case number:</strong> <%= @case.case_number %></li>
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Domain:</strong> <%= @domain %></li>
+<% if @case.url_value.present? %>
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">URL:</strong> <%= @case.url_value %></li>
+<% end %>
 </ul>
 
-<h2>Error</h2>
-<pre><%= @error %></pre>
+<h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Error</h2>
+<pre style="margin: 0 0 16px; padding: 12px 14px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.5; color: #3d3b4f; background-color: #f1f1f1; border: 1px solid #c9c9d0; border-radius: 4px; white-space: pre-wrap; word-break: break-word;"><%= @error %></pre>
 
-<h2>Action Required</h2>
-<ol>
-  <li>Visit the web form URL above</li>
-  <li>Manually submit the phishing report for this domain</li>
-  <li>Update the submission status in the admin panel</li>
-  <li>If the form has changed, update the web form handler</li>
+<h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Action required</h2>
+<ol style="margin: 0 0 16px; padding-left: 20px; font-size: 14px; color: #3d3b4f;">
+  <li style="margin: 0 0 4px;">Visit the web form URL above</li>
+  <li style="margin: 0 0 4px;">Manually submit the phishing report for this domain</li>
+  <li style="margin: 0 0 4px;">Update the submission status in the admin panel</li>
+  <li style="margin: 0 0 4px;">If the form has changed, update the web form handler</li>
 </ol>
 
 <% if @contact.notes.present? %>
-<h2>Contact Notes</h2>
-<p><%= @contact.notes %></p>
+<h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Contact notes</h2>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;"><%= @contact.notes %></p>
+
 <% end %>
 
-<p>
-  <a href="<%= admin_report_case_url(@case) %>">View Case in Admin</a>
-</p>
+<%= render "layouts/mailer/button", url: admin_report_case_url(@case), label: "View case in admin" %>

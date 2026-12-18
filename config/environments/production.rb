@@ -52,7 +52,7 @@ Rails.application.configure do
 
   # Action Mailer - use Postmark for outbound email
   config.action_mailer.raise_delivery_errors = true
-  config.action_mailer.default_url_options = { host: "phish.directory" }
+  config.action_mailer.default_url_options = { host: "phish.directory", protocol: "https" }
   config.action_mailer.delivery_method = :postmark
 
   # Application host for SAML and other URL generation

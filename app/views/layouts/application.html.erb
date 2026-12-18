@@ -7,6 +7,7 @@
   <meta name="description" content="<%= content_for?(:description) ? yield(:description) : "Real-time phishing detection API. Protect your users from malicious domains and URLs." %>">
 
   <%= csrf_meta_tags %>
+  <%= render "shared/favicons" %>
   <%= csp_meta_tag %>
 
   <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>

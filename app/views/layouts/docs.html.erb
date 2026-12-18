@@ -6,6 +6,7 @@
   <title><%= content_for?(:title) ? "#{yield(:title)} | phish.directory Docs" : "Documentation | phish.directory" %></title>
 
   <%= csrf_meta_tags %>
+  <%= render "shared/favicons" %>
   <%= csp_meta_tag %>
 
   <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
@@ -17,7 +18,7 @@
     <aside class="w-60 bg-nav border-r border-line-solid flex flex-col fixed top-0 left-0 bottom-0 z-50">
       <div class="px-5 pt-5 pb-3">
         <a href="<%= root_path %>" class="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-ink">
-          <span class="node-mark"></span>
+          <%= render "shared/logo_mark" %>
           <span>phish.directory</span>
         </a>
         <div class="label-mono mt-2">Documentation</div>

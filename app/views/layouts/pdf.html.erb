@@ -1,116 +1,147 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>phish.directory Case Report</title>
+  <title>phish.directory case report</title>
+  <%# wkhtmltopdf uses an old WebKit: no CSS variables, flex or grid. Keep this plain. %>
   <style>
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: Geist, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
       font-size: 12px;
       line-height: 1.5;
-      color: #1a1a1a;
+      color: #3d3b4f;
+      background: #ffffff;
       margin: 0;
-      padding: 20px;
+      padding: 0;
+    }
+
+    .wordmark { margin: 0 0 18px; }
+    .wordmark-mark { width: 24px; height: 24px; font-size: 0; line-height: 0; }
+    .wordmark-name {
+      padding-left: 8px;
+      font-size: 15px;
+      line-height: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #3d3b4f;
     }
 
     h1 {
       font-size: 24px;
-      margin: 0 0 10px;
-      color: #111;
+      line-height: 1.2;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      margin: 0 0 8px;
+      color: #3d3b4f;
     }
 
+    /* Section labels: the label-mono style of the web app. */
     h2 {
-      font-size: 16px;
-      margin: 20px 0 10px;
-      padding-bottom: 5px;
-      border-bottom: 2px solid #e5e5e5;
-      color: #333;
+      font-family: "Geist Mono", Menlo, "DejaVu Sans Mono", monospace;
+      font-size: 11px;
+      line-height: 1.4;
+      font-weight: normal;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin: 24px 0 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #c9c9d0;
+      color: #555368;
     }
 
     header {
       margin-bottom: 20px;
-      padding-bottom: 15px;
-      border-bottom: 3px solid #dc2626;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #c9c9d0;
     }
 
     .case-number {
-      font-size: 14px;
-      font-weight: bold;
-      color: #dc2626;
-      margin: 5px 0;
+      font-family: "Geist Mono", Menlo, "DejaVu Sans Mono", monospace;
+      font-size: 13px;
+      margin: 4px 0;
+      color: #3d3b4f;
     }
 
     .generated {
       font-size: 11px;
-      color: #666;
+      color: #555368;
       margin: 0;
     }
 
-    table {
+    table.data {
       width: 100%;
       border-collapse: collapse;
-      margin: 10px 0;
-    }
-
-    th, td {
-      padding: 8px 12px;
-      text-align: left;
-      border: 1px solid #ddd;
-    }
-
-    th {
-      background: #f5f5f5;
-      font-weight: 600;
-      width: 30%;
-    }
-
-    td {
-      background: #fff;
-    }
-
-    ul {
-      margin: 0;
-      padding-left: 20px;
-    }
-
-    li {
-      margin: 2px 0;
-    }
-
-    ol {
-      margin: 10px 0;
-      padding-left: 25px;
-    }
-
-    ol li {
       margin: 8px 0;
     }
 
-    section {
-      margin: 20px 0;
+    table.data th, table.data td {
+      padding: 8px 12px;
+      text-align: left;
+      vertical-align: top;
+      border: 1px solid #c9c9d0;
     }
 
+    table.data th {
+      background: #f1f1f1;
+      font-family: "Geist Mono", Menlo, "DejaVu Sans Mono", monospace;
+      font-size: 11px;
+      font-weight: normal;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #555368;
+      width: 30%;
+    }
+
+    table.data td {
+      background: #fbfbfc;
+      word-wrap: break-word;
+    }
+
+    ul { margin: 0; padding-left: 18px; }
+    li { margin: 2px 0; }
+    ol { margin: 10px 0; padding-left: 22px; }
+    ol li { margin: 6px 0; }
+    section { margin: 20px 0; }
+
+    /* Verdict tags */
+    .tag {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 3px;
+      font-family: "Geist Mono", Menlo, "DejaVu Sans Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .tag-phishing { background: #b01840; color: #ffffff; }
+    .tag-suspicious { background: #f4b71c; color: #3d3b4f; }
+    .tag-clean { background: #d1e4bd; color: #3d3b4f; }
+    .tag-unknown { background: #d6d6d6; color: #3d3b4f; }
+
     .action-required {
-      background: #fef3c7;
-      border: 1px solid #f59e0b;
+      background: #fbfbfc;
+      border: 1px solid #c9c9d0;
+      border-left: 3px solid #b01840;
       border-radius: 4px;
-      padding: 15px;
-      margin-top: 30px;
+      padding: 4px 16px 12px;
+      margin-top: 28px;
+      page-break-inside: avoid;
     }
 
     .action-required h2 {
-      color: #b45309;
-      border-bottom-color: #f59e0b;
-      margin-top: 0;
+      color: #b01840;
+      border-bottom: 0;
+      margin-top: 12px;
+      padding-bottom: 0;
     }
 
     footer {
-      margin-top: 40px;
-      padding-top: 20px;
-      border-top: 1px solid #ddd;
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid #c9c9d0;
       text-align: center;
       font-size: 10px;
-      color: #666;
+      color: #555368;
     }
   </style>
 </head>
