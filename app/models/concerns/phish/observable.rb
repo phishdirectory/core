@@ -125,14 +125,17 @@ module Phish::Observable
     !check!.dig(:details, :all_services_failed)
   end
 
-  # Asks one vendor again after it was rate limited during a check. Returns
-  # nil when the vendor still has nothing to say, and when a trusted source set
-  # the verdict since: its classification stands until the next full check.
-  def recheck!(service_name, aggregator: Phish::AggregatorService.new)
+  # Asks one vendor again after it was rate limited during a check, or, with
+  # a scan_id, reads the scan that vendor left pending. Returns nil when the
+  # vendor still has nothing to say, and when a trusted source set the verdict
+  # since: its classification stands until the next full check.
+  def recheck!(service_name, scan_id: nil, aggregator: Phish::AggregatorService.new)
     return if verdict&.trusted_source
 
     previous_results = verdict&.source_entries&.map(&:to_h) || []
-    result = aggregator.recheck(self.class, observed_value, service_name, previous_results: previous_results)
+    result = aggregator.recheck(
+      self.class, observed_value, service_name, previous_results: previous_results, scan_id: scan_id
+    )
     apply_check!(result) if result
   end
 
@@ -203,6 +206,7 @@ module Phish::Observable
     record_check!(result)
     StatsD.increment("phish.checks", tags: { type: self.class.kind.to_s, verdict: result[:verdict].to_s, cached: "false" })
     schedule_retries(result.dig(:details, :rate_limited_services) || [])
+    schedule_scan_collections(result.dig(:details, :pending_scans) || [])
     after_phishing_verdict if result[:verdict] == "phishing"
     result
   end
@@ -212,6 +216,14 @@ module Phish::Observable
       PhishServiceRetryJob
         .set(wait: HttpClient.retry_wait(info[:retry_after]))
         .perform_later(record_type: self.class.kind, record_id: id, service_name: info[:service])
+    end
+  end
+
+  def schedule_scan_collections(pending_scans)
+    pending_scans.each do |scan|
+      PhishScanCollectJob
+        .set(wait: PhishScanCollectJob::COLLECT_AFTER)
+        .perform_later(record_type: self.class.kind, record_id: id, service_name: scan[:service], scan_id: scan[:scan_id])
     end
   end
 

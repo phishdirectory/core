@@ -163,8 +163,8 @@ class Phish::ObservableTest < ActiveSupport::TestCase
       @result
     end
 
-    def recheck(model, value, service_name, previous_results:)
-      @calls << [ model, value, service_name, previous_results ]
+    def recheck(model, value, service_name, previous_results:, scan_id: nil)
+      @calls << [ model, value, service_name, previous_results, scan_id ]
       @result
     end
   end
@@ -188,6 +188,26 @@ class Phish::ObservableTest < ActiveSupport::TestCase
     ) do
       @domain.check!(aggregator: FakeAggregator.new(result))
     end
+  end
+
+  test "check! schedules a collection for every pending scan" do
+    result = result_for("unknown", confidence: 0.0)
+    result[:details][:pending_scans] = [ { service: "cloudflare_radar", scan_id: "scan-xyz" } ]
+
+    assert_enqueued_with(
+      job: PhishScanCollectJob,
+      args: [ { record_type: "domain", record_id: @domain.id, service_name: "cloudflare_radar", scan_id: "scan-xyz" } ]
+    ) do
+      @domain.check!(aggregator: FakeAggregator.new(result))
+    end
+  end
+
+  test "recheck! passes the scan id to the aggregator" do
+    aggregator = FakeAggregator.new(result_for("phishing"))
+
+    @domain.recheck!("cloudflare_radar", scan_id: "scan-xyz", aggregator: aggregator)
+
+    assert_equal "scan-xyz", aggregator.calls.first.last
   end
 
   test "check! tells the record when the outcome is phishing" do

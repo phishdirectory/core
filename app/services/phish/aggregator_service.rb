@@ -55,6 +55,7 @@ module Phish
       failed = outcomes.filter_map { |outcome| outcome[:failed] }
       context[:rate_limited_services] = rate_limited if rate_limited.any?
       context[:failed_services] = failed if failed.any?
+      add_pending_scans(context, results)
       context[:attributes] = model.attributes_from_check(results)
 
       finish(@scoring.score(results, **context))
@@ -62,20 +63,27 @@ module Phish
 
     # Asks one vendor again, after it was rate limited during a check, and
     # scores its answer together with the answers stored from that check.
-    # Errors are raised, so the caller can retry later. Returns nil when the
-    # vendor still has nothing to say.
-    def recheck(model, value, service_name, previous_results:)
+    # With a scan_id it reads that vendor's pending scan instead of asking
+    # again. Errors are raised, so the caller can retry later. Returns nil
+    # when the vendor still has nothing to say.
+    def recheck(model, value, service_name, previous_results:, scan_id: nil)
       value = model.normalize(value)
       if (protection = model.protection_for(value))
         return protected_outcome(model, value, protection)
       end
 
       service = resolve(service_name)
-      result = service.public_send(model.vendor_check_method, value)
+      result =
+        if scan_id
+          service.collect(scan_id: scan_id, kind: model.kind, key: value)
+        else
+          service.public_send(model.vendor_check_method, value)
+        end
       return unless result
 
       results = previous_results.reject { |previous| previous[:service] == result[:service] } + [ result ]
       context = { model.kind.to_sym => value, retried_service: result[:service] }
+      add_pending_scans(context, [ result ])
       context[:attributes] = model.attributes_from_check([ result ])
 
       finish(@scoring.score(results, **context))
@@ -107,6 +115,19 @@ module Phish
         remaining = [ deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0 ].max
         thread.join(remaining)&.value || timed_out(service, thread)
       end
+    end
+
+    # A vendor that scans in a real browser can answer "pending" with a scan
+    # id when the scan cannot finish inside OVERALL_TIMEOUT. The record hands
+    # each one to PhishScanCollectJob, or the finished scan is never read.
+    def add_pending_scans(context, results)
+      pending = results.filter_map do |result|
+        details = result[:details] || {}
+        next unless details[:status] == "pending" && details[:scan_id].present?
+
+        { service: result[:service], scan_id: details[:scan_id] }
+      end
+      context[:pending_scans] = pending if pending.any?
     end
 
     def timed_out(service, thread)
