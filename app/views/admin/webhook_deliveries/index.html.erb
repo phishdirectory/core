@@ -1,63 +1,63 @@
-<% content_for :title, "Webhook Deliveries" %>
+<% content_for :title, "Webhook deliveries" %>
 
 <%= render "admin/shared/index_header",
-      title: "Webhook Deliveries",
+      title: "Webhook deliveries",
       subtitle: "#{WebhookDelivery.count} total deliveries",
       counts: %w[pending delivered failed].map { |status|
         { label: status, count: WebhookDelivery.public_send(status).count, tone: webhook_status_tone(status) }
       } %>
 
-<div class="p-8">
+<div class="p-7">
   <div class="mb-6 flex items-center gap-4 flex-wrap">
     <%= render "admin/shared/filter_tabs", param: :status,
           options: [ [ "All", nil ], *WebhookDelivery::STATUSES.map { |status| [ status.titleize, status ] } ] %>
-    <%= render "admin/shared/filter_toggle", param: :retryable, label: "Retryable Only",
+    <%= render "admin/shared/filter_toggle", param: :retryable, label: "Retryable only",
           icon: "M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" %>
   </div>
 
   <% if @deliveries.any? %>
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
+    <div class="panel overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Event</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">URL</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Status</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Attempts</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Last Attempt</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Created</th>
-              <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+            <tr>
+              <th>Event</th>
+              <th>URL</th>
+              <th>Status</th>
+              <th>Attempts</th>
+              <th>Last attempt</th>
+              <th>Created</th>
+              <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @deliveries.each do |delivery| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                <td class="px-5 py-3">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-medium bg-accent/10 text-accent">
+              <tr>
+                <td>
+                  <span class="inline-flex items-center px-2 py-0.5 text-xs font-mono font-medium <%= tone_classes(:accent) %>">
                     <%= delivery.event %>
                   </span>
                 </td>
-                <td class="px-5 py-3">
-                  <code class="text-sm text-surface-800 font-mono"><%= truncate(delivery.url, length: 40) %></code>
+                <td>
+                  <code class="text-sm font-mono"><%= truncate(delivery.url, length: 40) %></code>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <%= webhook_status_badge(delivery.status) %>
                 </td>
-                <td class="px-5 py-3">
-                  <span class="text-sm text-surface-600 font-mono"><%= delivery.attempts %>/<%= WebhookDelivery::MAX_ATTEMPTS %></span>
+                <td>
+                  <span class="text-sm text-secondary font-mono"><%= delivery.attempts %>/<%= WebhookDelivery::MAX_ATTEMPTS %></span>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <%= delivery.last_attempt_at ? time_ago_in_words(delivery.last_attempt_at) + " ago" : "—" %>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <%= delivery.created_at.strftime("%b %d, %Y") %>
                 </td>
-                <td class="px-5 py-3 text-right">
+                <td class="text-right">
                   <div class="flex items-center justify-end gap-2">
-                    <%= link_to "View", admin_webhook_delivery_path(delivery), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
+                    <%= link_to "View", admin_webhook_delivery_path(delivery), class: "btn btn-outline btn-sm" %>
                     <% if delivery.retryable? %>
-                      <%= button_to "Retry", retry_admin_webhook_delivery_path(delivery), method: :post, class: "px-2.5 py-1.5 text-xs font-medium text-warning bg-warning/10 rounded-md hover:bg-warning/20 transition-colors cursor-pointer" %>
+                      <%= button_to "Retry", retry_admin_webhook_delivery_path(delivery), method: :post, class: "btn btn-outline btn-sm" %>
                     <% end %>
                   </div>
                 </td>

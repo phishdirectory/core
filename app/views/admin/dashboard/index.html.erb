@@ -1,43 +1,43 @@
 <% content_for :title, "Dashboard" %>
 
-<header class="px-8 py-6 border-b border-surface-200/50 flex items-center justify-between bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
+<header class="px-7 py-5 border-b border-line flex items-center justify-between">
   <div>
-    <h1 class="text-xl font-semibold text-surface-900">Admin Dashboard</h1>
-    <p class="text-sm text-surface-500 mt-0.5">System overview and monitoring</p>
+    <h1 class="text-2xl font-medium tracking-tight">Admin dashboard</h1>
+    <p class="text-sm text-secondary mt-0.5">System overview and monitoring</p>
   </div>
 </header>
 
-<div class="p-8">
+<div class="px-7 py-6">
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mb-6">
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 mb-1">Total Users</div>
-      <div class="text-2xl font-semibold font-mono text-accent"><%= number_with_delimiter(@users_count) %></div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1">Total users</div>
+      <div class="text-2xl font-medium font-mono tabular-nums"><%= number_with_delimiter(@users_count) %></div>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 mb-1">Online Now</div>
-      <div class="text-2xl font-semibold font-mono text-success"><%= number_with_delimiter(@online_users) %></div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1">Online now</div>
+      <div class="text-2xl font-medium font-mono tabular-nums"><%= number_with_delimiter(@online_users) %></div>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 mb-1">Services</div>
-      <div class="text-2xl font-semibold font-mono text-surface-900"><%= number_with_delimiter(@services_count) %></div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1">Services</div>
+      <div class="text-2xl font-medium font-mono tabular-nums"><%= number_with_delimiter(@services_count) %></div>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 mb-1">Domains Tracked</div>
-      <div class="text-2xl font-semibold font-mono text-surface-900"><%= number_with_delimiter(@domains_count) %></div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1">Domains tracked</div>
+      <div class="text-2xl font-medium font-mono tabular-nums"><%= number_with_delimiter(@domains_count) %></div>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 mb-1">Version</div>
-      <div class="text-lg font-semibold font-mono text-surface-600"><%= PhishDirectory::VERSION %></div>
-      <div class="text-xs text-surface-500 font-mono mt-0.5"><%= PhishDirectory::GIT_SHA %></div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1">Version</div>
+      <div class="text-lg font-medium font-mono text-secondary"><%= PhishDirectory::VERSION %></div>
+      <div class="text-xs text-secondary font-mono mt-0.5"><%= PhishDirectory::GIT_SHA %></div>
     </div>
   </div>
 
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
     <% admin_navigation.flat_map { |section| section[:items] }.select { |item| item[:description] }.each do |item| %>
-      <a href="<%= item[:path] %>" class="bg-surface-100 rounded-lg p-5 hover:bg-surface-200/70 transition-colors group">
-        <svg class="w-6 h-6 text-surface-400 mb-3 group-hover:text-surface-600 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="<%= item[:icon] %>"/></svg>
-        <div class="font-medium text-sm text-surface-800 mb-1"><%= item[:label] %></div>
-        <div class="text-xs text-surface-500"><%= item[:description] %></div>
+      <a href="<%= item[:path] %>" class="panel p-4 hover:bg-nav group">
+        <svg class="w-6 h-6 text-secondary mb-3 group-hover:text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="square" stroke-width="1.5" d="<%= item[:icon] %>"/></svg>
+        <div class="font-medium text-sm mb-1"><%= item[:label] %></div>
+        <div class="text-xs text-secondary"><%= item[:description] %></div>
       </a>
     <% end %>
   </div>

@@ -6,7 +6,7 @@
     filtered: whether any filter is applied
     empty:    what to say when nothing is filtered
 %>
-<div class="bg-surface-100 rounded-lg py-2">
+<div class="panel py-2">
   <%= render "shared/empty_state", title: title,
         subtitle: filtered ? "Try adjusting your filters" : empty %>
 </div>

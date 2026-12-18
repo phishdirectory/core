@@ -33,7 +33,7 @@ module Admin
                      describe: ->(domain) { describe_checked(domain, domain.domain, admin_domain_path(domain)) }),
       SearchType.new(model: Phish::Url, section: "URLs", columns: %w[url], includes: [ :verdict ],
                      describe: ->(url) { describe_checked(url, url.url.truncate(60), admin_url_path(url)) }),
-      SearchType.new(model: Phish::PhoneNumber, section: "Phone Numbers", columns: %w[phone_number], includes: [ :verdict ],
+      SearchType.new(model: Phish::PhoneNumber, section: "Phone numbers", columns: %w[phone_number], includes: [ :verdict ],
                      describe: ->(phone) { describe_checked(phone, phone.phone_number, admin_phone_number_path(phone)) }),
       SearchType.new(model: Phish::Email, section: "Emails", columns: %w[email], includes: [ :verdict ],
                      describe: ->(email) { describe_checked(email, email.email, admin_email_path(email)) })

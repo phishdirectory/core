@@ -5,28 +5,28 @@
     report:   pretty-printed JSON, or nil when the record is not reportable
     singular: "domain" or "URL"
 %>
-<div class="bg-surface-100 rounded-lg overflow-hidden" data-controller="clipboard" data-clipboard-reveal-value="false">
-  <div class="px-5 py-4 border-b border-surface-200/50 flex items-center justify-between">
+<div class="panel overflow-hidden" data-controller="clipboard" data-clipboard-reveal-value="false">
+  <div class="px-4 py-3 border-b border-line-solid bg-nav flex items-center justify-between">
     <div>
-      <h2 class="text-sm font-semibold text-surface-900">X-ARF Report</h2>
-      <p class="text-xs text-surface-500 mt-0.5">Standardized abuse report format</p>
+      <h2 class="text-sm font-medium">X-ARF report</h2>
+      <p class="text-xs text-secondary mt-0.5">Standardized abuse report format</p>
     </div>
     <% if report %>
       <button type="button"
               data-clipboard-target="button"
               data-action="clipboard#copy"
-              class="px-3 py-1.5 bg-surface-900 text-surface-0 text-xs font-medium rounded-md hover:bg-surface-800 transition-colors cursor-pointer">Copy</button>
+              class="btn btn-solid btn-sm">Copy</button>
     <% end %>
   </div>
-  <div class="p-5">
+  <div class="p-4">
     <% if report %>
-      <div class="bg-surface-200 rounded-md p-4 font-mono text-xs overflow-x-auto max-h-64 overflow-y-auto">
-        <pre class="text-surface-700 whitespace-pre-wrap" data-clipboard-target="source"><%= report %></pre>
+      <div class="bg-nav border border-line p-4 font-mono text-xs overflow-x-auto max-h-64 overflow-y-auto">
+        <pre class="whitespace-pre-wrap" data-clipboard-target="source"><%= report %></pre>
       </div>
     <% else %>
       <div class="text-center py-6">
-        <div class="text-sm font-medium text-surface-600 mb-1">Not available</div>
-        <p class="text-xs text-surface-500">Only for phishing or suspicious <%= singular.pluralize %></p>
+        <div class="text-sm font-medium mb-1">Not available</div>
+        <p class="text-xs text-secondary">Only for phishing or suspicious <%= singular.pluralize %></p>
       </div>
     <% end %>
   </div>

@@ -57,7 +57,7 @@ class VerdictHelperTest < ActionView::TestCase
 
     assert_equal "Google Safe Browsing", old.name
     assert_equal old.name, current.name
-    assert_equal "text-danger", old.result_class
+    assert_equal VerdictHelper::SOURCE_RESULT_CLASSES["phishing"], old.result_class
     assert_equal "Phishing", current.result
   end
 

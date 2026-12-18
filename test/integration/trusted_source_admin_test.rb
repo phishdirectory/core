@@ -57,7 +57,7 @@ class TrustedSourceAdminTest < ActionDispatch::IntegrationTest
     get docs_page_path(page: "trusted-sources")
 
     assert_response :success
-    assert_select "h1", text: "Trusted Sources"
+    assert_select "h1", text: "Trusted sources"
   end
 
   test "a regular user cannot reach the trust controls" do

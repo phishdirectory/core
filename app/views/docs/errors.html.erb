@@ -1,102 +1,102 @@
 <% content_for :title, "Error Handling" %>
 
-<div class="prose prose-invert max-w-none">
-  <h1 class="text-4xl font-bold text-slate-100 mb-4">Error Handling</h1>
-  <p class="text-xl text-slate-400 mb-8">
+<div>
+  <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">Error handling</h1>
+  <p class="text-lg text-secondary mb-8 font-light">
     Understanding API errors and how to handle them in your application.
   </p>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Error Response Format</h2>
-  <p class="text-slate-300 mb-4">
+  <h2 class="text-xl font-medium mt-10 mb-3">Error response format</h2>
+  <p class="mb-4 font-light">
     All API errors return a consistent JSON format:
   </p>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-<pre class="text-slate-100">{
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>{
   "error": "Error message describing what went wrong",
   "code": "ERROR_CODE",
   "details": {}  // Optional additional context
 }</pre>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">HTTP Status Codes</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">HTTP status codes</h2>
 
-  <div class="not-prose">
-    <table class="w-full text-sm mb-8">
+  <div>
+    <table class="data-table">
       <thead>
-        <tr class="border-b border-slate-700/30">
-          <th class="text-left py-3 px-4 text-slate-400 font-semibold">Code</th>
-          <th class="text-left py-3 px-4 text-slate-400 font-semibold">Meaning</th>
-          <th class="text-left py-3 px-4 text-slate-400 font-semibold">Description</th>
+        <tr>
+          <th>Code</th>
+          <th>Meaning</th>
+          <th>Description</th>
         </tr>
       </thead>
       <tbody>
-        <tr class="border-b border-slate-700/20">
-          <td class="py-3 px-4"><span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs">200</span></td>
-          <td class="py-3 px-4 text-slate-100">OK</td>
-          <td class="py-3 px-4 text-slate-400">Request succeeded</td>
+        <tr>
+          <td><%= render "shared/badge", label: "200", tone: :success, mono: true %></td>
+          <td>OK</td>
+          <td>Request succeeded</td>
         </tr>
-        <tr class="border-b border-slate-700/20">
-          <td class="py-3 px-4"><span class="px-2 py-1 bg-emerald-500/15 text-emerald-500 rounded font-mono text-xs">201</span></td>
-          <td class="py-3 px-4 text-slate-100">Created</td>
-          <td class="py-3 px-4 text-slate-400">Resource created successfully</td>
+        <tr>
+          <td><%= render "shared/badge", label: "201", tone: :success, mono: true %></td>
+          <td>Created</td>
+          <td>Resource created successfully</td>
         </tr>
-        <tr class="border-b border-slate-700/20">
-          <td class="py-3 px-4"><span class="px-2 py-1 bg-amber-500/15 text-amber-500 rounded font-mono text-xs">400</span></td>
-          <td class="py-3 px-4 text-slate-100">Bad Request</td>
-          <td class="py-3 px-4 text-slate-400">Invalid request parameters</td>
+        <tr>
+          <td><%= render "shared/badge", label: "400", tone: :warning, mono: true %></td>
+          <td>Bad Request</td>
+          <td>Invalid request parameters</td>
         </tr>
-        <tr class="border-b border-slate-700/20">
-          <td class="py-3 px-4"><span class="px-2 py-1 bg-red-500/15 text-red-500 rounded font-mono text-xs">401</span></td>
-          <td class="py-3 px-4 text-slate-100">Unauthorized</td>
-          <td class="py-3 px-4 text-slate-400">Missing or invalid API key</td>
+        <tr>
+          <td><%= render "shared/badge", label: "401", tone: :danger, mono: true %></td>
+          <td>Unauthorized</td>
+          <td>Missing or invalid API key</td>
         </tr>
-        <tr class="border-b border-slate-700/20">
-          <td class="py-3 px-4"><span class="px-2 py-1 bg-red-500/15 text-red-500 rounded font-mono text-xs">403</span></td>
-          <td class="py-3 px-4 text-slate-100">Forbidden</td>
-          <td class="py-3 px-4 text-slate-400">Valid key but insufficient permissions</td>
+        <tr>
+          <td><%= render "shared/badge", label: "403", tone: :danger, mono: true %></td>
+          <td>Forbidden</td>
+          <td>Valid key but insufficient permissions</td>
         </tr>
-        <tr class="border-b border-slate-700/20">
-          <td class="py-3 px-4"><span class="px-2 py-1 bg-amber-500/15 text-amber-500 rounded font-mono text-xs">404</span></td>
-          <td class="py-3 px-4 text-slate-100">Not Found</td>
-          <td class="py-3 px-4 text-slate-400">Resource not found</td>
+        <tr>
+          <td><%= render "shared/badge", label: "404", tone: :warning, mono: true %></td>
+          <td>Not Found</td>
+          <td>Resource not found</td>
         </tr>
-        <tr class="border-b border-slate-700/20">
-          <td class="py-3 px-4"><span class="px-2 py-1 bg-amber-500/15 text-amber-500 rounded font-mono text-xs">422</span></td>
-          <td class="py-3 px-4 text-slate-100">Unprocessable Entity</td>
-          <td class="py-3 px-4 text-slate-400">Validation errors</td>
+        <tr>
+          <td><%= render "shared/badge", label: "422", tone: :warning, mono: true %></td>
+          <td>Unprocessable Entity</td>
+          <td>Validation errors</td>
         </tr>
-        <tr class="border-b border-slate-700/20">
-          <td class="py-3 px-4"><span class="px-2 py-1 bg-red-500/15 text-red-500 rounded font-mono text-xs">429</span></td>
-          <td class="py-3 px-4 text-slate-100">Too Many Requests</td>
-          <td class="py-3 px-4 text-slate-400">Rate limit exceeded</td>
+        <tr>
+          <td><%= render "shared/badge", label: "429", tone: :danger, mono: true %></td>
+          <td>Too Many Requests</td>
+          <td>Rate limit exceeded</td>
         </tr>
-        <tr class="border-b border-slate-700/20">
-          <td class="py-3 px-4"><span class="px-2 py-1 bg-red-500/15 text-red-500 rounded font-mono text-xs">500</span></td>
-          <td class="py-3 px-4 text-slate-100">Internal Server Error</td>
-          <td class="py-3 px-4 text-slate-400">Something went wrong on our end</td>
+        <tr>
+          <td><%= render "shared/badge", label: "500", tone: :danger, mono: true %></td>
+          <td>Internal Server Error</td>
+          <td>Something went wrong on our end</td>
         </tr>
       </tbody>
     </table>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Common Errors</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">Common errors</h2>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-6 mb-3">Authentication Errors (401)</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-<pre class="text-slate-100">{
+  <h3 class="text-lg font-medium mt-6 mb-3">Authentication errors (401)</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>{
   "error": "Invalid or missing API key",
   "code": "INVALID_API_KEY"
 }</pre>
   </div>
-  <p class="text-slate-300 mb-4">
-    <strong class="text-slate-100">How to fix:</strong> Ensure your API key is included in the request header and is valid.
-    Check that you're using either <code class="bg-pd-tertiary px-2 py-1 rounded text-sm">Authorization: Bearer pdat_...</code>
-    or <code class="bg-pd-tertiary px-2 py-1 rounded text-sm">X-API-Key: pdat_...</code>.
+  <p class="mb-4 font-light">
+    <strong>How to fix:</strong> Ensure your API key is included in the request header and is valid.
+    Check that you're using either <code class="font-mono text-[0.92em] bg-nav px-1">Authorization: Bearer pdat_...</code>
+    or <code class="font-mono text-[0.92em] bg-nav px-1">X-API-Key: pdat_...</code>.
   </p>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-6 mb-3">Validation Errors (422)</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-<pre class="text-slate-100">{
+  <h3 class="text-lg font-medium mt-6 mb-3">Validation errors (422)</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>{
   "error": "Validation failed",
   "code": "VALIDATION_ERROR",
   "details": {
@@ -104,14 +104,14 @@
   }
 }</pre>
   </div>
-  <p class="text-slate-300 mb-4">
-    <strong class="text-slate-100">How to fix:</strong> Check the <code class="bg-pd-tertiary px-2 py-1 rounded text-sm">details</code>
+  <p class="mb-4 font-light">
+    <strong>How to fix:</strong> Check the <code class="font-mono text-[0.92em] bg-nav px-1">details</code>
     object for specific field errors and correct your request.
   </p>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-6 mb-3">Rate Limit Errors (429)</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-<pre class="text-slate-100">{
+  <h3 class="text-lg font-medium mt-6 mb-3">Rate limit errors (429)</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>{
   "error": "Rate limit exceeded",
   "code": "RATE_LIMIT_EXCEEDED",
   "details": {
@@ -122,37 +122,37 @@
   }
 }</pre>
   </div>
-  <p class="text-slate-300 mb-4">
-    <strong class="text-slate-100">How to fix:</strong> Wait for the <code class="bg-pd-tertiary px-2 py-1 rounded text-sm">retry_after</code>
+  <p class="mb-4 font-light">
+    <strong>How to fix:</strong> Wait for the <code class="font-mono text-[0.92em] bg-nav px-1">retry_after</code>
     period before making more requests. Consider using bulk endpoints to reduce the number of requests.
   </p>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Best Practices</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">Best practices</h2>
 
-  <ul class="text-slate-300 space-y-3 mb-8">
+  <ul class="space-y-3 mb-8 font-light">
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Always check the status code</strong> — Don't assume success; check for 2xx status codes</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Always check the status code</strong> — Don't assume success; check for 2xx status codes</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Parse error responses</strong> — Use the error message and code to provide meaningful feedback</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Parse error responses</strong> — Use the error message and code to provide meaningful feedback</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Implement retry logic</strong> — For 429 and 5xx errors, implement exponential backoff</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Implement retry logic</strong> — For 429 and 5xx errors, implement exponential backoff</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Log errors</strong> — Keep track of errors for debugging and monitoring</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Log errors</strong> — Keep track of errors for debugging and monitoring</span>
     </li>
   </ul>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Example Error Handling</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">Example error handling</h2>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-6 mb-3">JavaScript</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-<pre class="text-slate-100">async function checkDomain(domain) {
+  <h3 class="text-lg font-medium mt-6 mb-3">JavaScript</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>async function checkDomain(domain) {
   try {
     const response = await fetch(
       'https://phish.directory/api/v1/domain/check',
@@ -188,9 +188,9 @@
 }</pre>
   </div>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-6 mb-3">Python</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-<pre class="text-slate-100">import requests
+  <h3 class="text-lg font-medium mt-6 mb-3">Python</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>import requests
 import time
 
 def check_domain(domain, max_retries=3):

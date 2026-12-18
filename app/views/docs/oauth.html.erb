@@ -1,97 +1,97 @@
 <% content_for :title, "OAuth 2.0" %>
 
-<div class="prose prose-invert max-w-none">
-  <h1 class="text-4xl font-bold text-slate-100 mb-4">OAuth 2.0</h1>
-  <p class="text-xl text-slate-400 mb-8">
+<div>
+  <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">OAuth 2.0</h1>
+  <p class="text-lg text-secondary mb-8 font-light">
     Integrate with phish.directory using OAuth 2.0 authorization flows.
   </p>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Overview</h2>
-  <p class="text-slate-300 mb-4">
+  <h2 class="text-xl font-medium mt-10 mb-3">Overview</h2>
+  <p class="mb-4 font-light">
     phish.directory supports OAuth 2.0 for secure third-party integrations. Applications can request
     authorization to access user data on behalf of users.
   </p>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Supported Grant Types</h2>
-  <ul class="text-slate-300 space-y-2 mb-6">
+  <h2 class="text-xl font-medium mt-10 mb-3">Supported grant types</h2>
+  <ul class="space-y-2 mb-6 font-light">
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Authorization Code</strong> — For server-side applications</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Authorization Code</strong> — For server-side applications</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Authorization Code with PKCE</strong> — For single-page and mobile apps</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Authorization Code with PKCE</strong> — For single-page and mobile apps</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="text-cyan-accent mt-1">✓</span>
-      <span><strong class="text-slate-100">Client Credentials</strong> — For service-to-service authentication</span>
+      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span><strong>Client Credentials</strong> — For service-to-service authentication</span>
     </li>
   </ul>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Endpoints</h2>
-  <div class="overflow-x-auto not-prose mb-8">
-    <table class="w-full text-left">
+  <h2 class="text-xl font-medium mt-10 mb-3">Endpoints</h2>
+  <div class="overflow-x-auto mb-8">
+    <table class="data-table">
       <thead>
-        <tr class="border-b border-slate-700/50">
-          <th class="py-3 pr-4 text-sm font-semibold text-slate-300">Endpoint</th>
-          <th class="py-3 text-sm font-semibold text-slate-300">URL</th>
+        <tr>
+          <th>Endpoint</th>
+          <th>URL</th>
         </tr>
       </thead>
       <tbody class="text-sm">
-        <tr class="border-b border-slate-700/30">
-          <td class="py-3 pr-4 text-slate-100">Authorization</td>
-          <td class="py-3 text-slate-400 font-mono">https://phish.directory/oauth/authorize</td>
+        <tr>
+          <td>Authorization</td>
+          <td class="font-mono">https://phish.directory/oauth/authorize</td>
         </tr>
-        <tr class="border-b border-slate-700/30">
-          <td class="py-3 pr-4 text-slate-100">Token</td>
-          <td class="py-3 text-slate-400 font-mono">https://phish.directory/oauth/token</td>
+        <tr>
+          <td>Token</td>
+          <td class="font-mono">https://phish.directory/oauth/token</td>
         </tr>
-        <tr class="border-b border-slate-700/30">
-          <td class="py-3 pr-4 text-slate-100">Token Revocation</td>
-          <td class="py-3 text-slate-400 font-mono">https://phish.directory/oauth/revoke</td>
+        <tr>
+          <td>Token Revocation</td>
+          <td class="font-mono">https://phish.directory/oauth/revoke</td>
         </tr>
-        <tr class="border-b border-slate-700/30">
-          <td class="py-3 pr-4 text-slate-100">UserInfo</td>
-          <td class="py-3 text-slate-400 font-mono">https://phish.directory/oauth/userinfo</td>
+        <tr>
+          <td>UserInfo</td>
+          <td class="font-mono">https://phish.directory/oauth/userinfo</td>
         </tr>
       </tbody>
     </table>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Scopes</h2>
-  <p class="text-slate-300 mb-4">
+  <h2 class="text-xl font-medium mt-10 mb-3">Scopes</h2>
+  <p class="mb-4 font-light">
     Available OAuth scopes:
   </p>
-  <div class="overflow-x-auto not-prose mb-8">
-    <table class="w-full text-left">
+  <div class="overflow-x-auto mb-8">
+    <table class="data-table">
       <thead>
-        <tr class="border-b border-slate-700/50">
-          <th class="py-3 pr-4 text-sm font-semibold text-slate-300">Scope</th>
-          <th class="py-3 text-sm font-semibold text-slate-300">Description</th>
+        <tr>
+          <th>Scope</th>
+          <th>Description</th>
         </tr>
       </thead>
       <tbody class="text-sm">
-        <tr class="border-b border-slate-700/30">
-          <td class="py-3 pr-4 text-slate-100 font-mono">openid</td>
-          <td class="py-3 text-slate-400">Required for OpenID Connect</td>
+        <tr>
+          <td class="font-mono">openid</td>
+          <td>Required for OpenID Connect</td>
         </tr>
-        <tr class="border-b border-slate-700/30">
-          <td class="py-3 pr-4 text-slate-100 font-mono">profile</td>
-          <td class="py-3 text-slate-400">User's name and profile information</td>
+        <tr>
+          <td class="font-mono">profile</td>
+          <td>User's name and profile information</td>
         </tr>
-        <tr class="border-b border-slate-700/30">
-          <td class="py-3 pr-4 text-slate-100 font-mono">email</td>
-          <td class="py-3 text-slate-400">User's email address and verification status</td>
+        <tr>
+          <td class="font-mono">email</td>
+          <td>User's email address and verification status</td>
         </tr>
       </tbody>
     </table>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">Authorization Code Flow</h2>
+  <h2 class="text-xl font-medium mt-10 mb-3">Authorization code flow</h2>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-6 mb-3">Step 1: Redirect to Authorization</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-    <div class="text-slate-100">
+  <h3 class="text-lg font-medium mt-6 mb-3">Step 1: redirect to authorization</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+    <div>
       GET https://phish.directory/oauth/authorize<br>
       <span class="pl-4">?client_id=YOUR_CLIENT_ID</span><br>
       <span class="pl-4">&redirect_uri=https://yourapp.com/callback</span><br>
@@ -101,9 +101,9 @@
     </div>
   </div>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-6 mb-3">Step 2: Exchange Code for Token</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-<pre class="text-slate-100">POST https://phish.directory/oauth/token
+  <h3 class="text-lg font-medium mt-6 mb-3">Step 2: exchange code for token</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>POST https://phish.directory/oauth/token
 Content-Type: application/x-www-form-urlencoded
 
 grant_type=authorization_code
@@ -113,9 +113,9 @@ grant_type=authorization_code
 &client_secret=YOUR_CLIENT_SECRET</pre>
   </div>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-6 mb-3">Token Response</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-<pre class="text-slate-100">{
+  <h3 class="text-lg font-medium mt-6 mb-3">Token response</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>{
   "access_token": "eyJhbGciOiJSUzI1NiIs...",
   "token_type": "Bearer",
   "expires_in": 7200,
@@ -124,20 +124,20 @@ grant_type=authorization_code
 }</pre>
   </div>
 
-  <h2 class="text-2xl font-bold text-slate-100 mt-8 mb-4">UserInfo Endpoint</h2>
-  <p class="text-slate-300 mb-4">
+  <h2 class="text-xl font-medium mt-10 mb-3">UserInfo endpoint</h2>
+  <p class="mb-4 font-light">
     After obtaining an access token, retrieve user information:
   </p>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-    <div class="text-slate-100">
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+    <div>
       curl https://phish.directory/oauth/userinfo \<br>
       <span class="pl-4">-H "Authorization: Bearer ACCESS_TOKEN"</span>
     </div>
   </div>
 
-  <h3 class="text-xl font-semibold text-slate-100 mt-6 mb-3">Response</h3>
-  <div class="bg-pd-tertiary rounded-xl p-5 font-mono text-sm overflow-x-auto not-prose mb-6">
-<pre class="text-slate-100">{
+  <h3 class="text-lg font-medium mt-6 mb-3">Response</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>{
   "sub": "PDU1a2b3c4d",
   "email": "user@example.com",
   "email_verified": true,
@@ -149,9 +149,9 @@ grant_type=authorization_code
 }</pre>
   </div>
 
-  <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 not-prose mb-8">
-    <div class="font-semibold text-amber-400 mb-1">Note</div>
-    <p class="text-sm text-slate-300">
+  <div class="bg-agent-yellow text-ink-solid p-4 mb-8">
+    <div class="font-medium mb-1">Note</div>
+    <p class="text-sm">
       OAuth application registration is currently managed by phish.directory administrators.
       Contact us if you need to integrate with OAuth.
     </p>

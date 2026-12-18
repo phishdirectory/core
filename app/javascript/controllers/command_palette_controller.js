@@ -181,7 +181,7 @@ export default class extends Controller {
   #sectionHeader(name) {
     const header = document.createElement("div")
     header.className =
-      "px-4 py-2 text-[10px] font-semibold text-surface-500 uppercase tracking-wider bg-surface-200/50 sticky top-0"
+      "label-mono px-4 py-2 bg-nav sticky top-0"
     header.setAttribute("role", "presentation")
     header.textContent = name
     return header
@@ -189,7 +189,7 @@ export default class extends Controller {
 
   #badge(label, tone) {
     const badge = document.createElement("span")
-    badge.className = `px-1.5 py-0.5 text-[10px] rounded font-medium ${this.tones[tone] || this.tones.neutral}`
+    badge.className = `px-1.5 py-px text-xs font-medium ${this.tones[tone] || this.tones.neutral}`
     badge.textContent = label
     return badge
   }
@@ -198,7 +198,7 @@ export default class extends Controller {
     const el = document.createElement("div")
     const base = "command-k-item flex items-center gap-3 py-2.5 cursor-pointer transition-colors"
 
-    el.className = item.role ? `${base} pl-3 pr-4 border-l-2 border-surface-300` : `${base} px-4`
+    el.className = item.role ? `${base} pl-3 pr-4 border-l-2 border-line-solid` : `${base} px-4`
 
     el.setAttribute("role", "option")
     el.setAttribute("aria-selected", "false")
@@ -212,13 +212,13 @@ export default class extends Controller {
     text.className = "flex-1 min-w-0"
 
     const name = document.createElement("div")
-    name.className = "text-sm font-medium text-surface-800"
+    name.className = "font-medium text-ink"
     name.textContent = item.name || ""
     text.appendChild(name)
 
     if (item.subtitle) {
       const subtitle = document.createElement("div")
-      subtitle.className = "text-xs text-surface-500 truncate"
+      subtitle.className = "text-xs text-secondary truncate"
       subtitle.textContent = item.subtitle
       text.appendChild(subtitle)
     }
@@ -244,7 +244,7 @@ export default class extends Controller {
   #updateSelection() {
     this.contentTarget.querySelectorAll(".command-k-item").forEach((el, index) => {
       const selected = index === this.selectedIndex
-      el.classList.toggle("bg-surface-200", selected)
+      el.classList.toggle("bg-nav", selected)
       el.setAttribute("aria-selected", selected ? "true" : "false")
       if (selected) el.scrollIntoView({ block: "nearest" })
     })

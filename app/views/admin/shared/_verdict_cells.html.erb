@@ -1,8 +1,8 @@
-<td class="px-5 py-3">
+<td>
   <% if record.verdict %>
     <%= verdict_badge(record.classification) %>
   <% else %>
-    <span class="text-surface-500">&mdash;</span>
+    <span class="text-secondary">&mdash;</span>
   <% end %>
 </td>
-<td class="px-5 py-3"><%= render "shared/confidence", score: record.confidence_score %></td>
+<td><%= render "shared/confidence", score: record.confidence_score %></td>

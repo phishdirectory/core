@@ -1,29 +1,29 @@
-<% content_for :title, record_config.title.delete_prefix("Phishing ") %>
+<% content_for :title, record_config.title.delete_prefix("Phishing ").upcase_first %>
 
 <%= render "admin/shared/index_header",
       title: record_config.title,
       subtitle: "#{number_with_delimiter(total_count(record_config.record_class))} #{record_config.plural} tracked",
       counts: classification_counts(verdict_counts(record_config.record_class)) %>
 
-<div class="p-8">
+<div class="p-7">
   <% if @records.any? %>
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
+    <div class="panel overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
+            <tr>
               <% record_config.columns.each do |column| %>
-                <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500"><%= column %></th>
+                <th><%= column %></th>
               <% end %>
-              <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+              <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @records.each do |record| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
+              <tr>
                 <%= render "row", record: record %>
-                <td class="px-5 py-3 text-right">
-                  <%= link_to "View", record_path(record), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
+                <td class="text-right">
+                  <%= link_to "View", record_path(record), class: "btn btn-outline btn-sm" %>
                 </td>
               </tr>
             <% end %>
@@ -32,9 +32,9 @@
       </div>
     </div>
 
-    <div class="mt-6"><%= render "shared/pagination", collection: @records %></div>
+    <div class="mt-4"><%= render "shared/pagination", collection: @records %></div>
   <% else %>
-    <div class="bg-surface-100 rounded-lg py-2">
+    <div class="panel py-2">
       <%= render "shared/empty_state", title: "No #{record_config.plural} tracked",
             subtitle: "#{record_config.plural.capitalize} will appear here as they are checked via the API" %>
     </div>

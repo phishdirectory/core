@@ -1,13 +1,13 @@
 <% content_for :title, "Case #{@case.case_number}" %>
 
-<header class="px-8 py-6 border-b border-surface-200/50 flex items-center justify-between bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
+<header class="px-7 py-6 border-b border-line flex items-center justify-between bg-paper sticky top-0 z-40">
   <div class="flex items-center gap-4">
-    <%= link_to admin_report_cases_path, class: "text-surface-500 hover:text-surface-900 transition-colors" do %>
-      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 19l-7-7 7-7"/></svg>
+    <%= link_to admin_report_cases_path, class: "text-secondary hover:text-ink" do %>
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="square" stroke-width="1.5" d="M15 19l-7-7 7-7"/></svg>
     <% end %>
     <div>
-      <h1 class="text-xl font-semibold text-surface-900">Case <%= @case.case_number %></h1>
-      <p class="text-sm text-surface-500 mt-0.5">
+      <h1 class="text-2xl font-medium tracking-tight">Case <%= @case.case_number %></h1>
+      <p class="text-sm text-secondary mt-0.5">
         <%= @case.domain_name %> &middot;
         <%= @case.status.titleize %> &middot;
         <span class="font-mono"><%= @case.public_id %></span>
@@ -16,80 +16,80 @@
   </div>
   <div class="flex items-center gap-3">
     <% if @case.may_escalate? %>
-      <%= button_to "Escalate", escalate_admin_report_case_path(@case), method: :post, class: "px-4 py-2 text-sm font-medium text-warning bg-warning/10 rounded-md hover:bg-warning/20 transition-colors cursor-pointer" %>
+      <%= button_to "Escalate", escalate_admin_report_case_path(@case), method: :post, class: "btn btn-outline" %>
     <% end %>
     <% if @case.may_resolve? %>
-      <%= button_to "Mark Resolved", resolve_admin_report_case_path(@case), method: :post, class: "px-4 py-2 text-sm font-medium text-success bg-success/10 rounded-md hover:bg-success/20 transition-colors cursor-pointer" %>
+      <%= button_to "Mark resolved", resolve_admin_report_case_path(@case), method: :post, class: "btn btn-outline" %>
     <% end %>
   </div>
 </header>
 
-<div class="p-8">
+<div class="p-7">
   <% if @case.requires_manual_review? %>
-    <div class="bg-warning/10 rounded-md p-4 mb-6">
-      <h4 class="text-sm font-medium text-warning mb-1">Manual Review Required</h4>
-      <p class="text-sm text-surface-600">No abuse contacts could be automatically identified. Please investigate and add appropriate contacts.</p>
+    <div class="panel p-4 mb-6">
+      <h4 class="text-sm font-medium mb-1">Manual review required</h4>
+      <p class="text-sm text-secondary">No abuse contacts could be automatically identified. Please investigate and add appropriate contacts.</p>
     </div>
   <% end %>
 
   <div class="grid grid-cols-4 gap-6 mb-6">
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 mb-1.5">Status</div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1.5">Status</div>
       <div class="mt-1"><%= case_status_badge(@case) %></div>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 mb-1.5">Confidence</div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1.5">Confidence</div>
       <%= render "shared/confidence", score: @case.confidence_at_creation, size: :lg %>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 mb-1.5">Submissions</div>
-      <div class="text-xl font-semibold text-surface-800"><%= @case.submissions_count %></div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1.5">Submissions</div>
+      <div class="text-2xl font-medium"><%= @case.submissions_count %></div>
     </div>
-    <div class="bg-surface-100 rounded-lg p-5">
-      <div class="text-xs font-medium text-surface-500 mb-1.5">Created</div>
-      <div class="text-lg font-semibold text-surface-700"><%= @case.created_at.strftime("%b %d, %Y") %></div>
-      <div class="text-xs text-surface-500 mt-0.5"><%= time_ago_in_words(@case.created_at) %> ago</div>
+    <div class="panel p-4">
+      <div class="label-mono mb-1.5">Created</div>
+      <div class="text-lg font-medium"><%= @case.created_at.strftime("%b %d, %Y") %></div>
+      <div class="text-xs text-secondary mt-0.5"><%= time_ago_in_words(@case.created_at) %> ago</div>
     </div>
   </div>
 
   <div class="grid grid-cols-2 gap-6 mb-6">
-    <%= render "shared/card", title: "Domain Details" do %>
-      <div class="p-5 space-y-3">
+    <%= render "shared/card", title: "Domain details" do %>
+      <div class="p-4 space-y-3">
         <div class="flex justify-between">
-          <span class="text-sm text-surface-500">Domain</span>
-          <span class="text-sm text-surface-700 font-mono"><%= @case.domain_name %></span>
+          <span class="text-sm text-secondary">Domain</span>
+          <span class="text-sm font-mono"><%= @case.domain_name %></span>
         </div>
         <% if @case.url_value.present? %>
           <div class="flex justify-between">
-            <span class="text-sm text-surface-500">URL</span>
-            <span class="text-sm text-surface-700 font-mono truncate max-w-xs"><%= @case.url_value %></span>
+            <span class="text-sm text-secondary">URL</span>
+            <span class="text-sm font-mono truncate max-w-xs"><%= @case.url_value %></span>
           </div>
         <% end %>
         <div class="flex justify-between">
-          <span class="text-sm text-surface-500">Type</span>
-          <span class="text-sm text-surface-700"><%= @case.reportable_type.demodulize %></span>
+          <span class="text-sm text-secondary">Type</span>
+          <span class="text-sm"><%= @case.reportable_type.demodulize %></span>
         </div>
         <div class="flex justify-between">
-          <span class="text-sm text-surface-500">Email CC</span>
-          <span class="text-sm text-surface-700 font-mono"><%= @case.email_address %></span>
+          <span class="text-sm text-secondary">Email CC</span>
+          <span class="text-sm font-mono"><%= @case.email_address %></span>
         </div>
       </div>
     <% end %>
 
     <%= render "shared/card", title: "WHOIS/RDAP Info" do %>
-      <div class="p-5">
+      <div class="p-4">
         <% if @case.domain_info.present? %>
           <div class="space-y-3">
             <% @case.domain_info.each do |key, value| %>
               <% next if value.blank? %>
               <div class="flex justify-between">
-                <span class="text-sm text-surface-500"><%= key.to_s.humanize %></span>
-                <span class="text-sm text-surface-700 truncate max-w-xs"><%= value.is_a?(Array) ? value.join(", ") : value %></span>
+                <span class="text-sm text-secondary"><%= key.to_s.humanize %></span>
+                <span class="text-sm truncate max-w-xs"><%= value.is_a?(Array) ? value.join(", ") : value %></span>
               </div>
             <% end %>
           </div>
         <% else %>
-          <p class="text-sm text-surface-500 italic">No domain info available</p>
+          <p class="text-sm text-secondary italic">No domain info available</p>
         <% end %>
       </div>
     <% end %>
@@ -99,48 +99,48 @@
     <%= render "shared/card", title: "Submissions" do %>
       <% if @submissions.any? %>
         <div class="overflow-x-auto">
-          <table class="w-full">
+          <table class="data-table">
             <thead>
-              <tr class="border-b border-surface-200/50">
-                <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Contact</th>
-                <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Method</th>
-                <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Status</th>
-                <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Attempts</th>
-                <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Sent</th>
-                <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+              <tr>
+                <th>Contact</th>
+                <th>Method</th>
+                <th>Status</th>
+                <th>Attempts</th>
+                <th>Sent</th>
+                <th class="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               <% @submissions.each do |submission| %>
-                <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                  <td class="px-5 py-3">
-                    <%= link_to submission.abuse_contact.name, admin_report_abuse_contact_path(submission.abuse_contact), class: "text-accent hover:underline" %>
+                <tr>
+                  <td>
+                    <%= link_to submission.abuse_contact.name, admin_report_abuse_contact_path(submission.abuse_contact), class: "text-ink hover:underline" %>
                   </td>
-                  <td class="px-5 py-3 text-surface-600 text-sm">
+                  <td class="text-secondary">
                     <%= submission.abuse_contact.method.titleize %>
                   </td>
-                  <td class="px-5 py-3">
+                  <td>
                     <%= submission_status_badge(submission) %>
                     <% if submission.submission_reference.present? %>
-                      <div class="text-xs text-surface-500 mt-1 font-mono">Ref: <%= submission.submission_reference %></div>
+                      <div class="text-xs text-secondary mt-1 font-mono">Ref: <%= submission.submission_reference %></div>
                     <% end %>
                   </td>
-                  <td class="px-5 py-3 text-surface-600 text-sm font-mono">
+                  <td class="text-secondary font-mono">
                     <%= submission.attempts %>/<%= submission.max_attempts %>
                   </td>
-                  <td class="px-5 py-3 text-surface-600 text-sm">
+                  <td class="text-secondary">
                     <%= submission.sent_at ? time_ago_in_words(submission.sent_at) + " ago" : "Not sent" %>
                   </td>
-                  <td class="px-5 py-3 text-right">
+                  <td class="text-right">
                     <% if submission.may_retry_submission? %>
-                      <%= button_to "Retry", retry_submission_admin_report_case_path(@case, submission_id: submission.public_id), method: :post, class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
+                      <%= button_to "Retry", retry_submission_admin_report_case_path(@case, submission_id: submission.public_id), method: :post, class: "btn btn-outline btn-sm cursor-pointer" %>
                     <% end %>
                   </td>
                 </tr>
                 <% if submission.last_error.present? %>
                   <tr>
-                    <td colspan="6" class="px-5 py-2 border-b border-surface-200/50 bg-danger/5">
-                      <div class="text-xs text-danger">Error: <%= submission.last_error %></div>
+                    <td colspan="6">
+                      <div class="text-xs text-ribbon">Error: <%= submission.last_error %></div>
                     </td>
                   </tr>
                 <% end %>
@@ -149,26 +149,26 @@
           </table>
         </div>
       <% else %>
-        <div class="p-8 text-center">
-          <p class="text-sm text-surface-500">No submissions created yet.</p>
+        <div class="p-7 text-center">
+          <p class="text-sm text-secondary">No submissions created yet.</p>
         </div>
       <% end %>
     <% end %>
   </div>
 
   <% if @emails.any? %>
-    <%= render "shared/card", title: "Email History" do %>
-      <div class="divide-y divide-surface-200/50">
+    <%= render "shared/card", title: "Email history" do %>
+      <div class="divide-y divide-line">
         <% @emails.each do |email| %>
-          <div class="p-4 hover:bg-surface-200/30 transition-colors">
+          <div class="p-4 hover:bg-nav">
             <div class="flex items-center justify-between mb-2">
               <%= email_direction_badge(email) %>
-              <span class="text-xs text-surface-500"><%= email.received_at&.strftime("%b %d, %Y %H:%M") %></span>
+              <span class="text-xs text-secondary"><%= email.received_at&.strftime("%b %d, %Y %H:%M") %></span>
             </div>
-            <div class="text-sm text-surface-800 font-medium"><%= email.subject %></div>
-            <div class="text-xs text-surface-500 mt-1">From: <%= email.from_address %></div>
+            <div class="text-sm font-medium"><%= email.subject %></div>
+            <div class="text-xs text-secondary mt-1">From: <%= email.from_address %></div>
             <% if email.body_preview.present? %>
-              <div class="text-xs text-surface-600 mt-2 line-clamp-2"><%= email.body_preview %></div>
+              <div class="text-xs text-secondary mt-2 line-clamp-2"><%= email.body_preview %></div>
             <% end %>
           </div>
         <% end %>

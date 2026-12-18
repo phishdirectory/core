@@ -1,79 +1,73 @@
 <% content_for :title, "Real-time Phishing Detection API" %>
 <% content_for :description, "Protect your users from phishing attacks. Real-time domain and URL verification API trusted by security teams worldwide." %>
 
-<nav class="fixed top-0 left-0 right-0 px-6 lg:px-12 py-4 flex items-center justify-between z-50 bg-surface-0/80 backdrop-blur-xl">
-  <a href="<%= root_path %>" class="flex items-center gap-2.5 text-surface-900 font-semibold text-base tracking-tight">
-    <%= image_tag "phish-logo.png", alt: "phish.directory", class: "w-8 h-8 rounded-lg shadow-[0_0_15px_rgba(34,211,238,0.25)]" %>
-    <span>phish.directory</span>
+<nav class="fixed top-0 left-0 right-0 px-6 lg:px-12 py-4 flex items-center justify-between z-50 bg-paper border-b border-line">
+  <a href="<%= root_path %>" class="flex items-center gap-2.5 text-ink text-xl font-semibold tracking-[-0.05em]">
+    <span class="node-mark"></span>phish.directory
   </a>
   <div class="flex items-center gap-1">
-    <%= link_to "Report abuse", xarf_path, class: "px-4 py-2 text-surface-600 text-sm font-medium hover:text-surface-800 transition-colors rounded-lg hover:bg-surface-100" %>
-    <a href="/docs" class="px-4 py-2 text-surface-600 text-sm font-medium hover:text-surface-800 transition-colors rounded-lg hover:bg-surface-100">Docs</a>
+    <%= link_to "Report abuse", xarf_path, class: "btn btn-ghost" %>
+    <a href="/docs" class="btn btn-ghost">Docs</a>
     <% if user_signed_in? %>
-      <%= link_to "Dashboard", dashboard_root_path, class: "ml-2 px-4 py-2 bg-surface-900 text-surface-0 text-sm font-medium rounded-lg hover:bg-surface-800 transition-colors" %>
+      <%= link_to "Dashboard", dashboard_root_path, class: "btn btn-solid ml-2" %>
     <% else %>
-      <%= link_to "Sign in", login_path, class: "px-4 py-2 text-surface-600 text-sm font-medium hover:text-surface-800 transition-colors rounded-lg hover:bg-surface-100" %>
-      <%= link_to "Get Started", signup_path, class: "ml-2 px-4 py-2 bg-surface-900 text-surface-0 text-sm font-medium rounded-lg hover:bg-surface-800 transition-colors" %>
+      <%= link_to "Sign in", login_path, class: "btn btn-ghost" %>
+      <%= link_to "Get started", signup_path, class: "btn btn-solid ml-2" %>
     <% end %>
   </div>
 </nav>
 
-<section class="min-h-screen flex flex-col justify-center items-center text-center px-6 pt-24 pb-16 relative overflow-hidden">
-  <div class="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-    <%= image_tag "bg.jpg", class: "absolute inset-0 w-full h-full object-cover opacity-40" %>
-    <div class="absolute inset-0 bg-gradient-to-b from-accent/[0.02] via-surface-0/60 to-surface-0"></div>
-  </div>
-
-  <div class="relative z-10 max-w-3xl mx-auto">
-    <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-surface-100 rounded-full text-xs font-medium text-surface-600 mb-8 animate-fade-up">
-      <span class="w-1.5 h-1.5 bg-success rounded-full animate-pulse-subtle"></span>
+<section class="min-h-screen flex flex-col justify-center items-center text-center px-6 pt-24 pb-16">
+  <div class="max-w-4xl mx-auto">
+    <div class="inline-flex items-center gap-2 px-3 py-1 border border-dashed border-line-solid font-mono text-xs text-secondary mb-8">
+      <span class="w-2 h-2 bg-ink"></span>
       <span>All systems operational</span>
     </div>
 
-    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.1] tracking-tight text-surface-900 mb-6 animate-fade-up-1">
+    <h1 class="text-5xl md:text-7xl font-medium tracking-[-0.025em] mb-6">
       Stop phishing attacks<br>
-      <span class="text-accent">before they start</span>
+      before they start
     </h1>
 
-    <p class="text-lg text-surface-600 max-w-xl mx-auto mb-10 leading-relaxed animate-fade-up-2">
+    <p class="text-xl font-light text-secondary max-w-[58ch] mx-auto mb-10">
       Real-time domain and URL verification API. Aggregate intelligence from multiple threat feeds to protect your users.
     </p>
 
-    <div class="flex flex-col sm:flex-row gap-3 justify-center animate-fade-up-3">
+    <div class="flex flex-col sm:flex-row gap-3 justify-center">
       <% if user_signed_in? %>
-        <%= link_to "Go to Dashboard", dashboard_root_path, class: "px-6 py-3 bg-surface-900 text-surface-0 font-semibold rounded-lg hover:bg-surface-800 transition-colors" %>
+        <%= link_to "Go to dashboard", dashboard_root_path, class: "btn btn-solid" %>
       <% else %>
-        <%= link_to "Start for free", signup_path, class: "px-6 py-3 bg-surface-900 text-surface-0 font-semibold rounded-lg hover:bg-surface-800 transition-colors" %>
-        <%= link_to "Read the docs", "/docs", class: "px-6 py-3 text-surface-700 font-medium rounded-lg hover:bg-surface-100 transition-colors" %>
+        <%= link_to "Start for free", signup_path, class: "btn btn-solid" %>
+        <%= link_to "Read the docs", "/docs", class: "btn btn-outline" %>
       <% end %>
     </div>
   </div>
 </section>
 
 <section class="py-20 px-6 max-w-3xl mx-auto">
-  <div class="bg-surface-100 rounded-xl overflow-hidden shadow-xl">
-    <div class="px-4 py-3 bg-surface-200 flex items-center gap-2">
-      <span class="w-2.5 h-2.5 rounded-full bg-surface-400"></span>
-      <span class="w-2.5 h-2.5 rounded-full bg-surface-400"></span>
-      <span class="w-2.5 h-2.5 rounded-full bg-surface-400"></span>
-      <span class="flex-1 text-center font-mono text-xs text-surface-500">api request</span>
+  <div class="panel overflow-hidden">
+    <div class="px-4 py-3 bg-nav border-b border-line-solid flex items-center gap-2">
+      <span class="w-2.5 h-2.5 bg-node"></span>
+      <span class="w-2.5 h-2.5 bg-node"></span>
+      <span class="w-2.5 h-2.5 bg-node"></span>
+      <span class="flex-1 text-center font-mono text-xs text-secondary">api request</span>
     </div>
     <div class="p-6 font-mono text-sm leading-relaxed">
-      <div class="text-surface-500 mb-4"># Check if a domain is malicious</div>
+      <div class="text-secondary mb-4"># Check if a domain is malicious</div>
       <div class="mb-1">
-        <span class="text-accent">$</span>
-        <span class="text-surface-800"> curl -X POST https://phish.directory/api/v1/domain/check \</span>
+        <span class="text-ribbon">$</span>
+        <span class="text-ink"> curl -X POST https://phish.directory/api/v1/domain/check \</span>
       </div>
-      <div class="pl-4 text-surface-600">-H "Authorization: Bearer pdat_xxx" \</div>
-      <div class="pl-4 text-surface-600 mb-6">-d '{"domain": "suspicious-site.com"}'</div>
+      <div class="pl-4 text-secondary">-H "Authorization: Bearer pdat_xxx" \</div>
+      <div class="pl-4 text-secondary mb-6">-d '{"domain": "suspicious-site.com"}'</div>
 
-      <div class="text-surface-600">
-        <div class="text-surface-500"># Response</div>
+      <div class="text-secondary">
+        <div class="text-secondary"># Response</div>
         <div class="mt-2">{</div>
-        <div class="pl-4">"domain": <span class="text-surface-700">"suspicious-site.com"</span>,</div>
-        <div class="pl-4">"verdict": <span class="text-danger">"malicious"</span>,</div>
-        <div class="pl-4">"confidence": <span class="text-surface-700">0.94</span>,</div>
-        <div class="pl-4">"sources": [<span class="text-surface-700">"google_safe_browsing"</span>, <span class="text-surface-700">"virustotal"</span>]</div>
+        <div class="pl-4">"domain": <span class="text-ink">"suspicious-site.com"</span>,</div>
+        <div class="pl-4">"verdict": <span class="text-ribbon">"malicious"</span>,</div>
+        <div class="pl-4">"confidence": <span class="text-ink">0.94</span>,</div>
+        <div class="pl-4">"sources": [<span class="text-ink">"google_safe_browsing"</span>, <span class="text-ink">"virustotal"</span>]</div>
         <div>}</div>
       </div>
     </div>
@@ -81,5 +75,5 @@
 </section>
 
 <footer class="py-12 px-6 text-center">
-  <p class="text-surface-500 text-sm">&copy; <%= Date.current.year %> phish.directory</p>
+  <p class="text-secondary text-sm">&copy; <%= Date.current.year %> phish.directory</p>
 </footer>

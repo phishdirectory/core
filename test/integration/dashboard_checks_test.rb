@@ -30,10 +30,10 @@ class DashboardChecksTest < ActionDispatch::IntegrationTest
 
   test "each check page renders its own form" do
     {
-      dashboard_domain_check_path => "Check Domain",
+      dashboard_domain_check_path => "Check domain",
       dashboard_url_check_path => "Check URL",
-      dashboard_email_check_path => "Check Email",
-      dashboard_phone_check_path => "Check Phone Number"
+      dashboard_email_check_path => "Check email",
+      dashboard_phone_check_path => "Check phone number"
     }.each do |path, heading|
       get path
       assert_response :success
@@ -66,7 +66,7 @@ class DashboardChecksTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :success
-    assert_select "h1", text: "Check Domain"
+    assert_select "h1", text: "Check domain"
     assert_match(/Checked the domain evil\.example\.com/, response.body,
                  "silently discarding the path is how a link check became a domain check")
   end

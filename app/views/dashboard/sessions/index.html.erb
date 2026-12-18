@@ -1,75 +1,75 @@
 <% content_for :title, "Sessions" %>
 
-<header class="px-8 py-6 border-b border-surface-200/50 flex items-center justify-between bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
+<header class="px-7 py-6 border-b border-line-solid flex items-center justify-between">
   <div>
-    <h1 class="text-xl font-semibold text-surface-900">Sessions</h1>
-    <p class="text-sm text-surface-500 mt-0.5">Manage your active sessions across devices</p>
+    <h1 class="text-2xl font-medium tracking-tight">Sessions</h1>
+    <p class="text-secondary mt-0.5">Manage your active sessions across devices</p>
   </div>
 </header>
 
-<div class="p-8">
-  <div class="bg-surface-100 rounded-lg overflow-hidden mb-6">
-    <div class="px-5 py-4 border-b border-surface-200/50 flex items-center justify-between">
-      <h2 class="text-sm font-semibold text-surface-900">Active Sessions</h2>
-      <span class="text-xs font-medium text-surface-500"><%= @sessions.active.count %> active</span>
+<div class="p-7">
+  <div class="panel overflow-hidden mb-6">
+    <div class="px-4 py-3 border-b border-line-solid bg-nav flex items-center justify-between">
+      <h2 class="text-sm font-medium">Active sessions</h2>
+      <span class="font-mono text-xs text-secondary"><%= @sessions.active.count %> active</span>
     </div>
 
     <% if @sessions.any? %>
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Device</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">IP Address</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Location</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Last Active</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Status</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Actions</th>
+            <tr>
+              <th>Device</th>
+              <th>IP address</th>
+              <th>Location</th>
+              <th>Last active</th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @sessions.each do |session| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                <td class="px-5 py-3">
-                  <div class="font-medium text-sm text-surface-800"><%= session.device_info&.truncate(50) || "Unknown device" %></div>
+              <tr>
+                <td>
+                  <div class="font-medium"><%= session.device_info&.truncate(50) || "Unknown device" %></div>
                   <% if session.os_info.present? %>
-                    <div class="text-xs text-surface-500 mt-0.5"><%= session.os_info %></div>
+                    <div class="text-xs text-secondary mt-0.5"><%= session.os_info %></div>
                   <% end %>
                 </td>
-                <td class="px-5 py-3">
-                  <code class="font-mono text-xs text-surface-600"><%= session.ip || "Unknown" %></code>
+                <td>
+                  <code class="font-mono text-xs"><%= session.ip || "Unknown" %></code>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td>
                   <% if session.latitude && session.longitude %>
                     <%= session.latitude.round(2) %>, <%= session.longitude.round(2) %>
                   <% else %>
-                    <span class="text-surface-500">Unknown</span>
+                    <span class="text-secondary">Unknown</span>
                   <% end %>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td>
                   <%= session.last_seen_at ? time_ago_in_words(session.last_seen_at) + " ago" : "Just now" %>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <% if session == @current_session %>
                     <%= render "shared/badge", label: "Current", tone: :success %>
                   <% elsif session.active? %>
                     <%= render "shared/badge", label: "Active", tone: :info %>
                   <% elsif session.signed_out? %>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-surface-300 text-surface-600">Signed out</span>
+                    <%= render "shared/badge", label: "Signed out", tone: :neutral %>
                   <% else %>
                     <%= render "shared/badge", label: "Expired", tone: :warning %>
                   <% end %>
                   <% if session.impersonated? %>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-warning/10 text-warning ml-1">Impersonated</span>
+                    <span class="ml-1"><%= render "shared/badge", label: "Impersonated", tone: :warning %></span>
                   <% end %>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <% if session == @current_session %>
-                    <span class="text-xs text-surface-500">Current session</span>
+                    <span class="text-xs text-secondary">Current session</span>
                   <% elsif session.active? %>
-                    <%= button_to "Terminate", dashboard_session_path(session), method: :delete, class: "px-2.5 py-1.5 text-xs font-medium text-danger bg-danger/10 rounded-md hover:bg-danger/20 transition-colors cursor-pointer", data: { turbo_confirm: "This will sign out this device. Continue?" } %>
+                    <%= button_to "Terminate", dashboard_session_path(session), method: :delete, class: "btn btn-danger btn-sm", data: { turbo_confirm: "This will sign out this device. Continue?" } %>
                   <% else %>
-                    <span class="text-xs text-surface-500">-</span>
+                    <span class="text-xs text-secondary">-</span>
                   <% end %>
                 </td>
               </tr>
@@ -79,28 +79,28 @@
       </div>
       <%= render "shared/pagination", collection: @sessions %>
     <% else %>
-      <div class="border-t border-surface-200/50">
+      <div class="border-t border-line">
         <%= render "shared/empty_state", title: "No sessions found", subtitle: "Your session history will appear here" %>
       </div>
     <% end %>
   </div>
 
-  <div class="bg-surface-100 rounded-lg overflow-hidden">
-    <div class="px-5 py-4 border-b border-surface-200/50">
-      <h2 class="text-sm font-semibold text-surface-900">About Sessions</h2>
+  <div class="panel overflow-hidden">
+    <div class="px-4 py-3 border-b border-line-solid bg-nav">
+      <h2 class="text-sm font-medium">About sessions</h2>
     </div>
     <div class="p-5">
-      <div class="space-y-4 text-sm text-surface-600 leading-relaxed">
+      <div class="space-y-4">
         <p>
-          <strong class="text-surface-800">What are sessions?</strong><br>
+          <strong class="font-medium">What are sessions?</strong><br>
           Sessions represent each time you sign in to your account. Each device or browser creates a new session.
         </p>
         <p>
-          <strong class="text-surface-800">Security tip</strong><br>
+          <strong class="font-medium">Security tip</strong><br>
           If you see a session you don't recognize, terminate it immediately and consider changing your account security settings.
         </p>
         <p>
-          <strong class="text-surface-800">Session expiration</strong><br>
+          <strong class="font-medium">Session expiration</strong><br>
           Sessions automatically expire after a period of inactivity. You can also manually terminate sessions you no longer need.
         </p>
       </div>

@@ -8,10 +8,10 @@
 <%# Touch users cannot press Cmd-K, so the palette needs a visible way in. %>
 <button type="button"
         data-action="command-palette#toggle"
-        class="md:hidden fixed bottom-5 right-5 z-[90] w-12 h-12 rounded-full bg-accent text-surface-0 shadow-lg flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-surface-0"
+        class="md:hidden fixed bottom-5 right-5 z-[90] w-12 h-12 bg-solid text-on-solid flex items-center justify-center"
         aria-label="Open quick search">
   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+    <path stroke-linecap="square" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
   </svg>
 </button>
 
@@ -21,13 +21,13 @@
      aria-modal="true"
      aria-label="Quick search"
      aria-hidden="true">
-  <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" data-action="click->command-palette#close"></div>
+  <div class="absolute inset-0 bg-ink-solid/50" data-action="click->command-palette#close"></div>
 
   <div class="absolute inset-0 flex items-start justify-center pt-[15vh] px-4 pointer-events-none">
-    <div data-command-palette-target="container" class="pointer-events-auto w-full max-w-xl bg-surface-100 rounded-lg shadow-2xl overflow-hidden transform scale-95 opacity-0 transition-all duration-150">
-      <div class="flex items-center gap-3 px-4 py-3 border-b border-surface-200/50">
-        <svg class="w-4 h-4 text-surface-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+    <div data-command-palette-target="container" class="pointer-events-auto w-full max-w-xl bg-card border border-line-solid overflow-hidden transform scale-95 opacity-0 transition-all duration-150">
+      <div class="flex items-center gap-3 px-4 py-3 border-b border-line-solid">
+        <svg class="w-4 h-4 text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="square" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
         </svg>
         <input
           data-command-palette-target="input"
@@ -35,34 +35,34 @@
           type="text"
           aria-label="Search"
           placeholder="Search..."
-          class="flex-1 bg-transparent text-surface-900 placeholder-surface-500 text-sm outline-none"
+          class="flex-1 bg-transparent text-ink outline-none"
           autocomplete="off"
           spellcheck="false"
         >
-        <kbd class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] text-surface-500 bg-surface-200 rounded">esc</kbd>
+        <kbd class="hidden sm:inline-flex">esc</kbd>
       </div>
 
       <div class="max-h-[50vh] overflow-y-auto" role="listbox" aria-label="Search results">
         <div data-command-palette-target="loading" class="hidden px-4 py-8 text-center">
-          <div class="inline-block w-4 h-4 border-2 border-surface-300 border-t-accent rounded-full animate-spin"></div>
+          <div class="inline-block w-4 h-4 border-2 border-silver border-t-ink animate-spin"></div>
         </div>
         <div data-command-palette-target="content"></div>
-        <div data-command-palette-target="empty" class="hidden px-4 py-8 text-center text-surface-500 text-sm">No results found</div>
+        <div data-command-palette-target="empty" class="hidden px-4 py-8 text-center text-secondary">No results found</div>
       </div>
 
-      <div class="px-4 py-2.5 border-t border-surface-200/50 flex items-center justify-between text-[10px] text-surface-500">
+      <div class="px-4 py-2.5 border-t border-line flex items-center justify-between font-mono text-xs text-secondary">
         <div class="flex items-center gap-3">
           <span class="flex items-center gap-1">
-            <kbd class="px-1 py-0.5 bg-surface-200 rounded text-surface-600">&#8593;&#8595;</kbd>
+            <kbd>&#8593;&#8595;</kbd>
             navigate
           </span>
           <span class="flex items-center gap-1">
-            <kbd class="px-1 py-0.5 bg-surface-200 rounded text-surface-600">&#8629;</kbd>
+            <kbd>&#8629;</kbd>
             select
           </span>
         </div>
         <span class="flex items-center gap-1">
-          <kbd class="px-1 py-0.5 bg-surface-200 rounded text-surface-600">&#8984;K</kbd>
+          <kbd>&#8984;K</kbd>
         </span>
       </div>
     </div>

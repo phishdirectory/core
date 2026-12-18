@@ -21,12 +21,12 @@ module VerdictHelper
     "unknown" => "Unknown"
   }.freeze
 
-  CONFIDENCE_BAR_CLASSES = { success: "bg-success", warning: "bg-warning", danger: "bg-danger" }.freeze
+  CONFIDENCE_BAR_CLASSES = { success: "bg-ink", warning: "bg-ink", danger: "bg-ribbon" }.freeze
 
   # How one Verdict::SourceEntry is displayed.
   VerdictSource = Struct.new(:name, :result, :result_class, :confidence, :checked_at)
 
-  SOURCE_RESULT_CLASSES = { "clean" => "text-success", "phishing" => "text-danger" }.freeze
+  SOURCE_RESULT_CLASSES = { "clean" => "text-ink", "phishing" => "text-ribbon font-medium" }.freeze
 
   def verdict_tone(classification)
     VERDICT_TONES.fetch(classification.to_s, :neutral)
@@ -67,7 +67,7 @@ module VerdictHelper
     VerdictSource.new(
       entry.service&.to_s&.titleize || "Unknown Source",
       result&.titleize || "—",
-      SOURCE_RESULT_CLASSES.fetch(result, "text-surface-600"),
+      SOURCE_RESULT_CLASSES.fetch(result, "text-secondary"),
       entry.confidence,
       entry.checked_at && Time.zone.parse(entry.checked_at.to_s)
     )

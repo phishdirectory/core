@@ -10,71 +10,71 @@
         { label: "5xx", count: by_status[5], tone: :danger }
       ] %>
 
-<div class="p-8">
+<div class="p-7">
   <div class="mb-6 flex items-center gap-4 flex-wrap">
     <%= render "admin/shared/filter_tabs", param: :status,
           options: [ [ "All", nil ], [ "Success", "success" ], [ "4xx", "client_error" ], [ "5xx", "server_error" ] ] %>
     <%= render "admin/shared/filter_tabs", param: :time,
-          options: [ [ "All Time", nil ], [ "Today", "today" ], [ "This Week", "week" ] ] %>
+          options: [ [ "All time", nil ], [ "Today", "today" ], [ "This week", "week" ] ] %>
     <%= render "admin/shared/filter_tabs", param: :auth_type,
-          options: [ [ "All Keys", nil ], [ "User", "user" ], [ "Service", "service" ] ] %>
+          options: [ [ "All keys", nil ], [ "User", "user" ], [ "Service", "service" ] ] %>
     <%= render "admin/shared/filter_toggle", param: :slow, label: "Slow (>#{number_with_precision(@slow_threshold_ms / 1000.0, strip_insignificant_zeros: true)}s)",
           icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" %>
   </div>
 
   <% if @requests.any? %>
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
+    <div class="panel overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Method</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Path</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Status</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Duration</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Auth</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Time</th>
-              <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+            <tr>
+              <th>Method</th>
+              <th>Path</th>
+              <th>Status</th>
+              <th>Duration</th>
+              <th>Auth</th>
+              <th>Time</th>
+              <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @requests.each do |api_request| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                <td class="px-5 py-3">
+              <tr>
+                <td>
                   <%= http_method_badge(api_request.request_method) %>
                 </td>
-                <td class="px-5 py-3">
-                  <code class="text-sm text-surface-800 font-mono"><%= truncate(api_request.request_path, length: 50) %></code>
+                <td>
+                  <code class="text-sm font-mono"><%= truncate(api_request.request_path, length: 50) %></code>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <% if api_request.response_code %>
                     <%= http_status_badge(api_request.response_code) %>
                   <% else %>
-                    <span class="text-surface-500">—</span>
+                    <span class="text-secondary">—</span>
                   <% end %>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <% if api_request.duration_ms %>
-                    <% duration_color = api_request.duration_ms < 100 ? 'text-surface-600' : api_request.duration_ms < 500 ? 'text-warning' : api_request.duration_ms < 1000 ? 'text-warning font-medium' : 'text-danger font-medium' %>
+                    <% duration_color = api_request.duration_ms < 100 ? 'text-secondary' : api_request.duration_ms < 500 ? 'text-ink' : api_request.duration_ms < 1000 ? 'text-ink font-medium' : 'text-ribbon font-medium' %>
                     <span class="text-sm font-mono <%= duration_color %>"><%= api_request.duration_ms %>ms</span>
                   <% else %>
-                    <span class="text-surface-500">—</span>
+                    <span class="text-secondary">—</span>
                   <% end %>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <% if api_request.user_api_key? %>
                     <%= render "shared/badge", label: "User", tone: :accent %>
                   <% elsif api_request.service_key? %>
                     <%= render "shared/badge", label: "Service", tone: :info %>
                   <% else %>
-                    <span class="text-surface-500">—</span>
+                    <span class="text-secondary">—</span>
                   <% end %>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td class="text-secondary">
                   <%= api_request.requested_at ? time_ago_in_words(api_request.requested_at) + " ago" : "—" %>
                 </td>
-                <td class="px-5 py-3 text-right">
-                  <%= link_to "View", admin_api_request_path(api_request), class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
+                <td class="text-right">
+                  <%= link_to "View", admin_api_request_path(api_request), class: "btn btn-outline btn-sm" %>
                 </td>
               </tr>
             <% end %>

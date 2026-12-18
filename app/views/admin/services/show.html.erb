@@ -1,91 +1,91 @@
 <% content_for :title, @service.name %>
 
-<header class="px-8 py-6 border-b border-surface-200/50 flex items-center justify-between bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
+<header class="px-7 py-5 border-b border-line flex items-center justify-between">
   <div class="flex items-center gap-4">
-    <%= link_to admin_services_path, class: "text-surface-500 hover:text-surface-900 transition-colors" do %>
-      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 19l-7-7 7-7"/></svg>
+    <%= link_to admin_services_path, class: "text-secondary hover:text-ink" do %>
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="square" stroke-width="1.5" d="M15 19l-7-7 7-7"/></svg>
     <% end %>
     <div>
-      <h1 class="text-xl font-semibold text-surface-900"><%= @service.name %></h1>
-      <p class="text-sm text-surface-500 mt-0.5 font-mono"><%= @service.id %></p>
+      <h1 class="text-2xl font-medium tracking-tight"><%= @service.name %></h1>
+      <p class="text-sm text-secondary mt-0.5 font-mono"><%= @service.id %></p>
     </div>
   </div>
   <div class="flex items-center gap-3">
-    <%= link_to "Edit", edit_admin_service_path(@service), class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors" %>
+    <%= link_to "Edit", edit_admin_service_path(@service), class: "btn btn-outline" %>
   </div>
 </header>
 
-<div class="p-8">
+<div class="px-7 py-6">
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <%# Left column - Keys and Webhooks %>
     <div class="lg:col-span-2 space-y-6">
-      <%# API Keys %>
-      <div class="bg-surface-100 rounded-lg overflow-hidden">
-        <div class="px-5 py-4 border-b border-surface-200/50 flex items-center justify-between">
+      <%# API keys %>
+      <div class="panel overflow-hidden">
+        <div class="px-4 py-3 border-b border-line flex items-center justify-between">
           <div>
-            <h2 class="text-sm font-semibold text-surface-900">API Keys</h2>
-            <p class="text-xs text-surface-500 mt-0.5"><%= @keys.count %> keys</p>
+            <h2 class="text-sm font-medium">API keys</h2>
+            <p class="text-xs text-secondary mt-0.5"><%= @keys.count %> keys</p>
           </div>
           <%= form_with url: admin_service_keys_path(@service), method: :post, class: "flex items-center gap-2" do %>
-            <%= text_field_tag :notes, nil, placeholder: "Key notes (optional)", class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 w-48 transition-colors" %>
+            <%= text_field_tag :notes, nil, placeholder: "Key notes (optional)", class: "field w-48" %>
             <% if current_user.superadmin? %>
-              <label class="flex items-center gap-1.5 text-xs text-surface-600 whitespace-nowrap" title="Lets this key push its own verdicts into the database">
-                <%= check_box_tag :trusted_source, "1", false, class: "w-4 h-4 rounded border-surface-300 bg-surface-200 text-accent focus:ring-accent focus:ring-offset-0" %>
+              <label class="flex items-center gap-1.5 text-xs text-secondary whitespace-nowrap" title="Lets this key push its own verdicts into the database">
+                <%= check_box_tag :trusted_source, "1", false, class: "w-4 h-4" %>
                 Trusted source
               </label>
             <% end %>
-            <%= submit_tag "Generate Key", class: "px-4 py-2 text-sm font-medium text-surface-0 bg-surface-900 rounded-md hover:bg-surface-800 transition-colors cursor-pointer" %>
+            <%= submit_tag "Generate key", class: "btn btn-solid" %>
           <% end %>
         </div>
         <% if @keys.any? %>
           <div class="overflow-x-auto">
-            <table class="w-full">
+            <table class="data-table">
               <thead>
-                <tr class="border-b border-surface-200/50">
-                  <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Key</th>
-                  <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Notes</th>
-                  <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Status</th>
-                  <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Created</th>
-                  <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+                <tr>
+                  <th>Key</th>
+                  <th>Notes</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th class="text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 <% @keys.each do |key| %>
-                  <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                    <td class="px-5 py-3">
-                      <code class="text-xs text-surface-700 font-mono bg-surface-200 px-2 py-1 rounded"><%= key.public_id %> &middot; &hellip;<%= key.key_hint %></code>
+                  <tr>
+                    <td>
+                      <code class="text-xs font-mono bg-nav px-2 py-1"><%= key.public_id %> &middot; &hellip;<%= key.key_hint %></code>
                     </td>
-                    <td class="px-5 py-3 text-surface-600 text-sm">
+                    <td class="text-secondary">
                       <%= key.notes.presence || "—" %>
                     </td>
-                    <td class="px-5 py-3">
+                    <td>
                       <% case key.status %>
                       <% when 'active' %>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-success/10 text-success">Active</span>
+                        <span class="inline-flex items-center px-2 py-px text-xs font-medium whitespace-nowrap <%= tone_classes(:success) %>">Active</span>
                       <% when 'deprecated' %>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-warning/10 text-warning">Deprecated</span>
+                        <span class="inline-flex items-center px-2 py-px text-xs font-medium whitespace-nowrap <%= tone_classes(:warning) %>">Deprecated</span>
                       <% when 'revoked' %>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-danger/10 text-danger">Revoked</span>
+                        <span class="inline-flex items-center px-2 py-px text-xs font-medium whitespace-nowrap <%= tone_classes(:danger) %>">Revoked</span>
                       <% end %>
                       <% if key.trusted_source? %>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-info/10 text-info ml-1" title="May push verdicts into the database">Trusted source</span>
+                        <span class="inline-flex items-center px-2 py-px text-xs font-medium whitespace-nowrap <%= tone_classes(:info) %> ml-1" title="May push verdicts into the database">Trusted source</span>
                       <% end %>
                     </td>
-                    <td class="px-5 py-3 text-surface-600 text-sm">
+                    <td class="text-secondary">
                       <%= key.created_at.strftime("%b %d, %Y") %>
                     </td>
-                    <td class="px-5 py-3 text-right">
+                    <td class="text-right">
                       <div class="flex items-center justify-end gap-2">
                         <% if key.may_deprecate? %>
-                          <%= button_to "Deprecate", deprecate_admin_service_key_path(@service, key), method: :post, class: "px-2.5 py-1.5 text-xs font-medium text-warning bg-warning/10 rounded-md hover:bg-warning/20 transition-colors cursor-pointer" %>
+                          <%= button_to "Deprecate", deprecate_admin_service_key_path(@service, key), method: :post, class: "btn btn-sm btn-outline" %>
                         <% end %>
                         <% if key.trusted_source? %>
-                          <%= button_to "Untrust", untrust_admin_service_key_path(@service, key), method: :post, class: "px-2.5 py-1.5 text-xs font-medium text-surface-700 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer" %>
+                          <%= button_to "Untrust", untrust_admin_service_key_path(@service, key), method: :post, class: "btn btn-sm btn-outline" %>
                         <% elsif current_user.superadmin? %>
-                          <%= button_to "Trust as source", trust_admin_service_key_path(@service, key), method: :post, class: "px-2.5 py-1.5 text-xs font-medium text-info bg-info/10 rounded-md hover:bg-info/20 transition-colors cursor-pointer", data: { turbo_confirm: "This key will be able to write verdicts straight into the database. Continue?" } %>
+                          <%= button_to "Trust as source", trust_admin_service_key_path(@service, key), method: :post, class: "btn btn-sm btn-outline", data: { turbo_confirm: "This key will be able to write verdicts straight into the database. Continue?" } %>
                         <% end %>
                         <% if key.may_revoke? %>
-                          <%= button_to "Revoke", revoke_admin_service_key_path(@service, key), method: :post, class: "px-2.5 py-1.5 text-xs font-medium text-danger bg-danger/10 rounded-md hover:bg-danger/20 transition-colors cursor-pointer", data: { turbo_confirm: "Are you sure? This will permanently disable this key." } %>
+                          <%= button_to "Revoke", revoke_admin_service_key_path(@service, key), method: :post, class: "btn btn-sm btn-danger", data: { turbo_confirm: "Are you sure? This will permanently disable this key." } %>
                         <% end %>
                       </div>
                     </td>
@@ -95,50 +95,50 @@
             </table>
           </div>
         <% else %>
-          <div class="text-center py-10 border-t border-surface-200/50">
-            <div class="text-sm font-medium text-surface-600 mb-1">No API keys</div>
-            <p class="text-xs text-surface-500">Generate a key to enable API access for this service</p>
+          <div class="text-center py-10 border-t border-line">
+            <div class="text-sm font-medium mb-1">No API keys</div>
+            <p class="text-xs text-secondary">Generate a key to enable API access for this service</p>
           </div>
         <% end %>
       </div>
 
       <%# Webhooks %>
-      <div class="bg-surface-100 rounded-lg overflow-hidden">
-        <div class="px-5 py-4 border-b border-surface-200/50 flex items-center justify-between">
+      <div class="panel overflow-hidden">
+        <div class="px-4 py-3 border-b border-line flex items-center justify-between">
           <div>
-            <h2 class="text-sm font-semibold text-surface-900">Webhooks</h2>
-            <p class="text-xs text-surface-500 mt-0.5"><%= @webhooks.count %> registered</p>
+            <h2 class="text-sm font-medium">Webhooks</h2>
+            <p class="text-xs text-secondary mt-0.5"><%= @webhooks.count %> registered</p>
           </div>
           <%= form_with url: admin_service_webhooks_path(@service), method: :post, class: "flex items-center gap-2" do %>
-            <%= text_field_tag :url, nil, placeholder: "https://example.com/webhook", class: "px-3 py-2 text-sm bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 w-64 transition-colors" %>
-            <%= submit_tag "Add Webhook", class: "px-4 py-2 text-sm font-medium text-surface-0 bg-surface-900 rounded-md hover:bg-surface-800 transition-colors cursor-pointer" %>
+            <%= text_field_tag :url, nil, placeholder: "https://example.com/webhook", class: "field w-64" %>
+            <%= submit_tag "Add webhook", class: "btn btn-solid" %>
           <% end %>
         </div>
         <% if @webhooks.any? %>
           <div class="overflow-x-auto">
-            <table class="w-full">
+            <table class="data-table">
               <thead>
-                <tr class="border-b border-surface-200/50">
-                  <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">URL</th>
-                  <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Secret</th>
-                  <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Created</th>
-                  <th class="px-5 py-2.5 text-right text-xs font-medium text-surface-500">Actions</th>
+                <tr>
+                  <th>URL</th>
+                  <th>Secret</th>
+                  <th>Created</th>
+                  <th class="text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 <% @webhooks.each do |webhook| %>
-                  <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                    <td class="px-5 py-3">
-                      <code class="text-xs text-surface-700 font-mono"><%= webhook.url.truncate(50) %></code>
+                  <tr>
+                    <td>
+                      <code class="text-xs font-mono"><%= webhook.url.truncate(50) %></code>
                     </td>
-                    <td class="px-5 py-3">
-                      <code class="text-xs text-surface-500 font-mono bg-surface-200 px-2 py-1 rounded"><%= webhook.secret.truncate(16) %>...</code>
+                    <td>
+                      <code class="text-xs text-secondary font-mono bg-nav px-2 py-1"><%= webhook.secret.truncate(16) %>...</code>
                     </td>
-                    <td class="px-5 py-3 text-surface-600 text-sm">
+                    <td class="text-secondary">
                       <%= webhook.created_at.strftime("%b %d, %Y") %>
                     </td>
-                    <td class="px-5 py-3 text-right">
-                      <%= button_to "Delete", admin_service_webhook_path(@service, webhook), method: :delete, class: "px-2.5 py-1.5 text-xs font-medium text-danger bg-danger/10 rounded-md hover:bg-danger/20 transition-colors cursor-pointer", data: { turbo_confirm: "Are you sure you want to delete this webhook?" } %>
+                    <td class="text-right">
+                      <%= button_to "Delete", admin_service_webhook_path(@service, webhook), method: :delete, class: "btn btn-sm btn-danger", data: { turbo_confirm: "Are you sure you want to delete this webhook?" } %>
                     </td>
                   </tr>
                 <% end %>
@@ -146,9 +146,9 @@
             </table>
           </div>
         <% else %>
-          <div class="text-center py-10 border-t border-surface-200/50">
-            <div class="text-sm font-medium text-surface-600 mb-1">No webhooks</div>
-            <p class="text-xs text-surface-500">Add a webhook URL to receive event notifications</p>
+          <div class="text-center py-10 border-t border-line">
+            <div class="text-sm font-medium mb-1">No webhooks</div>
+            <p class="text-xs text-secondary">Add a webhook URL to receive event notifications</p>
           </div>
         <% end %>
       </div>
@@ -157,79 +157,79 @@
     <%# Right column - Status and actions %>
     <div class="space-y-6">
       <%# Status card %>
-      <div class="bg-surface-100 rounded-lg overflow-hidden">
-        <div class="px-5 py-4 border-b border-surface-200/50">
-          <h2 class="text-sm font-semibold text-surface-900">Status</h2>
+      <div class="panel overflow-hidden">
+        <div class="px-4 py-3 border-b border-line">
+          <h2 class="text-sm font-medium">Status</h2>
         </div>
-        <div class="p-5 space-y-4">
+        <div class="p-4 space-y-4">
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1.5">Service Status</div>
+            <div class="label-mono mb-1.5">Service status</div>
             <% case @service.status %>
             <% when 'active' %>
-              <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium bg-success/10 text-success">Active</span>
+              <span class="inline-flex items-center px-2.5 py-1 text-xs font-medium whitespace-nowrap <%= tone_classes(:success) %>">Active</span>
             <% when 'suspended' %>
-              <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium bg-warning/10 text-warning">Suspended</span>
+              <span class="inline-flex items-center px-2.5 py-1 text-xs font-medium whitespace-nowrap <%= tone_classes(:warning) %>">Suspended</span>
             <% when 'decommissioned' %>
-              <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium bg-surface-300 text-surface-600">Decommissioned</span>
+              <span class="inline-flex items-center px-2.5 py-1 text-xs font-medium whitespace-nowrap <%= tone_classes(:neutral) %>">Decommissioned</span>
             <% end %>
           </div>
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Active Keys</div>
-            <div class="text-sm text-surface-800 font-mono"><%= @service.active_keys.count %></div>
+            <div class="label-mono mb-1">Active keys</div>
+            <div class="text-sm font-mono"><%= @service.active_keys.count %></div>
           </div>
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Webhooks</div>
-            <div class="text-sm text-surface-800 font-mono"><%= @service.service_webhooks.count %></div>
+            <div class="label-mono mb-1">Webhooks</div>
+            <div class="text-sm font-mono"><%= @service.service_webhooks.count %></div>
           </div>
         </div>
       </div>
 
       <%# Activity card %>
-      <div class="bg-surface-100 rounded-lg overflow-hidden">
-        <div class="px-5 py-4 border-b border-surface-200/50">
-          <h2 class="text-sm font-semibold text-surface-900">Details</h2>
+      <div class="panel overflow-hidden">
+        <div class="px-4 py-3 border-b border-line">
+          <h2 class="text-sm font-medium">Details</h2>
         </div>
-        <div class="p-5 space-y-4">
+        <div class="p-4 space-y-4">
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Service ID</div>
-            <div class="text-sm text-surface-700 font-mono break-all"><%= @service.id %></div>
+            <div class="label-mono mb-1">Service ID</div>
+            <div class="text-sm font-mono break-all"><%= @service.id %></div>
           </div>
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Created</div>
-            <div class="text-sm text-surface-700"><%= @service.created_at.strftime("%B %d, %Y at %I:%M %p") %></div>
+            <div class="label-mono mb-1">Created</div>
+            <div class="text-sm"><%= @service.created_at.strftime("%B %d, %Y at %I:%M %p") %></div>
           </div>
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Last Updated</div>
-            <div class="text-sm text-surface-700"><%= @service.updated_at.strftime("%B %d, %Y at %I:%M %p") %></div>
+            <div class="label-mono mb-1">Last updated</div>
+            <div class="text-sm"><%= @service.updated_at.strftime("%B %d, %Y at %I:%M %p") %></div>
           </div>
         </div>
       </div>
 
       <%# Actions card %>
-      <div class="bg-surface-100 rounded-lg overflow-hidden">
-        <div class="px-5 py-4 border-b border-surface-200/50">
-          <h2 class="text-sm font-semibold text-surface-900">Actions</h2>
+      <div class="panel overflow-hidden">
+        <div class="px-4 py-3 border-b border-line">
+          <h2 class="text-sm font-medium">Actions</h2>
         </div>
-        <div class="p-5 space-y-3">
+        <div class="p-4 space-y-3">
           <% if @service.may_suspend? %>
-            <%= button_to "Suspend Service", suspend_admin_service_path(@service), method: :post, class: "w-full px-4 py-2.5 text-sm font-medium text-warning bg-warning/10 rounded-md hover:bg-warning/20 transition-colors cursor-pointer text-left", data: { turbo_confirm: "Are you sure you want to suspend this service?" } %>
+            <%= button_to "Suspend service", suspend_admin_service_path(@service), method: :post, class: "btn btn-outline w-full justify-start", data: { turbo_confirm: "Are you sure you want to suspend this service?" } %>
           <% end %>
 
           <% if @service.may_reactivate? %>
-            <%= button_to "Reactivate Service", reactivate_admin_service_path(@service), method: :post, class: "w-full px-4 py-2.5 text-sm font-medium text-success bg-success/10 rounded-md hover:bg-success/20 transition-colors cursor-pointer text-left" %>
+            <%= button_to "Reactivate service", reactivate_admin_service_path(@service), method: :post, class: "btn btn-outline w-full justify-start" %>
           <% end %>
 
           <% if @service.may_decommission? %>
-            <%= button_to "Decommission Service", decommission_admin_service_path(@service), method: :post, class: "w-full px-4 py-2.5 text-sm font-medium text-danger bg-danger/10 rounded-md hover:bg-danger/20 transition-colors cursor-pointer text-left", data: { turbo_confirm: "Are you sure you want to decommission this service? This action cannot be undone." } %>
+            <%= button_to "Decommission service", decommission_admin_service_path(@service), method: :post, class: "btn btn-danger w-full justify-start", data: { turbo_confirm: "Are you sure you want to decommission this service? This action cannot be undone." } %>
           <% end %>
 
-          <div class="border-t border-surface-200/50 pt-3 mt-3">
-            <div class="text-xs font-medium text-danger/70 mb-3">Danger Zone</div>
+          <div class="border-t border-line pt-3 mt-3">
+            <div class="label-mono text-ribbon mb-3">Danger zone</div>
             <% if @service.decommissioned? %>
-              <%= button_to "Delete Service", admin_service_path(@service), method: :delete, class: "w-full px-4 py-2.5 text-sm font-medium text-danger bg-danger/10 rounded-md hover:bg-danger/20 transition-colors cursor-pointer text-left", data: { turbo_confirm: "Are you sure you want to permanently delete this service? All API keys and webhooks will also be deleted." } %>
+              <%= button_to "Delete service", admin_service_path(@service), method: :delete, class: "btn btn-danger w-full justify-start", data: { turbo_confirm: "Are you sure you want to permanently delete this service? All API keys and webhooks will also be deleted." } %>
             <% else %>
-              <div class="w-full px-4 py-2.5 text-sm font-medium text-surface-400 bg-surface-200 rounded-md cursor-not-allowed text-left" title="Service must be decommissioned before deletion">Delete Service</div>
-              <p class="text-xs text-surface-500 mt-2">Decommission the service first to enable deletion.</p>
+              <div class="btn btn-outline w-full cursor-not-allowed justify-start text-secondary" title="Service must be decommissioned before deletion">Delete service</div>
+              <p class="text-xs text-secondary mt-2">Decommission the service first to enable deletion.</p>
             <% end %>
           </div>
         </div>

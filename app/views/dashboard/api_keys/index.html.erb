@@ -1,91 +1,91 @@
-<% content_for :title, "API Keys" %>
+<% content_for :title, "API keys" %>
 
-<header class="px-8 py-6 border-b border-surface-200/50 flex items-center justify-between bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
+<header class="px-7 py-6 border-b border-line-solid flex items-center justify-between">
   <div>
-    <h1 class="text-xl font-semibold text-surface-900">API Keys</h1>
-    <p class="text-sm text-surface-500 mt-0.5">Manage your API keys for authentication</p>
+    <h1 class="text-2xl font-medium tracking-tight">API keys</h1>
+    <p class="text-secondary mt-0.5">Manage your API keys for authentication</p>
   </div>
 </header>
 
-<div class="p-8">
+<div class="p-7">
   <% if flash[:api_key] %>
-    <div class="bg-accent/10 border border-accent/30 rounded-lg p-5 mb-6" data-controller="clipboard">
+    <div class="panel p-5 mb-6 border-line-solid" data-controller="clipboard">
       <div class="flex items-start justify-between gap-4 mb-3">
         <div>
-          <div class="text-xs font-semibold text-accent uppercase tracking-wide mb-1">Your New API Key</div>
-          <div class="text-sm text-surface-600">Copy this key now - it won't be shown again!</div>
+          <div class="label-mono mb-1">Your new API key</div>
+          <div class="text-sm">Copy this key now - it won't be shown again!</div>
         </div>
         <button type="button"
                 data-clipboard-target="button"
                 data-action="clipboard#copy"
-                class="px-4 py-2 bg-surface-900 text-surface-0 font-medium text-sm rounded-md hover:bg-surface-800 transition-colors">
-          Copy Key
+                class="btn btn-solid">
+          Copy key
         </button>
       </div>
-      <div class="bg-surface-200 rounded-md p-4 font-mono text-sm text-surface-900 break-all select-all" data-clipboard-target="source" tabindex="0">
+      <div class="bg-nav border border-line p-4 font-mono text-sm break-all select-all" data-clipboard-target="source" tabindex="0">
         <%= flash[:api_key] %>
       </div>
     </div>
   <% end %>
 
-  <div class="bg-surface-100 rounded-lg overflow-hidden mb-6">
-    <div class="px-5 py-4 border-b border-surface-200/50">
-      <h2 class="text-sm font-semibold text-surface-900">Create New Key</h2>
+  <div class="panel overflow-hidden mb-6">
+    <div class="px-4 py-3 border-b border-line-solid bg-nav">
+      <h2 class="text-sm font-medium">Create new key</h2>
     </div>
     <div class="p-5">
       <%= form_with url: dashboard_api_keys_path, method: :post do |f| %>
         <div class="flex flex-wrap gap-4 items-end">
           <div class="flex-1 min-w-[200px]">
-            <label for="api_key_name" class="block text-xs font-medium text-surface-600 mb-1.5">Key Name</label>
+            <label for="api_key_name" class="block text-xs font-medium text-secondary mb-1.5">Key name</label>
             <%= text_field_tag "api_key[name]", nil,
-              class: "w-full px-3 py-2.5 bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 placeholder-surface-500 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors",
+              class: "field",
               placeholder: "e.g., Production API",
               required: true,
               id: "api_key_name" %>
           </div>
           <div>
-            <label for="api_key_expires_at" class="block text-xs font-medium text-surface-600 mb-1.5">Expires (optional)</label>
+            <label for="api_key_expires_at" class="block text-xs font-medium text-secondary mb-1.5">Expires (optional)</label>
             <%= date_field_tag "api_key[expires_at]", nil,
-              class: "px-3 py-2.5 bg-surface-200 border border-surface-300/50 rounded-md text-surface-900 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors w-[180px]",
+              class: "field w-[180px]",
               id: "api_key_expires_at",
               min: Date.tomorrow.to_s %>
           </div>
-          <%= submit_tag "Create Key", class: "px-5 py-2.5 bg-surface-900 text-surface-0 font-medium text-sm rounded-md hover:bg-surface-800 transition-colors cursor-pointer" %>
+          <%= submit_tag "Create key", class: "btn btn-solid" %>
         </div>
       <% end %>
     </div>
   </div>
 
-  <div class="bg-surface-100 rounded-lg overflow-hidden mb-6">
-    <div class="px-5 py-4 border-b border-surface-200/50 flex items-center justify-between">
-      <h2 class="text-sm font-semibold text-surface-900">Your API Keys</h2>
-      <span class="text-xs font-medium text-surface-500"><%= @api_keys.count %> keys</span>
+  <div class="panel overflow-hidden mb-6">
+    <div class="px-4 py-3 border-b border-line-solid bg-nav flex items-center justify-between">
+      <h2 class="text-sm font-medium">Your API keys</h2>
+      <span class="font-mono text-xs text-secondary"><%= @api_keys.count %> keys</span>
     </div>
 
     <% if @api_keys.any? %>
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-surface-200/50">
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Name</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Key</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Status</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Last Used</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Expires</th>
-              <th class="px-5 py-2.5 text-left text-xs font-medium text-surface-500">Actions</th>
+            <tr>
+              <th>Name</th>
+              <th>Key</th>
+              <th>Status</th>
+              <th>Last used</th>
+              <th>Expires</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             <% @api_keys.each do |key| %>
-              <tr class="border-b border-surface-200/50 hover:bg-surface-200/30 transition-colors">
-                <td class="px-5 py-3">
-                  <span class="font-medium text-sm text-surface-800"><%= key.name %></span>
-                  <div class="text-xs text-surface-500 mt-0.5">Created <%= key.created_at.strftime("%b %d, %Y") %></div>
+              <tr>
+                <td>
+                  <span class="font-medium"><%= key.name %></span>
+                  <div class="text-xs text-secondary mt-0.5">Created <%= key.created_at.strftime("%b %d, %Y") %></div>
                 </td>
-                <td class="px-5 py-3">
-                  <code class="font-mono text-xs text-surface-600 bg-surface-200 px-2 py-1 rounded">pdat_****<%= key.key_digest.last(8) %></code>
+                <td>
+                  <code class="font-mono text-xs">pdat_****<%= key.key_digest.last(8) %></code>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <% if key.usable? %>
                     <%= render "shared/badge", label: "Active", tone: :success %>
                   <% elsif key.expired? %>
@@ -94,26 +94,26 @@
                     <%= render "shared/badge", label: "Revoked", tone: :danger %>
                   <% end %>
                 </td>
-                <td class="px-5 py-3 text-surface-600 text-sm">
+                <td>
                   <%= key.last_used_at ? time_ago_in_words(key.last_used_at) + " ago" : "Never" %>
                 </td>
-                <td class="px-5 py-3 text-sm">
+                <td>
                   <% if key.expires_at %>
                     <% if key.expired? %>
-                      <span class="text-danger"><%= key.expires_at.strftime("%b %d, %Y") %></span>
+                      <span class="text-ribbon"><%= key.expires_at.strftime("%b %d, %Y") %></span>
                     <% else %>
-                      <span class="text-surface-600"><%= key.expires_at.strftime("%b %d, %Y") %></span>
+                      <span><%= key.expires_at.strftime("%b %d, %Y") %></span>
                     <% end %>
                   <% else %>
-                    <span class="text-surface-500">Never</span>
+                    <span class="text-secondary">Never</span>
                   <% end %>
                 </td>
-                <td class="px-5 py-3">
+                <td>
                   <div class="flex gap-2">
                     <% if key.usable? %>
-                      <%= button_to "Regenerate", regenerate_dashboard_api_key_path(key), method: :post, class: "px-2.5 py-1.5 text-xs font-medium text-surface-600 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors cursor-pointer", data: { turbo_confirm: "This will revoke the current key and create a new one. Continue?" } %>
+                      <%= button_to "Regenerate", regenerate_dashboard_api_key_path(key), method: :post, class: "btn btn-outline btn-sm", data: { turbo_confirm: "This will revoke the current key and create a new one. Continue?" } %>
                     <% end %>
-                    <%= button_to "Delete", dashboard_api_key_path(key), method: :delete, class: "px-2.5 py-1.5 text-xs font-medium text-danger bg-danger/10 rounded-md hover:bg-danger/20 transition-colors cursor-pointer", data: { turbo_confirm: "Are you sure? This cannot be undone." } %>
+                    <%= button_to "Delete", dashboard_api_key_path(key), method: :delete, class: "btn btn-danger btn-sm", data: { turbo_confirm: "Are you sure? This cannot be undone." } %>
                   </div>
                 </td>
               </tr>
@@ -123,26 +123,26 @@
       </div>
       <%= render "shared/pagination", collection: @api_keys %>
     <% else %>
-      <div class="border-t border-surface-200/50">
+      <div class="border-t border-line">
         <%= render "shared/empty_state", title: "No API keys yet", subtitle: "Create your first API key above to start making requests", icon: :key %>
       </div>
     <% end %>
   </div>
 
-  <div class="bg-surface-100 rounded-lg overflow-hidden">
-    <div class="px-5 py-4 border-b border-surface-200/50">
-      <h2 class="text-sm font-semibold text-surface-900">Using Your API Key</h2>
+  <div class="panel overflow-hidden">
+    <div class="px-4 py-3 border-b border-line-solid bg-nav">
+      <h2 class="text-sm font-medium">Using your API key</h2>
     </div>
     <div class="p-5">
-      <p class="text-sm text-surface-600 mb-4">
-        Include your API key in the <code class="font-mono text-accent">Authorization</code> header:
+      <p class="mb-4">
+        Include your API key in the <code class="font-mono">Authorization</code> header:
       </p>
-      <div class="bg-surface-200 rounded-md p-4 font-mono text-xs overflow-x-auto">
-        <span class="text-surface-500">Authorization:</span>
-        <span class="text-surface-700"> Bearer pdat_your_api_key_here</span>
+      <div class="bg-nav border border-line p-4 font-mono text-xs overflow-x-auto">
+        <span class="text-secondary">Authorization:</span>
+        <span> Bearer pdat_your_api_key_here</span>
       </div>
-      <p class="text-xs text-surface-500 mt-3">
-        Alternatively, you can use the <code class="font-mono text-surface-600">X-API-Key</code> header.
+      <p class="text-xs text-secondary mt-3">
+        Alternatively, you can use the <code class="font-mono">X-API-Key</code> header.
       </p>
     </div>
   </div>

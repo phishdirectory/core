@@ -1,16 +1,16 @@
-<div class="space-y-3">
+<div class="divide-y divide-line border border-line">
   <% sources.each do |source| %>
     <% source = verdict_source(source) %>
-    <div class="bg-surface-200 rounded-md p-4 flex items-center justify-between">
+    <div class="px-4 py-3 flex items-center justify-between">
       <div>
-        <div class="font-medium text-sm text-surface-800"><%= source.name %></div>
+        <div class="font-medium text-sm"><%= source.name %></div>
         <% if source.checked_at %>
-          <div class="text-xs text-surface-500 mt-0.5">Checked <%= time_ago_in_words(source.checked_at) %> ago</div>
+          <div class="text-xs text-secondary mt-0.5">Checked <%= time_ago_in_words(source.checked_at) %> ago</div>
         <% end %>
       </div>
       <div class="flex items-center gap-3">
         <% if source.confidence %>
-          <span class="text-xs text-surface-500"><%= (source.confidence * 100).to_i %>% confidence</span>
+          <span class="text-xs text-secondary font-mono"><%= (source.confidence * 100).to_i %>% confidence</span>
         <% end %>
         <span class="text-sm font-medium <%= source.result_class %>"><%= source.result %></span>
       </div>

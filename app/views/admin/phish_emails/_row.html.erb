@@ -1,9 +1,9 @@
-<td class="px-5 py-3">
-  <code class="text-sm text-surface-800 font-mono"><%= record.email %></code>
-  <div class="text-xs text-surface-500 font-mono mt-0.5"><%= record.public_id %></div>
+<td>
+  <code class="text-sm font-mono"><%= record.email %></code>
+  <div class="text-xs text-secondary font-mono mt-0.5"><%= record.public_id %></div>
 </td>
 <%= render "admin/shared/verdict_cells", record: record %>
-<td class="px-5 py-3">
+<td>
   <% flags = [] %>
   <% flags << [ "Disposable", :warning ] if record.disposable %>
   <% flags << [ "Free", :neutral ] if record.free_provider %>
@@ -14,8 +14,8 @@
       <%= render "shared/badge", label: label, tone: tone %>
     <% end %>
     <% if flags.empty? %>
-      <span class="text-surface-500">&mdash;</span>
+      <span class="text-secondary">&mdash;</span>
     <% end %>
   </div>
 </td>
-<td class="px-5 py-3 text-surface-600 text-sm"><%= last_checked_text(record) %></td>
+<td class="text-secondary font-mono"><%= last_checked_text(record) %></td>

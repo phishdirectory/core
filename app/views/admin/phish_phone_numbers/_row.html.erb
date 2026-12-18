@@ -1,14 +1,14 @@
-<td class="px-5 py-3">
-  <code class="text-sm text-surface-800 font-mono"><%= record.phone_number %></code>
-  <div class="text-xs text-surface-500 font-mono mt-0.5"><%= record.public_id %></div>
+<td>
+  <code class="text-sm font-mono"><%= record.phone_number %></code>
+  <div class="text-xs text-secondary font-mono mt-0.5"><%= record.public_id %></div>
 </td>
 <%= render "admin/shared/verdict_cells", record: record %>
-<td class="px-5 py-3 text-surface-600 text-sm">
+<td class="text-secondary">
   <% if record.phone_type %>
     <span class="capitalize"><%= record.phone_type %></span>
   <% else %>
-    <span class="text-surface-500">&mdash;</span>
+    <span class="text-secondary">&mdash;</span>
   <% end %>
 </td>
-<td class="px-5 py-3 text-surface-600 text-sm"><%= record.carrier&.name || raw("&mdash;") %></td>
-<td class="px-5 py-3 text-surface-600 text-sm"><%= last_checked_text(record) %></td>
+<td class="text-secondary"><%= record.carrier&.name || raw("&mdash;") %></td>
+<td class="text-secondary font-mono"><%= last_checked_text(record) %></td>

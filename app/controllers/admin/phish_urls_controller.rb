@@ -2,7 +2,7 @@
 
 module Admin
   class PhishUrlsController < PhishRecordsController
-    manages Phish::Url, title: "Phishing URLs", singular: "URL", plural: "URLs", heading: "URL Details",
+    manages Phish::Url, title: "Phishing URLs", singular: "URL", plural: "URLs", heading: "URL details",
             columns: %w[URL Classification Confidence Last\ Checked Added], xarf: true
   end
 end

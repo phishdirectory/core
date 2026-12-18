@@ -1,38 +1,38 @@
 <% content_for :title, "Profile" %>
 
-<header class="px-8 py-6 border-b border-surface-200/50 flex items-center justify-between bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
+<header class="px-7 py-6 border-b border-line-solid flex items-center justify-between">
   <div>
-    <h1 class="text-xl font-semibold text-surface-900">Profile</h1>
-    <p class="text-sm text-surface-500 mt-0.5">Your account information</p>
+    <h1 class="text-2xl font-medium tracking-tight">Profile</h1>
+    <p class="text-secondary mt-0.5">Your account information</p>
   </div>
-  <%= link_to "Edit Profile", edit_dashboard_profile_path, class: "px-4 py-2 text-sm font-medium text-surface-600 bg-surface-100 rounded-md hover:bg-surface-200 transition-colors" %>
+  <%= link_to "Edit profile", edit_dashboard_profile_path, class: "btn btn-outline" %>
 </header>
 
-<div class="p-8">
+<div class="p-7">
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
-      <div class="px-5 py-4 border-b border-surface-200/50">
-        <h2 class="text-sm font-semibold text-surface-900">Account Details</h2>
+    <div class="panel overflow-hidden">
+      <div class="px-4 py-3 border-b border-line-solid bg-nav">
+        <h2 class="text-sm font-medium">Account details</h2>
       </div>
       <div class="p-5">
         <div class="flex items-center gap-4 mb-5">
-          <div class="w-16 h-16 bg-surface-200 rounded-full flex items-center justify-center font-semibold text-xl text-surface-600">
+          <div class="w-16 h-16 bg-silver flex items-center justify-center font-medium text-xl overflow-hidden">
             <% if @user.has_profile_photo? %>
-              <%= image_tag @user.profile_photo_url(variant: :medium), class: "w-full h-full object-cover rounded-full" %>
+              <%= image_tag @user.profile_photo_url(variant: :medium), class: "w-full h-full object-cover" %>
             <% else %>
               <%= @user.initials %>
             <% end %>
           </div>
           <div>
-            <div class="text-lg font-semibold text-surface-900"><%= @user.full_name %></div>
-            <div class="text-sm text-surface-500">@<%= @user.username %></div>
+            <div class="text-lg font-medium"><%= @user.full_name %></div>
+            <div class="text-secondary">@<%= @user.username %></div>
           </div>
         </div>
 
         <div class="space-y-4">
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Email</div>
-            <div class="text-sm text-surface-700 flex items-center gap-2">
+            <div class="label-mono mb-1">Email</div>
+            <div class="flex items-center gap-2">
               <%= @user.email %>
               <% if @user.email_verified? %>
                 <%= render "shared/badge", label: "Verified", tone: :success %>
@@ -43,62 +43,62 @@
           </div>
 
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">User ID</div>
-            <div class="font-mono text-sm text-surface-600"><%= @user.pd_id %></div>
+            <div class="label-mono mb-1">User ID</div>
+            <div class="font-mono"><%= @user.pd_id %></div>
           </div>
 
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Member Since</div>
-            <div class="text-sm text-surface-600"><%= @user.created_at.strftime("%B %d, %Y") %></div>
+            <div class="label-mono mb-1">Member since</div>
+            <div><%= @user.created_at.strftime("%B %d, %Y") %></div>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="bg-surface-100 rounded-lg overflow-hidden">
-      <div class="px-5 py-4 border-b border-surface-200/50">
-        <h2 class="text-sm font-semibold text-surface-900">Account Status</h2>
+    <div class="panel overflow-hidden">
+      <div class="px-4 py-3 border-b border-line-solid bg-nav">
+        <h2 class="text-sm font-medium">Account status</h2>
       </div>
       <div class="p-5">
         <div class="space-y-4">
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Status</div>
+            <div class="label-mono mb-1">Status</div>
             <div>
               <%= render "shared/badge", label: @user.status.titleize, tone: account_status_tone(@user.status) %>
             </div>
           </div>
 
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Access Level</div>
+            <div class="label-mono mb-1">Access level</div>
             <div>
-              <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-info/10 text-info"><%= @user.access_level.titleize %></span>
+              <%= render "shared/badge", label: @user.access_level.titleize, tone: :info %>
             </div>
           </div>
 
           <% if @user.staff? %>
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Staff Status</div>
+            <div class="label-mono mb-1">Staff status</div>
             <div>
-              <%= render "shared/badge", label: "Staff Member", tone: :info %>
+              <%= render "shared/badge", label: "Staff member", tone: :info %>
             </div>
           </div>
           <% end %>
 
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Last Active</div>
-            <div class="text-sm text-surface-600">
+            <div class="label-mono mb-1">Last active</div>
+            <div>
               <%= @user.last_seen_at ? time_ago_in_words(@user.last_seen_at) + " ago" : "Just now" %>
             </div>
           </div>
 
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">Active Sessions</div>
-            <div class="text-sm text-surface-600"><%= @user.user_sessions.active.count %></div>
+            <div class="label-mono mb-1">Active sessions</div>
+            <div><%= @user.user_sessions.active.count %></div>
           </div>
 
           <div>
-            <div class="text-xs font-medium text-surface-500 mb-1">API Keys</div>
-            <div class="text-sm text-surface-600"><%= @user.user_api_keys.active.count %> active</div>
+            <div class="label-mono mb-1">API keys</div>
+            <div><%= @user.user_api_keys.active.count %> active</div>
           </div>
         </div>
       </div>

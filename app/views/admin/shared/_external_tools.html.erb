@@ -5,8 +5,8 @@
     links: [[label, url], ...]
 %>
 <% links.each do |label, url| %>
-  <a href="<%= url %>" target="_blank" rel="noopener" class="flex items-center justify-between px-4 py-3 bg-surface-200 rounded-md hover:bg-surface-300 transition-colors">
-    <span class="text-sm text-surface-800"><%= label %></span>
-    <svg class="w-4 h-4 text-surface-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+  <a href="<%= url %>" target="_blank" rel="noopener" class="flex items-center justify-between px-4 py-3 border border-line hover:bg-nav">
+    <span class="text-sm"><%= label %></span>
+    <svg class="w-4 h-4 text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="square" stroke-width="1.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
   </a>
 <% end %>

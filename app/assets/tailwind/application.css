@@ -1,131 +1,375 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
 
-/* Modern minimal theme for phish.directory */
-@theme {
-  /* Refined dark palette - warm undertones */
-  --color-surface-0: #09090b;
-  --color-surface-50: #0c0c0e;
-  --color-surface-100: #111113;
-  --color-surface-200: #18181b;
-  --color-surface-300: #27272a;
-  --color-surface-400: #3f3f46;
-  --color-surface-500: #52525b;
-  --color-surface-600: #71717a;
-  --color-surface-700: #a1a1aa;
-  --color-surface-800: #d4d4d8;
-  --color-surface-900: #fafafa;
+/*
+  Seamrail, from ~/dev/designs/seamrail. DESIGN.md at the repo root is the
+  design: read it before you change a colour, a size or a rule here.
 
-  /* Accent - refined cyan */
-  --color-accent: #22d3ee;
-  --color-accent-dim: rgba(34, 211, 238, 0.1);
-  --color-accent-muted: rgba(34, 211, 238, 0.15);
-  --color-accent-hover: #06b6d4;
+  The raw values live in --sr-* custom properties, light first and dark under
+  prefers-color-scheme. @theme inline turns each into a Tailwind colour, so a
+  class such as bg-paper or text-ink follows the theme with no dark: variant.
+*/
 
-  /* Semantic colors */
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
-  --color-danger: #ef4444;
-  --color-info: #3b82f6;
+:root {
+  color-scheme: light dark;
 
-  /* Typography - using system fonts for performance */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'SF Mono', SFMono-Regular, ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace;
+  --sr-paper: #f1f1f1;
+  --sr-nav: #eeeeee;
+  --sr-card: #fbfbfc;
+  --sr-band: #f1f1f1;
+  --sr-ink: #3d3b4f;
+  --sr-muted: #3d3b4fad;
+  --sr-onyx: #2a2a2a;
+  --sr-solid: #2d2a3a;
+  --sr-on-solid: #ffffff;
+  --sr-line: #5553684d;
+  --sr-line-solid: #555368;
+  --sr-rule: #55536833;
+  --sr-silver: #d6d6d6;
+  --sr-node: #979797;
+  --sr-cross: #c1c0c3;
+  --sr-grid-line: #3d3b4f0e;
+  --sr-bar-1: #d2cee0;
+  --sr-bar-2: #e5c9e1;
+  --sr-bar-3: #c8d2fd;
+  --sr-bar-4: #d1e4bd;
+  --sr-bar-5: #f5d3b6;
+  --sr-bar-6: #f8c2ca;
+  --sr-on-band: #e24a72;
 
-  /* Shadows - soft depth */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.4);
-  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 8px 10px -6px rgb(0 0 0 / 0.4);
-  --shadow-glow: 0 0 20px rgba(34, 211, 238, 0.15);
+  /*
+    Project alias, not a Seamrail token: secondary text that has to pass
+    4.5:1 at the compact admin sizes. Seamrail's muted is 4.0:1 on paper in
+    the light theme, so light uses line-solid (7.0:1) and dark uses muted.
+  */
+  --sr-secondary: #555368;
+
+  --sr-outline: inset 0 0 0 1px #3d3b4f;
 }
 
-/* Smooth transitions globally */
-* {
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Subtle animations */
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes fadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sr-paper: #1c1b24;
+    --sr-nav: #24232e;
+    --sr-card: #24232e;
+    --sr-band: #2a2836;
+    --sr-ink: #ecebf2;
+    --sr-muted: #ecebf29e;
+    --sr-onyx: #ecebf2;
+    --sr-solid: #ecebf2;
+    --sr-on-solid: #1c1b24;
+    --sr-line: #ecebf22e;
+    --sr-line-solid: #4a4858;
+    --sr-rule: #ecebf21f;
+    --sr-silver: #34323f;
+    --sr-node: #6d6a7c;
+    --sr-cross: #55536a;
+    --sr-grid-line: #ecebf20b;
+    --sr-bar-1: #2f2c3d;
+    --sr-bar-2: #3d2d40;
+    --sr-bar-3: #2a3157;
+    --sr-bar-4: #2e3a27;
+    --sr-bar-5: #46331f;
+    --sr-bar-6: #50252f;
+    --sr-on-band: #fd9faa;
+    --sr-secondary: #ecebf29e;
+    --sr-outline: inset 0 0 0 1px #ecebf2;
   }
-  to {
+}
+
+@theme inline {
+  --color-*: initial;
+
+  --color-paper: var(--sr-paper);
+  --color-nav: var(--sr-nav);
+  --color-card: var(--sr-card);
+  --color-band: var(--sr-band);
+  --color-ink: var(--sr-ink);
+  --color-muted: var(--sr-muted);
+  --color-onyx: var(--sr-onyx);
+  --color-solid: var(--sr-solid);
+  --color-on-solid: var(--sr-on-solid);
+  --color-line: var(--sr-line);
+  --color-line-solid: var(--sr-line-solid);
+  --color-rule: var(--sr-rule);
+  --color-silver: var(--sr-silver);
+  --color-node: var(--sr-node);
+  --color-cross: var(--sr-cross);
+  --color-grid-line: var(--sr-grid-line);
+  --color-bar-1: var(--sr-bar-1);
+  --color-bar-2: var(--sr-bar-2);
+  --color-bar-3: var(--sr-bar-3);
+  --color-bar-4: var(--sr-bar-4);
+  --color-bar-5: var(--sr-bar-5);
+  --color-bar-6: var(--sr-bar-6);
+  --color-on-band: var(--sr-on-band);
+  --color-secondary: var(--sr-secondary);
+
+  /* The same in both themes. */
+  --color-ink-solid: #3d3b4f;
+  --color-brand: #fa114e;
+  --color-on-brand: #ffffff;
+  --color-hover: #fb688e;
+  --color-on-hover: #ffffff;
+  --color-ribbon: #b01840;
+  --color-seafoam: #fd9faa;
+  --color-pink: #ff8391;
+  --color-blue: #5882ff;
+  --color-magenta: #ffacfe;
+  --color-periwinkle: #a0b8ff;
+  --color-footbar: #b97e93;
+  --color-on-footbar: #3a2638;
+  --color-agent-red: #ea3a2e;
+  --color-agent-purple: #7a4de8;
+  --color-agent-yellow: #f4b71c;
+  --color-agent-pink: #f2679a;
+  --color-agent-orange: #f2731d;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /*
+    Tailwind's size names mapped onto Seamrail's steps. The app pages use the
+    compact admin scale: 13px body (text-sm) and 25px page headings
+    (text-2xl). The marketing sizes start at text-3xl.
+  */
+  --text-xs: 11px;
+  --text-xs--line-height: 1.45;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 15px;
+  --text-base--line-height: 1.5;
+  --text-lg: 17.4px;
+  --text-lg--line-height: 1.45;
+  --text-xl: 19.9px;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 24.8px;
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 29.8px;
+  --text-3xl--line-height: 1.25;
+  --text-4xl: 37.3px;
+  --text-4xl--line-height: 1.2;
+  --text-5xl: 49.7px;
+  --text-5xl--line-height: 1.02;
+  --text-6xl: 65.8px;
+  --text-6xl--line-height: 0.95;
+  --text-7xl: 77px;
+  --text-7xl--line-height: 0.98;
+
+  /* Everything is square. Only a button, a chip and a code panel round. */
+  --radius-*: initial;
+  --radius-btn: 3px;
+  --radius-control: 4px;
+  --radius-panel: 5px;
+
+  /* There is no drop shadow anywhere. */
+  --shadow-*: initial;
+  --shadow-outline: var(--sr-outline);
+
+  --ease-state: cubic-bezier(.4, 0, .2, 1);
+  --ease-grow: cubic-bezier(.22, 1, .36, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+
+  /* The grain: the one thing that sits above everything. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    pointer-events: none;
+    /*
+      Seamrail sets 35%, which greys the paper to about #d6d6d6 in Chrome.
+      The approved boards show the paper at #f1f1f1, so the grain stays faint.
+    */
+    opacity: 0.1;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='5' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+
+  h1, h2, h3 { text-wrap: balance; }
+
+  :focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-ribbon) 25%, transparent);
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: var(--color-secondary);
     opacity: 1;
-    transform: translateY(0);
   }
+
+  input[type="checkbox"], input[type="radio"] {
+    accent-color: var(--color-solid);
+  }
+}
+
+@layer components {
+  /* A small mono label: table headings, section labels, breadcrumbs. */
+  .label-mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-secondary);
+  }
+
+  /* A link in running text. Ribbon red is the one red that passes at 13px. */
+  .link {
+    color: var(--color-ribbon);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .link:hover { color: var(--color-ink); }
+  @media (prefers-color-scheme: dark) {
+    .link { color: var(--color-seafoam); }
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-btn);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.2s, background-color 0.15s var(--ease-state);
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled, .btn[aria-disabled="true"] {
+    cursor: not-allowed;
+    color: var(--color-secondary);
+    background: none;
+    box-shadow: none;
+    border-color: transparent;
+  }
+  .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
+  .btn-solid { background: var(--color-solid); color: var(--color-on-solid); }
+  .btn-outline {
+    background: var(--color-card);
+    color: var(--color-ink);
+    border: 1px solid var(--color-line-solid);
+  }
+  .btn-outline:hover { background: var(--color-nav); }
+  .btn-danger { background: var(--color-ribbon); color: var(--color-on-brand); }
+  .btn-ghost { background: none; color: var(--color-ink); }
+  .btn-ghost:hover { background: var(--color-nav); }
+
+  /* Text inputs, selects and text areas. */
+  .field {
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 10px;
+    background: var(--color-card);
+    color: var(--color-ink);
+    border: 1px solid var(--color-line-solid);
+    font: inherit;
+    font-size: var(--text-sm);
+  }
+  .field:focus-visible { outline-offset: 0; }
+  textarea.field { min-height: 80px; }
+
+  /* A bordered panel. No shadow, no radius. */
+  .panel {
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+  }
+
+  /* Ruled table: mono headings on nav, dashed rules between rows. */
+  .data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  .data-table th, .data-table td {
+    padding: 7px 10px;
+    border-bottom: 1px dashed var(--color-line);
+    text-align: left;
+    vertical-align: middle;
+  }
+  .data-table thead th {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-secondary);
+    background: var(--color-nav);
+    border-bottom: 1px solid var(--color-line-solid);
+    white-space: nowrap;
+  }
+  .data-table tbody tr:last-child > * { border-bottom: 0; }
+  .data-table tbody tr:hover > * { background: var(--color-nav); }
+
+  /* A tag pinned to a cell: stale, beta, dnp. */
+  .tag {
+    display: inline-block;
+    padding: 0 6px;
+    border: 1px dashed var(--color-line-solid);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 16px;
+  }
+
+  kbd {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    padding: 0 4px;
+    border: 1px solid var(--color-line);
+    background: var(--color-nav);
+  }
+
+  /* The 8px square node that marks the brand. */
+  .node-mark {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    background: var(--color-brand);
+    flex-shrink: 0;
+  }
+}
+
+/*
+  Ribbon carries white text as a ground in both themes, but as a text colour
+  it is 2.6:1 on the dark paper. Dark text uses seafoam (7.4:1) instead.
+  Unlayered, so it wins over the text-ribbon utility.
+*/
+@media (prefers-color-scheme: dark) {
+  .text-ribbon { color: var(--color-seafoam); }
 }
 
 @keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pulse-subtle {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.6; }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.3s ease-out both;
-}
-
-.animate-fade-up {
-  animation: fadeUp 0.4s ease-out both;
-}
-
-.animate-fade-up-1 {
-  animation: fadeUp 0.4s ease-out 0.05s both;
-}
-
-.animate-fade-up-2 {
-  animation: fadeUp 0.4s ease-out 0.1s both;
-}
-
-.animate-fade-up-3 {
-  animation: fadeUp 0.4s ease-out 0.15s both;
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-slide-down {
-  animation: slideDown 0.2s ease-out;
+  animation: slideDown 0.2s var(--ease-state);
 }
 
-.animate-pulse-subtle {
-  animation: pulse-subtle 2s ease-in-out infinite;
-}
-
-/* Focus states */
-*:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--color-surface-400);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-surface-500);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
