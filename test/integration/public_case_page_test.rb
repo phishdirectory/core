@@ -51,6 +51,17 @@ class PublicCasePageTest < ActionDispatch::IntegrationTest
     assert_includes response.body, @report_case.case_number
   end
 
+  test "a URL case shows the URL as the heading and its domain below" do
+    url = Phish::Url.create!(url: "https://login-#{SecureRandom.hex(3)}.example/verify")
+    url_case = Report::Case.create!(reportable: url, verdict_snapshot: @verdict, confidence_at_creation: 0.9)
+
+    get public_case_path(token: url_case.public_token)
+
+    assert_response :success
+    assert_select "h1", text: url.url
+    assert_select "p", text: /Domain:\s*#{Regexp.escape(url.domain)}/
+  end
+
   test "shows each source with its verdict and evidence link" do
     visit_case
 

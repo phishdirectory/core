@@ -41,4 +41,28 @@ class Phish::ScoringEvidenceTest < ActiveSupport::TestCase
 
     assert_equal "https://urlscan.io/result/scan-3/", sources([ stored ], domain: "evil.com")["urlscan"][:url]
   end
+
+  # The stored urlscan answer has no details left, so only the stored link
+  # can say which scan it was.
+  test "a recheck of another vendor keeps the stored scan link" do
+    domain = Phish::Domain.create!(domain: "recheck-#{SecureRandom.hex(4)}.com")
+    domain.record_check!(
+      verdict: "phishing", confidence: 0.9,
+      details: { service_results: [
+        { service: "urlscan", verdict: "phishing", confidence: 0.9, reference: "scan-4",
+          url: "https://urlscan.io/result/scan-4/", link_kind: "exact" }
+      ] }
+    )
+    virustotal = Object.new
+    def virustotal.service_name = "virustotal"
+    def virustotal.check_domain(_) = { service: "virustotal", verdict: "phishing", confidence: 0.8, details: {} }
+
+    Phish::ServiceFactory.stub(:build, virustotal) do
+      domain.reload.recheck!("virustotal", aggregator: Phish::AggregatorService.new(scoring: Phish::Scoring.new(SCORING)))
+    end
+
+    urlscan = domain.reload.verdict.source_entries.find { |entry| entry.service == "urlscan" }
+    assert_equal "https://urlscan.io/result/scan-4/", urlscan.url
+    assert_equal "exact", urlscan.link_kind
+  end
 end
