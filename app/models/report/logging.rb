@@ -13,6 +13,10 @@ module Report
       logger.debug("[#{log_tag}] #{message}")
     end
 
+    def log_warn(message, error = nil)
+      logger.warn("[#{log_tag}] #{[ message, error&.message ].compact.join(': ')}")
+    end
+
     def log_error(message, error = nil)
       logger.error("[#{log_tag}] #{[ message, error&.message ].compact.join(': ')}")
     end
