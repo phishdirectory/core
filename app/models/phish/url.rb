@@ -42,6 +42,30 @@ class Phish::Url < ApplicationRecord
 
   def query_string = parsed_uri&.query
 
+  def shortened? = Phish::LinkShortener.shortener?(domain)
+
+  # Where a shortened link leads, once a check has expanded it.
+  def destination_domain
+    URI.parse(expanded_url).host if expanded_url.present?
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  # A shortened link is expanded first, and the vendors check where it leads.
+  # A link that will not expand is checked as it is.
+  def check!(...)
+    expand! if shortened?
+    super
+  end
+
+  def checked_value = expanded_url.presence || url
+
+  def expand!
+    expansion = Phish::LinkShortener.expand(url)
+    update!(expanded_url: expansion.destination) if expansion.expanded?
+    expansion
+  end
+
   def after_phishing_verdict
     WebhookService.notify_url_verdict(self, verdict)
     Report::CreateCaseJob.perform_later(self.class.name, id) if Flipper.enabled?(:auto_reporting)
@@ -49,5 +73,5 @@ class Phish::Url < ApplicationRecord
 
   private
 
-  def api_attributes = { domain: domain }
+  def api_attributes = { domain: domain, was_shortened: shortened?, expanded_url: expanded_url }
 end

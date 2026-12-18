@@ -116,6 +116,7 @@ class Report::Case < ApplicationRecord
     {
       domain: domain_name,
       url: url_value,
+      destination_url: reportable.try(:expanded_url),
       classification: verdict_snapshot&.classification,
       confidence: confidence_at_creation,
       sources: verdict_snapshot&.sources || [],

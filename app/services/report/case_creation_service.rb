@@ -92,14 +92,36 @@ module Report
     # A failed registration or DNS lookup must not stop the case: with no
     # contacts it goes to manual review instead.
     def lookup_domain
-      Report::DomainLookupService.new(logger: logger).lookup(reportable.domain)
+      domain = lookup_target
+      return nil if domain.blank?
+
+      Report::DomainLookupService.new(logger: logger).lookup(domain)
     rescue StandardError => e
       log_error("Failed to fetch domain info", e)
       nil
     end
 
+    # A shortened link is hosted by whoever runs its destination, not by the
+    # shortener, so the registration and the zone that matter are the
+    # destination's. A link that never expanded has none to look up.
+    def lookup_target
+      return reportable.domain unless shortened?
+
+      reportable.destination_domain
+    end
+
+    def shortened? = reportable.try(:shortened?)
+
     def contacts_for(lookup)
-      (Array(lookup&.matched_contacts) + Report::AbuseContact.always_report_to.to_a).uniq
+      (Array(lookup&.matched_contacts) + shortener_contacts + Report::AbuseContact.always_report_to.to_a).uniq
+    end
+
+    # The shortener can disable the link itself. Its contact names the
+    # shortener's host in hostname_patterns.
+    def shortener_contacts
+      return [] unless shortened?
+
+      Array(Report::AbuseContact.find_for_hostnames([ reportable.domain ]))
     end
 
     # Hosting provider submissions wait for the registrar's to go out first.

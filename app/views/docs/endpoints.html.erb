@@ -110,7 +110,7 @@
         <%= http_method_badge("POST") %>
         <code class="font-mono">/v1/url/check</code>
       </div>
-      <p class="text-secondary text-sm mb-4">Check a single URL for phishing threats.</p>
+      <p class="text-secondary text-sm mb-4">Check a single URL for phishing threats. A link from a known shortener (bit.ly, t.co, tinyurl.com and others) has <code class="font-mono">was_shortened: true</code>. The check expands it and checks where it leads, and <code class="font-mono">expanded_url</code> holds that destination once the check has run.</p>
 
       <div class="label-mono mb-2">Parameters</div>
       <table class="data-table">
@@ -125,7 +125,9 @@
       <div class="label-mono mb-2">Example Response</div>
       <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
 <pre>{
-  "url": "https://example.com/login",
+  "url": "https://bit.ly/3xAmpLe",
+  "was_shortened": true,
+  "expanded_url": "https://example.com/login",
   "verdict": "clean",
   "confidence": 0.97,
   "domain": {

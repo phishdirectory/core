@@ -11,6 +11,9 @@ Domain: <%= @payload[:domain] %>
 <% if @payload[:url].present? %>
 Full URL: <%= @payload[:url] %>
 <% end %>
+<% if @payload[:destination_url].present? %>
+Leads to: <%= @payload[:destination_url] %>
+<% end %>
 Classification: <%= @payload[:classification]&.titleize %>
 Confidence: <%= (@payload[:confidence].to_f * 100).round(1) %>%
 Detected At: <%= @payload[:detected_at] %>
