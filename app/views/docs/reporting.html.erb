@@ -1,4 +1,4 @@
-<% content_for :title, "Automated Reporting" %>
+<% content_for :title, "Automated reporting" %>
 
 <div>
   <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">Automated reporting</h1>
@@ -8,9 +8,9 @@
 
   <div class="panel p-6 mb-8">
     <div class="flex items-start gap-3">
-      <span class="text-ink font-medium text-lg">ℹ️</span>
+      <span class="node-mark mt-1.5 shrink-0" aria-hidden="true"></span>
       <div>
-        <h4 class="text-ink font-medium mb-1">Automatic Protection</h4>
+        <h4 class="text-ink font-medium mb-1">Automatic protection</h4>
         <p class="text-sm">When our system detects a phishing domain with high confidence, we automatically file abuse reports to help get it taken down faster.</p>
       </div>
     </div>
@@ -20,19 +20,19 @@
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
     <div class="panel p-6">
-      <div class="text-3xl mb-3">1️⃣</div>
+      <div class="label-mono mb-3">Step 1</div>
       <h3 class="text-lg font-medium mb-2">Detection</h3>
       <p class="text-sm text-secondary">Our API aggregates threat intelligence from multiple sources and assigns a confidence score to each domain.</p>
     </div>
 
     <div class="panel p-6">
-      <div class="text-3xl mb-3">2️⃣</div>
+      <div class="label-mono mb-3">Step 2</div>
       <h3 class="text-lg font-medium mb-2">Case creation</h3>
       <p class="text-sm text-secondary">When confidence exceeds our threshold, we automatically create a case and identify the appropriate abuse contacts.</p>
     </div>
 
     <div class="panel p-6">
-      <div class="text-3xl mb-3">3️⃣</div>
+      <div class="label-mono mb-3">Step 3</div>
       <h3 class="text-lg font-medium mb-2">Reporting</h3>
       <p class="text-sm text-secondary">We submit reports to registrars, hosting providers, and security vendors, then track responses until resolution.</p>
     </div>
@@ -41,30 +41,22 @@
   <h2 class="text-xl font-medium mt-10 mb-3">What we report</h2>
 
   <p class="mb-4 font-light">
-    Each abuse report includes comprehensive evidence to help recipients take action quickly:
+    Each abuse report includes the evidence that a recipient needs to take action:
   </p>
 
   <ul class="space-y-2 mb-8 font-light">
-    <li class="flex items-start gap-3">
-      <span class="text-ink font-medium mt-1">•</span>
-      <span><strong>Domain/URL</strong> — The specific phishing resource</span>
-    </li>
-    <li class="flex items-start gap-3">
-      <span class="text-ink font-medium mt-1">•</span>
-      <span><strong>Confidence Score</strong> — Our assessment of maliciousness</span>
-    </li>
-    <li class="flex items-start gap-3">
-      <span class="text-ink font-medium mt-1">•</span>
-      <span><strong>Detection Sources</strong> — Which threat feeds flagged the domain</span>
-    </li>
-    <li class="flex items-start gap-3">
-      <span class="text-ink font-medium mt-1">•</span>
-      <span><strong>WHOIS/RDAP Data</strong> — Registration and hosting information</span>
-    </li>
-    <li class="flex items-start gap-3">
-      <span class="text-ink font-medium mt-1">•</span>
-      <span><strong>Timestamps</strong> — When the threat was first and last detected</span>
-    </li>
+    <% [
+      ["Domain or URL", "the specific phishing resource"],
+      ["Confidence score", "our assessment of how likely the site is to be malicious"],
+      ["Detection sources", "the threat feeds that flagged the domain"],
+      ["WHOIS and RDAP data", "registration and hosting information"],
+      ["Timestamps", "when we first and last detected the threat"]
+    ].each do |label, detail| %>
+      <li class="flex items-start gap-3">
+        <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+        <span><strong><%= label %></strong>: <%= detail %></span>
+      </li>
+    <% end %>
   </ul>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Who receives reports</h2>
@@ -77,7 +69,7 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>Contact Type</th>
+          <th>Contact type</th>
           <th>Examples</th>
           <th>Purpose</th>
         </tr>
@@ -89,12 +81,12 @@
           <td>Suspend or delete the domain registration</td>
         </tr>
         <tr>
-          <td>Hosting Providers</td>
+          <td>Hosting providers</td>
           <td>AWS, DigitalOcean, Hetzner</td>
           <td>Take down the phishing content</td>
         </tr>
         <tr>
-          <td>Security Vendors</td>
+          <td>Security vendors</td>
           <td>Google Safe Browsing, Microsoft, APWG</td>
           <td>Add to blocklists and warn users</td>
         </tr>
@@ -102,11 +94,39 @@
     </table>
   </div>
 
+  <h2 id="receive-reports" class="text-xl font-medium mt-10 mb-3">Receive our reports</h2>
+
+  <p class="mb-4 font-light">
+    If you run a registrar, a hosting service or a security product, you can ask us to send reports to you.
+    We add each abuse contact by hand, so write to
+    <%= mail_to SiteIdentity::SUPPORT_EMAIL, class: "link" %>
+    and include:
+  </p>
+
+  <ul class="space-y-2 mb-4 font-light">
+    <% [
+      ["Organization", "your company name, and the contact type: registrar, hosting provider, security vendor or other"],
+      ["Where to send reports", "an abuse email address, a web form URL, or an API endpoint"],
+      ["Format", "whether you accept reports in the X-ARF format, and whether you accept several domains in one report"],
+      ["How to match your domains", "the registrar name in WHOIS, your nameserver or hostname patterns, or your IP ranges"]
+    ].each do |label, detail| %>
+      <li class="flex items-start gap-3">
+        <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+        <span><strong><%= label %></strong>: <%= detail %></span>
+      </li>
+    <% end %>
+  </ul>
+
+  <p class="mb-8 font-light">
+    We use the match details to route each report to you. We do not send you domains that are not on your network.
+    To change or stop the reports that you receive, write to the same address.
+  </p>
+
   <h2 class="text-xl font-medium mt-10 mb-3">Case tracking</h2>
 
   <p class="mb-4 font-light">
-    Every report is assigned a unique case number (e.g., <code class="font-mono text-[0.92em] bg-nav px-1">case_t7fvupxzpt2a0b</code>) for tracking.
-    We monitor email replies and update case status automatically when providers acknowledge or resolve reports.
+    Every report gets a unique case number (for example <code class="font-mono text-[0.92em] bg-nav px-1">case_t7fvupxzpt2a0b</code>) for tracking.
+    We monitor email replies and update the case status automatically when providers acknowledge or resolve reports.
   </p>
 
   <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -116,7 +136,7 @@
     </div>
     <div class="panel p-4 text-center">
       <div class="label-mono mb-1">Submitting</div>
-      <div class="font-medium">In Progress</div>
+      <div class="font-medium">In progress</div>
     </div>
     <div class="panel p-4 text-center">
       <div class="label-mono mb-1">Awaiting</div>
@@ -124,7 +144,7 @@
     </div>
     <div class="panel p-4 text-center">
       <div class="label-mono mb-1">Resolved</div>
-      <div class="font-medium">Taken Down</div>
+      <div class="font-medium">Taken down</div>
     </div>
   </div>
 
@@ -150,8 +170,11 @@
   </ul>
 
   <div class="panel p-6">
-    <h4 class="font-medium mb-2">Report a Phishing Site</h4>
-    <p class="text-sm text-secondary mb-4">Want to report a phishing site you've discovered? Use our API to check and report domains.</p>
-    <%= link_to "View API Docs", docs_page_path(page: 'endpoints'), class: "btn btn-solid inline-block" %>
+    <h4 class="font-medium mb-2">Report a phishing site</h4>
+    <p class="text-sm text-secondary mb-4">Found a phishing site? Make an X-ARF report for it, or use our API to check and report domains.</p>
+    <div class="flex flex-wrap gap-3">
+      <%= link_to "Make an X-ARF report", xarf_path, class: "btn btn-solid inline-block" %>
+      <%= link_to "View the API docs", docs_page_path(page: "endpoints"), class: "btn btn-outline inline-block" %>
+    </div>
   </div>
 </div>
