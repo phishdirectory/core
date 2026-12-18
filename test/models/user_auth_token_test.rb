@@ -89,6 +89,22 @@ class UserAuthTokenTest < ActiveSupport::TestCase
     assert_nil User.find_by_token(:magic_link, token)
   end
 
+  test "a magic link used before redeeming cleared the digest cannot be reused" do
+    token = @user.issue_token!(:magic_link)
+    @user.update!(magic_link_used_at: Time.current)
+
+    assert_not @user.token_valid?(:magic_link)
+    assert_equal @user, User.find_by_token(:magic_link, token)
+    assert_not @user.redeem_token(:magic_link)
+  end
+
+  test "a new magic link is valid after an earlier one was used" do
+    @user.update!(magic_link_used_at: 1.minute.ago)
+    @user.issue_token!(:magic_link)
+
+    assert @user.token_valid?(:magic_link)
+  end
+
   test "confirming clears the stored digest and verifies the address" do
     @user.issue_token!(:confirmation)
 

@@ -70,7 +70,7 @@ module User::EmailedTokens
   end
 
   def token_valid?(kind)
-    self[self.class.digest_column(kind)].present? && token_expires_at(kind)&.future?
+    self[self.class.digest_column(kind)].present? && token_expires_at(kind)&.future? && !token_redeemed?(kind)
   end
 
   # Spends the token and saves +changes+ with it, in one write. Returns false,
@@ -87,6 +87,15 @@ module User::EmailedTokens
   end
 
   private
+
+  # Redeeming clears the digest, but magic links redeemed before that rule
+  # kept theirs and only got magic_link_used_at. A redemption at or after the
+  # token was issued spends it.
+  def token_redeemed?(kind)
+    spec = KINDS.fetch(kind)
+    redeemed_at = spec.redeemed_at && self[spec.redeemed_at]
+    redeemed_at.present? && self[spec.sent_at].present? && redeemed_at >= self[spec.sent_at]
+  end
 
   def token_expires_at(kind)
     spec = KINDS.fetch(kind)

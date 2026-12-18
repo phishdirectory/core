@@ -108,13 +108,13 @@ class User < ApplicationRecord
     end
   end
 
-  # Looks a user up by pd_id (PDU...), public id (usr_...) or UUID.
+  # Looks a user up by pd_id (PDU...), public id (usr_...) or UUID. A pd_id
+  # matches in any case, because PD_ID_FORMAT allows lowercase letters.
   def self.find_by_any_id!(id)
-    if id.to_s.upcase.start_with?("PDU")
-      find_by!(pd_id: id.to_s.upcase)
-    else
-      find(id)
-    end
+    id = id.to_s
+    return find(id) unless id.upcase.start_with?("PDU")
+
+    find_by(pd_id: id) || where(arel_table[:pd_id].lower.eq(id.downcase)).take!
   end
 
   def flipper_id
@@ -129,9 +129,10 @@ class User < ApplicationRecord
   # The level this user acts with: predicates, route constraints, flags and
   # admin pages all read it. A user whose account cannot sign in (suspended,
   # deactivated, locked) acts as a plain user. A suspended user's open session
-  # still shows their dashboard, but no longer any admin page.
+  # still shows their dashboard, but no longer any admin page. Staff set
+  # +pretend_is_not_admin+ from the console to see the app as a plain user.
   def effective_level
-    return AccessLevel.lowest unless can_authenticate?
+    return AccessLevel.lowest if pretend_is_not_admin || !can_authenticate?
 
     granted_level
   end
