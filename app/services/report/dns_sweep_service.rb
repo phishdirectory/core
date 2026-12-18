@@ -23,6 +23,10 @@ module Report
     # Reverse lookups cost one query per address, so cap how many are tried.
     MAX_REVERSE_LOOKUPS = 4
 
+    # What a resolver can raise: no answer, no reply in time, or no network.
+    # Resolv::ResolvTimeout is a Timeout::Error.
+    LOOKUP_ERRORS = [ Resolv::ResolvError, Timeout::Error, SocketError, SystemCallError, IOError ].freeze
+
     RECORD_TYPES = {
       "A" => Resolv::DNS::Resource::IN::A,
       "AAAA" => Resolv::DNS::Resource::IN::AAAA,
@@ -34,10 +38,7 @@ module Report
       "CAA" => Resolv::DNS::Resource::IN::CAA
     }.freeze
 
-    # Sweep every record type for a domain
-    #
-    # @param domain [String] the domain to resolve
-    # @return [Hash] records keyed by type, empty types omitted
+    # Records keyed by type, with empty types left out.
     def sweep(domain)
       domain = Report::Network.hostname(domain)
       return {} if domain.nil?
@@ -55,10 +56,10 @@ module Report
 
       records["PTR"] = reverse_lookups(records)
       records.compact_blank
-    rescue StandardError => e
+    rescue *LOOKUP_ERRORS => e
       # A domain that does not resolve is still worth reporting on its
       # registration record, so a failed sweep degrades to what was collected.
-      log_debug("DNS sweep failed for #{domain}: #{e.message}")
+      log_warn("DNS sweep failed for #{domain}", e)
       records || {}
     end
 
@@ -67,8 +68,8 @@ module Report
     # A CNAME target and a reverse lookup both name the machine or platform the
     # page is actually served from, which is who can take it down.
     #
-    # @param records [Hash] output of #sweep
-    # @return [Array<String>] hostnames, lowercased and without trailing dots
+    # Takes the output of #sweep and returns lowercased hostnames without the
+    # trailing dot.
     def self.serving_hostnames(records)
       records = records.to_h.with_indifferent_access
 
@@ -83,9 +84,6 @@ module Report
     # This is the weakest signal for who hosts a page and is tried last:
     # github.com delegates to Route 53 but is served by GitHub, so matching on
     # nameservers first would send the report to the wrong company.
-    #
-    # @param records [Hash] output of #sweep
-    # @return [Array<String>] hostnames, lowercased and without trailing dots
     def self.nameserver_hostnames(records)
       Report::Network.hostnames(records.to_h.with_indifferent_access["NS"])
     end
@@ -103,8 +101,8 @@ module Report
       when "SOA" then soa(records.first)
       when "CAA" then records.map { |r| { "flags" => r.flags, "tag" => r.tag, "value" => r.value } }
       end
-    rescue StandardError => e
-      log_debug("Could not resolve #{label} for #{domain}: #{e.message}")
+    rescue *LOOKUP_ERRORS => e
+      log_warn("Could not resolve #{label} for #{domain}", e)
       nil
     end
 
@@ -132,7 +130,8 @@ module Report
 
     def reverse_lookup(address)
       Timeout.timeout(TIMEOUT) { Resolv.getname(address) }
-    rescue StandardError
+    rescue *LOOKUP_ERRORS
+      # Most addresses have no PTR record, so a miss is not worth a log line.
       nil
     end
   end

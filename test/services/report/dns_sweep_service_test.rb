@@ -60,4 +60,21 @@ class Report::DnsSweepServiceTest < ActiveSupport::TestCase
     end
     assert_empty result
   end
+
+  test "a resolver timeout degrades to no records and is logged" do
+    log = StringIO.new
+
+    result = Resolv::DNS.stub(:open, ->(*) { raise Resolv::ResolvTimeout }) do
+      Report::DnsSweepService.new(logger: Logger.new(log)).sweep("example.com")
+    end
+
+    assert_empty result
+    assert_match(/WARN.*DNS sweep failed for example.com/, log.string)
+  end
+
+  test "a bug in the sweep is not hidden as a DNS failure" do
+    Resolv::DNS.stub(:open, ->(*) { raise NoMethodError, "bug" }) do
+      assert_raises(NoMethodError) { Report::DnsSweepService.new.sweep("example.com") }
+    end
+  end
 end
