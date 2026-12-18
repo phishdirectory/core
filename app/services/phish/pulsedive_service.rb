@@ -24,7 +24,6 @@ module Phish
     # Cache TTL - cache for 7 days given strict rate limits
     CACHE_TTL = 7.days
 
-    # Risk level mappings to verdicts
     RISK_VERDICTS = {
       "critical" => "phishing",
       "high" => "phishing",
@@ -35,7 +34,6 @@ module Phish
       "retired" => "unknown"
     }.freeze
 
-    # Confidence scores by risk level
     RISK_CONFIDENCE = {
       "critical" => 0.95,
       "high" => 0.85,
@@ -50,7 +48,6 @@ module Phish
       normalized = normalize_domain(domain)
       log_info("Checking domain: #{normalized}")
 
-      # Check cache first (aggressive caching due to rate limits)
       cached = read_cache(normalized, :domain)
       return cached if cached
 
@@ -70,7 +67,6 @@ module Phish
       normalized = normalize_url(url)
       log_info("Checking URL: #{normalized}")
 
-      # Check cache first
       cached = read_cache(normalized, :url)
       return cached if cached
 
@@ -112,7 +108,6 @@ module Phish
     end
 
     def parse_indicator_response(response, indicator, type)
-      # Handle not found case
       if response["error"]
         log_info("Indicator not found in Pulsedive: #{indicator}")
         return build_result(

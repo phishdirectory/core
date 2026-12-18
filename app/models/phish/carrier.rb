@@ -22,8 +22,7 @@ class Phish::Carrier < ApplicationRecord
   scope :toll_free, -> { where(carrier_type: "toll_free") }
 
   class << self
-    # Find or create carrier by name
-    # Uses upsert to handle race conditions atomically
+    # An upsert, so two checks naming a new carrier at once both get the one row.
     def find_or_create_by_name(carrier_name)
       return nil if carrier_name.blank?
 

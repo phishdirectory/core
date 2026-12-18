@@ -37,13 +37,11 @@ class Phish::Tld < ApplicationRecord
       end
     end
 
-    # Find or create TLD record from domain string
-    # Uses upsert to handle race conditions atomically
+    # An upsert, so two domains of a new TLD at once both get the one row.
     def find_or_create_from_domain(domain_string)
       tld_name = extract_from_domain(domain_string)
       return nil if tld_name.blank?
 
-      # Use upsert for atomic find-or-create that handles race conditions
       result = upsert(
         { name: tld_name },
         unique_by: :name,
