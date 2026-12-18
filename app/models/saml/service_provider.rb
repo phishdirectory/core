@@ -44,7 +44,9 @@ module Saml
 
     # The user values a provider's attribute_statement may name.
     ATTRIBUTE_SOURCES = {
+      "id" => ->(user) { user.id },
       "email" => ->(user) { user.email },
+      "email_verified" => ->(user) { user.email_verified? },
       "pd_id" => ->(user) { user.pd_id },
       "public_id" => ->(user) { user.public_id },
       "username" => ->(user) { user.username },
@@ -107,8 +109,10 @@ module Saml
         "last_name" => user.last_name
       }
 
-      custom_attrs = attribute_statement.to_h.transform_values do |source|
-        ATTRIBUTE_SOURCES[source.to_s]&.call(user)
+      custom_attrs = attribute_statement.to_h.to_h do |name, source|
+        getter = ATTRIBUTE_SOURCES[source.to_s]
+        log_unknown_attribute_source(name, source) unless getter
+        [ name, getter&.call(user) ]
       end
 
       base_attributes.merge(custom_attrs.compact)
@@ -128,6 +132,13 @@ module Saml
     end
 
     private
+
+    def log_unknown_attribute_source(name, source)
+      Rails.logger.warn(
+        "[saml] provider #{self.name} (#{public_id}) dropped attribute #{name}: " \
+        "source #{source.inspect} is not in ATTRIBUTE_SOURCES"
+      )
+    end
 
     def name_id_builder
       NAME_ID_BUILDERS.fetch(name_id_format) { NAME_ID_BUILDERS.fetch(NAME_ID_FORMATS[:email]) }

@@ -203,6 +203,26 @@ class SamlIdpTest < ActionDispatch::IntegrationTest
     assert User.exists?(@user.id)
   end
 
+  test "a dropped custom attribute is logged with its provider" do
+    @service_provider.update!(attribute_statement: { "digest" => "password_digest" })
+    log = StringIO.new
+    logger = ActiveSupport::Logger.new(log)
+
+    Rails.stub(:logger, logger) { @service_provider.attributes_for(@user) }
+
+    assert_match(/Example SP .*dropped attribute digest: source "password_digest"/, log.string)
+  end
+
+  test "identity attributes the old open lookup sent are still allowlisted" do
+    @service_provider.update!(attribute_statement: { "uid" => "id", "verified" => "email_verified" })
+    @user.update!(email_verified: true)
+
+    attributes = @service_provider.attributes_for(@user)
+
+    assert_equal @user.id, attributes["uid"]
+    assert_equal true, attributes["verified"]
+  end
+
   test "a disabled provider is not usable" do
     assert_equal @service_provider, Saml::ServiceProvider.find_usable(ENTITY_ID)
 
