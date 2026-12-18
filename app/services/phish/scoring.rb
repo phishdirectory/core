@@ -6,10 +6,16 @@ module Phish
   # Phase 1: an authoritative source (a curated list) that reports phishing
   # with confidence >= 0.9 decides alone, unless another vendor contradicts it.
   #
-  # Phase 2: a weighted vote. Answers below min_confidence are ignored. Each
-  # answer adds confidence * weight to its side, and both sides are divided by
-  # the total weight. The larger side wins when it reaches min_confidence;
-  # otherwise the record is suspicious. No usable answer at all is unknown.
+  # Phase 2: a weighted vote of the answers at or above min_confidence. Each
+  # answer adds confidence * weight to its side (phishing, suspicious or
+  # clean), and every side is divided by the total weight. Phishing or clean
+  # wins when it is the larger of the two and reaches min_confidence.
+  # Otherwise the record is suspicious when anything reported a risk, with the
+  # larger of the phishing and suspicious scores as its confidence. A
+  # phishing or suspicious answer below min_confidence decides nothing on its
+  # own, but when no confident answer outweighs it, it still makes the record
+  # suspicious, at its own confidence. Many kinds have one vendor only, and a
+  # weak warning from it is still a warning. No usable answer is unknown.
   #
   # Weights and the threshold come from the `scoring` credentials:
   #   scoring:
@@ -19,6 +25,7 @@ module Phish
   #       virustotal: 1.2
   class Scoring
     AUTHORITATIVE_SOURCES = %w[fish_fish sinking_yachts].freeze
+    RISK_VERDICTS = %w[phishing suspicious].freeze
     AUTHORITATIVE_CONFIDENCE = 0.9
     DEFAULT_MIN_CONFIDENCE = 0.3
     DEFAULT_WEIGHT = 1.0
@@ -77,33 +84,52 @@ module Phish
     end
 
     def weighted_outcome(results, context)
-      counted = results.select { |result| result[:confidence] && result[:confidence] >= min_confidence }
-      service_results = counted.map { |result| summary(result) }
+      counted = results.select { |result| confident?(result) }
+      weak_risk = results.select { |result| !confident?(result) && RISK_VERDICTS.include?(result[:verdict]) }
+      service_results = results.select { |result| counted.include?(result) || weak_risk.include?(result) }
+                               .map { |result| summary(result) }
 
       total_weight = counted.sum { |result| weight(result[:service]) }
-      if total_weight.zero?
+      if total_weight.zero? && weak_risk.empty?
         return unknown(context.merge(service_results: service_results),
                        "No service met the #{min_confidence} confidence threshold")
       end
 
-      phishing = side_score(counted, "phishing") / total_weight
-      clean = side_score(counted, "clean") / total_weight
+      phishing, suspicious, clean = %w[phishing suspicious clean].map do |verdict|
+        total_weight.zero? ? 0.0 : side_score(counted, verdict) / total_weight
+      end
 
       verdict, confidence =
         if phishing > clean && phishing >= min_confidence
           [ "phishing", phishing ]
         elsif clean > phishing && clean >= min_confidence
           [ "clean", clean ]
-        else
-          [ "suspicious", [ phishing, clean ].max ]
+        elsif (risk = [ phishing, suspicious ].max).positive?
+          [ "suspicious", risk ]
+        elsif weak_risk.any?
+          [ "suspicious", mean_confidence(weak_risk) ]
         end
+
+      unless verdict
+        return unknown(context.merge(service_results: service_results), "No service reported a decisive answer")
+      end
 
       outcome(verdict, confidence.round(2), context.merge(
         service_results: service_results,
         services_checked: results.size,
         phishing_score: phishing.round(2),
+        suspicious_score: suspicious.round(2),
         clean_score: clean.round(2)
       ))
+    end
+
+    def confident?(result)
+      result[:confidence] && result[:confidence] >= min_confidence
+    end
+
+    def mean_confidence(results)
+      total_weight = results.sum { |result| weight(result[:service]) }
+      results.sum { |result| result[:confidence].to_f * weight(result[:service]) } / total_weight
     end
 
     def side_score(results, verdict)

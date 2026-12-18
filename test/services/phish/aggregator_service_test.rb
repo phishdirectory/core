@@ -99,12 +99,41 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
 
   test "results below the confidence threshold do not decide the verdict" do
     result = aggregator(
-      verdict_from("virustotal", "phishing", 0.1),
-      verdict_from("walshy", "clean", 0.1)
+      verdict_from("virustotal", "clean", 0.1),
+      verdict_from("walshy", "clean", 0.2)
     ).check(Phish::Domain, "noisy.com")
 
     assert_equal "unknown", result[:verdict]
     assert_match(/confidence threshold/, result[:details][:reason])
+  end
+
+  test "a weak phishing answer that nothing outweighs makes the record suspicious" do
+    result = aggregator(
+      verdict_from("virustotal", "phishing", 0.1),
+      verdict_from("walshy", "clean", 0.1)
+    ).check(Phish::Domain, "noisy.com")
+
+    assert_equal "suspicious", result[:verdict]
+    assert_equal 0.1, result[:confidence]
+  end
+
+  test "a confident clean answer outweighs a weak phishing answer" do
+    result = aggregator(
+      verdict_from("virustotal", "phishing", 0.2),
+      verdict_from("walshy", "clean", 0.9)
+    ).check(Phish::Domain, "fine.com")
+
+    assert_equal "clean", result[:verdict]
+  end
+
+  test "a suspicious answer gives the suspicious verdict its confidence" do
+    result = aggregator(
+      verdict_from("virustotal", "suspicious", 0.6),
+      verdict_from("walshy", "clean", 0.2)
+    ).check(Phish::Domain, "odd.com")
+
+    assert_equal "suspicious", result[:verdict]
+    assert_equal 0.6, result[:confidence]
   end
 
   # ===========================================
@@ -331,6 +360,34 @@ class Phish::AggregatorServiceTest < ActiveSupport::TestCase
     assert_equal "phishing", result[:verdict]
     assert_equal "bad@example.com", result[:details][:email]
     assert_equal true, result[:details][:attributes][:disposable]
+  end
+
+  class FakeSingleVendor
+    def initialize(verdict, confidence)
+      @answer = { service: "ipqualityscore", verdict: verdict, confidence: confidence, details: {} }
+    end
+
+    def service_name = "ipqualityscore"
+    def check_email(_value) = @answer
+    def check_phone(_value) = @answer
+  end
+
+  # Emails and phone numbers have one vendor, so its weak warnings are all
+  # there is to go on.
+  [ [ Phish::Email, "someone@example.com" ], [ Phish::PhoneNumber, "+15555550123" ] ].each do |model, value|
+    test "a lone weak #{model.kind} warning is suspicious at the vendor's confidence" do
+      { [ "suspicious", 0.0 ] => 0.0, [ "phishing", 0.2 ] => 0.2, [ "suspicious", 0.5 ] => 0.5 }.each do |(verdict, confidence), expected|
+        result = aggregator(FakeSingleVendor.new(verdict, confidence)).check(model, value)
+
+        assert_equal "suspicious", result[:verdict], "#{verdict} at #{confidence}"
+        assert_equal expected, result[:confidence], "#{verdict} at #{confidence}"
+      end
+    end
+
+    test "a lone confident #{model.kind} answer decides" do
+      assert_equal "phishing", aggregator(FakeSingleVendor.new("phishing", 0.8)).check(model, value)[:verdict]
+      assert_equal "clean", aggregator(FakeSingleVendor.new("clean", 0.9)).check(model, value)[:verdict]
+    end
   end
 
   test "a vendor that does not understand a kind is not asked about it" do
