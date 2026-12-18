@@ -62,6 +62,7 @@ Domains, URLs, emails and phone numbers are all "kinds", and every kind works th
 5. `Phish::Scoring` turns the answers into one verdict: authoritative sources (Fish Fish, Sinking Yachts) first, then the weighted vote
 6. `record.record_check!` stores the `Verdict`. An `unknown` result never replaces a real verdict
 7. Rate-limited vendors get a `PhishServiceRetryJob`, which calls `record.recheck!(service)`
+   A vendor that answers with a pending scan (Cloudflare Radar) gets a `PhishScanCollectJob`, which calls `record.recheck!(service, scan_id:)` a few minutes later
 8. A phishing outcome calls `record.after_phishing_verdict` (webhooks, auto-reporting)
 
 **Kinds** (`app/models/concerns/phish/observable.rb`):
@@ -194,6 +195,16 @@ urldna:
   api_key: <key>
 hybrid_analysis:
   api_key: <key>
+
+# Optional - Cloudflare Radar. One custom token serves the URL scanner and the
+# domain ranking, so it needs "Account > URL Scanner: Edit" and
+# "Account > Radar: Read". The scanner needs both keys.
+# These credentials are per environment: set them with
+# `bin/rails credentials:edit --environment <env>`. The per-environment file
+# replaces config/credentials.yml.enc, it does not merge with it.
+cloudflare:
+  api_token: <token>
+  account_id: <account id>
 
 # Optional - scoring weights (see credentials for values)
 scoring:
