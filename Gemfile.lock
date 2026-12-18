@@ -150,9 +150,10 @@ GEM
       dotenv (= 3.2.0)
       railties (>= 6.1)
     drb (2.2.3)
-    encoded_ids (1.1.0)
-      hashid-rails (~> 1.0)
-      rails (>= 6.1)
+    encoded_ids (2.0.0)
+      activerecord (>= 7.2)
+      activesupport (>= 7.2)
+      hashids (~> 1.0)
     erb (6.0.7)
     erubi (1.13.1)
     et-orbi (1.4.2)
@@ -202,9 +203,6 @@ GEM
     globalid (1.4.0)
       activesupport (>= 6.1)
     hashdiff (1.2.1)
-    hashid-rails (1.4.1)
-      activerecord (>= 4.0)
-      hashids (~> 1.0)
     hashids (1.0.6)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
@@ -594,7 +592,7 @@ DEPENDENCIES
   discard
   doorkeeper
   dotenv-rails
-  encoded_ids (~> 1.1)
+  encoded_ids (~> 2.0)
   faraday
   faraday-retry
   ferrum
