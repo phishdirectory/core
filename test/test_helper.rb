@@ -28,6 +28,13 @@ require "rails/test_help"
 require "webmock/minitest"
 require "minitest/mock"
 
+# Every hostname resolves to one public address, so webhook delivery and page
+# fetches in tests do not depend on DNS. Tests of the policy set their own.
+PUBLIC_TEST_RESOLVER = Struct.new(:addresses) do
+  def getaddresses(_host) = addresses
+end.new([ "93.184.216.34" ])
+WebhookAddressPolicy.resolver = PUBLIC_TEST_RESOLVER
+
 module ActiveSupport
   class TestCase
     # Run tests in parallel with specified workers
