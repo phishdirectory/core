@@ -10,6 +10,8 @@
   <p class="mb-4 font-light">
     phish.directory Core acts as a SAML 2.0 Identity Provider (IdP). This allows integrated applications
     (Service Providers) to authenticate users through Core using SAML assertions.
+    The flow starts at your application (SP-initiated). The IdP is behind a feature flag. When
+    the flag is off, every SAML endpoint answers <code>503</code>.
   </p>
 
   <h2 class="text-xl font-medium mt-10 mb-3">IdP metadata</h2>
@@ -35,11 +37,7 @@
           <td class="font-mono">https://phish.directory/saml/metadata</td>
         </tr>
         <tr>
-          <td>SSO URL (Redirect)</td>
-          <td class="font-mono">https://phish.directory/saml/auth</td>
-        </tr>
-        <tr>
-          <td>SSO URL (POST)</td>
+          <td>SSO URL (Redirect and POST)</td>
           <td class="font-mono">https://phish.directory/saml/auth</td>
         </tr>
         <tr>
@@ -47,7 +45,7 @@
           <td class="font-mono">https://phish.directory/saml/logout</td>
         </tr>
         <tr>
-          <td>Signing Algorithm</td>
+          <td>Signing algorithm</td>
           <td>SHA-256</td>
         </tr>
       </tbody>
@@ -56,7 +54,7 @@
 
   <h2 class="text-xl font-medium mt-10 mb-3">Name ID formats</h2>
   <p class="mb-4 font-light">
-    We support the following Name ID formats:
+    Each Service Provider has one Name ID format. The default is email address.
   </p>
   <div class="overflow-x-auto mb-8">
     <table class="data-table">
@@ -68,16 +66,20 @@
       </thead>
       <tbody class="text-sm">
         <tr>
-          <td>Email Address (default)</td>
-          <td>User's email (e.g., user@example.com)</td>
+          <td>Email address (default)</td>
+          <td>The email address of the user</td>
+        </tr>
+        <tr>
+          <td>Unspecified</td>
+          <td>The email address of the user</td>
         </tr>
         <tr>
           <td>Persistent</td>
-          <td>User's pd_id (e.g., PDU1a2b3c4d)</td>
+          <td>User's pd_id (e.g., PDU1A2B3C4D)</td>
         </tr>
         <tr>
           <td>Transient</td>
-          <td>Random UUID per session</td>
+          <td>A new random UUID for each assertion</td>
         </tr>
       </tbody>
     </table>
@@ -85,7 +87,10 @@
 
   <h2 class="text-xl font-medium mt-10 mb-3">SAML attributes</h2>
   <p class="mb-4 font-light">
-    The following attributes are included in SAML assertions:
+    Every assertion has these attributes. We can add more for your Service Provider. You
+    choose a name for each one, and we fill it from one of these user fields: id, email,
+    email_verified, pd_id, public_id, username, first_name, last_name, full_name,
+    access_level, staff and pd_dev.
   </p>
   <div class="overflow-x-auto mb-8">
     <table class="data-table">
@@ -102,7 +107,7 @@
         </tr>
         <tr>
           <td class="font-mono">pd_id</td>
-          <td>User's phish.directory ID</td>
+          <td>The pd_id of the user</td>
         </tr>
         <tr>
           <td class="font-mono">name</td>
@@ -127,7 +132,7 @@
   <ol class="space-y-3 mb-6 font-light">
     <li class="flex items-start gap-3">
       <span class="text-ink font-medium">1.</span>
-      <span>Contact phish.directory administrators to register your Service Provider</span>
+      <span>Write to <%= SiteIdentity::SUPPORT_EMAIL %> to register your Service Provider. Administrators do this in the admin area.</span>
     </li>
     <li class="flex items-start gap-3">
       <span class="text-ink font-medium">2.</span>
@@ -136,7 +141,7 @@
           <li class="flex items-start gap-3"><span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span><span>Entity ID (unique identifier for your SP)</span></li>
           <li class="flex items-start gap-3"><span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span><span>Assertion Consumer Service (ACS) URL</span></li>
           <li class="flex items-start gap-3"><span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span><span>Single Logout Service URL (optional)</span></li>
-          <li class="flex items-start gap-3"><span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span><span>X.509 certificate (if encryption is needed)</span></li>
+          <li class="flex items-start gap-3"><span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span><span>X.509 certificate (to encrypt assertions, or to check signed requests)</span></li>
         </ul>
       </span>
     </li>
@@ -194,20 +199,20 @@
   <h2 class="text-xl font-medium mt-10 mb-3">Security considerations</h2>
   <ul class="space-y-2 mb-6 font-light">
     <li class="flex items-start gap-3">
-      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
-      <span>All assertions are digitally signed with SHA-256</span>
+      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+      <span>Assertions are signed with SHA-256 unless the setting is off for your Service Provider. The default is on.</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
-      <span>Optional assertion encryption for sensitive environments</span>
+      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+      <span>Assertion encryption is optional. It needs the certificate of your Service Provider.</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
+      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
       <span>Assertions expire after 1 hour</span>
     </li>
     <li class="flex items-start gap-3">
-      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
-      <span>Authentication events are logged for audit purposes</span>
+      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+      <span>We log each sign-in through SAML for audit</span>
     </li>
   </ul>
 </div>

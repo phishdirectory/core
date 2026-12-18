@@ -1,0 +1,320 @@
+<% content_for :title, "Webhooks" %>
+
+<div>
+  <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">Webhooks</h1>
+  <p class="text-lg text-secondary mb-8 font-light">
+    Get an HTTP request at your server when a verdict or a user changes.
+  </p>
+
+  <div class="panel p-4 mb-8">
+    <div class="font-medium mb-1">Base URL</div>
+    <code class="text-ink font-medium">https://phish.directory/api</code>
+  </div>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Access</h2>
+
+  <p class="text-secondary mb-8">
+    The webhook endpoints need a service key. A user API key
+    (<code class="text-ink font-medium">pdat_*</code>) gets
+    <code class="text-ink font-medium">401 Unauthorized</code>. Send the key in the
+    <code class="text-ink font-medium">Authorization</code> header, as described in
+    <%= link_to "Authentication", docs_page_path(page: 'authentication'), class: "link" %>.
+    Write to <%= mail_to SiteIdentity::SUPPORT_EMAIL, class: "link" %> to get a service key.
+    A webhook belongs to the service that made it. A service cannot see or delete the
+    webhooks of another service.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Endpoints</h2>
+
+  <div class="space-y-4 mb-8">
+    <div class="panel p-5">
+      <div class="flex items-center gap-3 mb-3">
+        <%= http_method_badge("GET") %>
+        <code class="font-mono">/v1/webhooks</code>
+      </div>
+      <p class="text-secondary text-sm mb-4">List the webhooks of your service, newest first.</p>
+
+      <div class="label-mono mb-2">Example response</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
+<pre>{
+  "webhooks": [
+    {
+      "id": "swh_4k8xJm2pN9qW",
+      "url": "https://example.com/hooks/phish",
+      "events": ["domain.verdict", "url.verdict"],
+      "active": true,
+      "created_at": "2026-01-15T10:30:00Z"
+    }
+  ],
+  "count": 1
+}</pre>
+      </div>
+    </div>
+
+    <div class="panel p-5">
+      <div class="flex items-center gap-3 mb-3">
+        <%= http_method_badge("POST") %>
+        <code class="font-mono">/v1/webhooks</code>
+      </div>
+      <p class="text-secondary text-sm mb-4">Register a webhook.</p>
+
+      <div class="label-mono mb-2">Parameters</div>
+      <table class="data-table">
+        <tr>
+          <td><code class="text-ink font-medium">url</code></td>
+          <td>string</td>
+          <td><span class="text-ribbon text-xs">required</span></td>
+          <td>An <code class="text-ink font-medium">http</code> or <code class="text-ink font-medium">https</code> address on the public internet.</td>
+        </tr>
+        <tr>
+          <td><code class="text-ink font-medium">events</code></td>
+          <td>array</td>
+          <td><span class="text-secondary text-xs">optional</span></td>
+          <td>The events to receive. Defaults to every event. Ask only for the events that you need: see the note on user events below.</td>
+        </tr>
+      </table>
+
+      <div class="label-mono mb-2">Example request</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-4">
+<pre>{
+  "url": "https://example.com/hooks/phish",
+  "events": ["domain.verdict", "url.verdict"]
+}</pre>
+      </div>
+
+      <div class="label-mono mb-2">Example response (201 Created)</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-4">
+<pre>{
+  "webhook": {
+    "id": "swh_4k8xJm2pN9qW",
+    "url": "https://example.com/hooks/phish",
+    "events": ["domain.verdict", "url.verdict"],
+    "active": true,
+    "created_at": "2026-01-15T10:30:00Z"
+  },
+  "secret": "9f2c...64 hex characters...e81a"
+}</pre>
+      </div>
+
+      <p class="text-secondary text-sm">
+        The <code class="text-ink font-medium">secret</code> appears in this response only.
+        Store it now. You need it to verify signatures.
+      </p>
+    </div>
+
+    <div class="panel p-5">
+      <div class="flex items-center gap-3 mb-3">
+        <%= http_method_badge("DELETE") %>
+        <code class="font-mono">/v1/webhooks/:id</code>
+      </div>
+      <p class="text-secondary text-sm mb-4">
+        Delete a webhook. Use the <code class="text-ink font-medium">swh_</code> id from
+        the other responses. The webhook stops receiving events.
+      </p>
+
+      <div class="label-mono mb-2">Example response</div>
+      <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
+<pre>{ "success": true }</pre>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Registration errors</h2>
+
+  <table class="data-table mb-4">
+    <tr>
+      <td><code class="text-ink font-medium">400 Bad Request</code></td>
+      <td>The key is valid, but the request has no <code class="text-ink font-medium">User-Agent</code> header.</td>
+    </tr>
+    <tr>
+      <td><code class="text-ink font-medium">401 Unauthorized</code></td>
+      <td>The key is missing, invalid, or not a service key.</td>
+    </tr>
+    <tr>
+      <td><code class="text-ink font-medium">404 Not Found</code></td>
+      <td>On delete: no webhook with this id belongs to your service.</td>
+    </tr>
+    <tr>
+      <td><code class="text-ink font-medium">422 Unprocessable Entity</code></td>
+      <td>The body has <code class="text-ink font-medium">error: "Validation failed"</code> and a <code class="text-ink font-medium">details</code> array.</td>
+    </tr>
+  </table>
+
+  <p class="text-secondary mb-4">A create request fails validation in these cases:</p>
+
+  <ul class="space-y-2 mb-8 font-light">
+    <% [
+      "The URL is empty or is not an http or https address.",
+      "The URL is already registered.",
+      "The URL points to an internal address, such as localhost, a private IP range or a name that ends in .local or .internal.",
+      "The events array names an event that does not exist."
+    ].each do |item| %>
+      <li class="flex items-start gap-3">
+        <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+        <span><%= item %></span>
+      </li>
+    <% end %>
+  </ul>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Events</h2>
+
+  <p class="text-secondary mb-4">
+    A webhook receives only the events it subscribes to.
+  </p>
+
+  <table class="data-table mb-8">
+    <thead>
+      <tr>
+        <th>Event</th>
+        <th>Sent when</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code class="text-ink font-medium">domain.verdict</code></td>
+        <td>A domain check ends with a phishing verdict. Each new check of the same domain can send it again.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">url.verdict</code></td>
+        <td>A URL check ends with a phishing verdict. Each new check of the same URL can send it again.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">user.created</code></td>
+        <td>A service creates a user through the Identity API.</td>
+      </tr>
+      <tr>
+        <td><code class="text-ink font-medium">user.role_changed</code></td>
+        <td>The access level of a user changes.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="panel p-4 mb-8">
+    <p class="text-sm">
+      <strong>User events go to every service.</strong> A webhook that subscribes to
+      <code class="text-ink font-medium">user.created</code> or
+      <code class="text-ink font-medium">user.role_changed</code> gets the event for every user,
+      also for users that another service created. <code class="text-ink font-medium">user.created</code>
+      includes the email address of the user. Subscribe to these events only when your service needs them.
+    </p>
+  </div>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Payloads</h2>
+
+  <p class="text-secondary mb-4">
+    The request body is the JSON object for the event. The timestamps are in ISO 8601 format.
+  </p>
+
+  <div class="label-mono mb-2"><code>domain.verdict</code></div>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>{
+  "domain": "evil.example",
+  "classification": "phishing",
+  "confidence": 0.93,
+  "checked_at": "2026-01-15T10:30:00Z"
+}</pre>
+  </div>
+
+  <div class="label-mono mb-2"><code>url.verdict</code></div>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>{
+  "url": "https://evil.example/login",
+  "domain": "evil.example",
+  "classification": "phishing",
+  "confidence": 0.93,
+  "checked_at": "2026-01-15T10:30:00Z"
+}</pre>
+  </div>
+
+  <div class="label-mono mb-2"><code>user.created</code></div>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+<pre>{
+  "pd_id": "PDU1A2B3C4D",
+  "email": "user@example.com",
+  "created_at": "2026-01-15T10:30:00Z"
+}</pre>
+  </div>
+
+  <div class="label-mono mb-2"><code>user.role_changed</code></div>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-8">
+<pre>{
+  "pd_id": "PDU1A2B3C4D",
+  "new_access_level": "admin",
+  "old_access_level": "user",
+  "changed_at": "2026-01-15T10:30:00Z"
+}</pre>
+  </div>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Delivery</h2>
+
+  <p class="text-secondary mb-4">
+    We send each event as a <code class="text-ink font-medium">POST</code> request with
+    <code class="text-ink font-medium">Content-Type: application/json</code>. These headers
+    come with it:
+  </p>
+
+  <table class="data-table mb-8">
+    <tr>
+      <td><code class="text-ink font-medium">X-Webhook-Event</code></td>
+      <td>The event name, for example <code class="text-ink font-medium">domain.verdict</code>.</td>
+    </tr>
+    <tr>
+      <td><code class="text-ink font-medium">X-Webhook-Delivery</code></td>
+      <td>The id of the delivery. A retry keeps the same id.</td>
+    </tr>
+    <tr>
+      <td><code class="text-ink font-medium">X-Webhook-Timestamp</code></td>
+      <td>The time of this attempt, in Unix seconds.</td>
+    </tr>
+    <tr>
+      <td><code class="text-ink font-medium">X-Webhook-Signature</code></td>
+      <td>The signature, as a hex string. See the next section.</td>
+    </tr>
+  </table>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Verify the signature</h2>
+
+  <p class="text-secondary mb-4">
+    The signature is an HMAC with SHA-256. The key is your webhook secret. The signed text
+    is the value of <code class="text-ink font-medium">X-Webhook-Timestamp</code>, a dot,
+    and the raw request body. Compute it on the raw body, before you parse the JSON.
+    Reject a request when the signatures differ, or when the timestamp is too old for your
+    tolerance. The timestamp is what makes a captured request useless later.
+  </p>
+
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-8">
+<pre>import crypto from "node:crypto";
+
+function verify(secret, rawBody, headers) {
+  const timestamp = headers["x-webhook-timestamp"];
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`${timestamp}.${rawBody}`)
+    .digest("hex");
+
+  const received = headers["x-webhook-signature"];
+  const fresh = Math.abs(Date.now() / 1000 - Number(timestamp)) &lt; 300;
+
+  return fresh
+    &amp;&amp; expected.length === received.length
+    &amp;&amp; crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(received));
+}</pre>
+  </div>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Responses and retries</h2>
+
+  <ul class="space-y-2 mb-8 font-light">
+    <% [
+      "Answer with a 2xx status to confirm the delivery. Any other status, a timeout or a connection error counts as a failure.",
+      "We wait 5 seconds to connect and 10 seconds for the response.",
+      "A failed delivery is tried again after 1, 2, 4 and 8 minutes. That is 5 attempts in total. After the fifth failure we stop.",
+      "We check the address again before each attempt. A name that now resolves to a private address is refused, and the delivery fails.",
+      "A retry keeps the same X-Webhook-Delivery id. Use it to match the attempts of one delivery."
+    ].each do |item| %>
+      <li class="flex items-start gap-3">
+        <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+        <span><%= item %></span>
+      </li>
+    <% end %>
+  </ul>
+</div>

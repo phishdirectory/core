@@ -1,163 +1,97 @@
-<% content_for :title, "Service Roles" %>
+<% content_for :title, "Service roles" %>
 
 <div>
   <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">Service roles</h1>
   <p class="text-lg text-secondary mb-8 font-light">
-    Fine-grained access control with per-service role assignments.
+    Give a user a different access level for one service.
   </p>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Overview</h2>
-  <p class="mb-4 font-light">
-    phish.directory uses a flexible role system where users can have different access levels for different services.
-    This allows precise control over what each user can do in each integrated application.
+  <p class="text-secondary mb-8">
+    Every user has one global access level. An admin can also store a role for one service.
+    Service roles are stored, but no part of phish.directory applies them yet. Every check,
+    the Identity API, OAuth and SAML use the global level.
   </p>
 
-  <h2 class="text-xl font-medium mt-10 mb-3">Role hierarchy</h2>
-  <p class="mb-4 font-light">
-    Roles are hierarchical: higher roles include all permissions of lower roles:
+  <h2 class="text-xl font-medium mt-10 mb-3">Access levels</h2>
+  <p class="text-secondary mb-4">
+    The levels form a ladder. A level is above all the levels before it in this list.
   </p>
 
-  <div class="mb-8">
-    <div class="space-y-3">
-      <div class="panel p-5 border-l-2 border-line-solid">
-        <div class="flex items-center gap-3 mb-2">
-          <%= render "shared/badge", label: "owner", tone: :accent %>
-          <span class="font-medium">Owner</span>
-        </div>
-        <p class="text-sm text-secondary">Full control over the service, including billing and deletion. Can manage all other roles.</p>
-      </div>
+  <table class="data-table mb-4">
+    <thead>
+      <tr>
+        <th>Level</th>
+        <th>Rank</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><%= render "shared/badge", label: "user", tone: :neutral %></td>
+        <td>Lowest. The default for a new user.</td>
+      </tr>
+      <tr>
+        <td><%= render "shared/badge", label: "trusted", tone: :info %></td>
+        <td>Above user</td>
+      </tr>
+      <tr>
+        <td><%= render "shared/badge", label: "admin", tone: :warning %></td>
+        <td>Above trusted</td>
+      </tr>
+      <tr>
+        <td><%= render "shared/badge", label: "superadmin", tone: :danger %></td>
+        <td>Above admin</td>
+      </tr>
+      <tr>
+        <td><%= render "shared/badge", label: "owner", tone: :accent %></td>
+        <td>Highest</td>
+      </tr>
+    </tbody>
+  </table>
 
-      <div class="panel p-5 border-l-2 border-ribbon">
-        <div class="flex items-center gap-3 mb-2">
-          <%= render "shared/badge", label: "superadmin", tone: :danger %>
-          <span class="font-medium">Super Admin</span>
-        </div>
-        <p class="text-sm text-secondary">Full administrative access. Can manage admins and all settings except billing.</p>
-      </div>
-
-      <div class="panel p-5 border-l-2 border-line-solid">
-        <div class="flex items-center gap-3 mb-2">
-          <%= render "shared/badge", label: "admin", tone: :warning %>
-          <span class="font-medium">Admin</span>
-        </div>
-        <p class="text-sm text-secondary">Can manage users and content. Cannot promote users to admin or higher.</p>
-      </div>
-
-      <div class="panel p-5 border-l-2 border-line-solid">
-        <div class="flex items-center gap-3 mb-2">
-          <%= render "shared/badge", label: "trusted", tone: :info %>
-          <span class="font-medium">Trusted</span>
-        </div>
-        <p class="text-sm text-secondary">Elevated user with additional permissions. Can access trusted-only features.</p>
-      </div>
-
-      <div class="panel p-5 border-l-2 border-line">
-        <div class="flex items-center gap-3 mb-2">
-          <%= render "shared/badge", label: "user", tone: :neutral %>
-          <span class="font-medium">User</span>
-        </div>
-        <p class="text-sm text-secondary">Standard user access. Default role for new users.</p>
-      </div>
-    </div>
-  </div>
-
-  <h2 class="text-xl font-medium mt-10 mb-3">How roles work</h2>
-
-  <h3 class="text-lg font-medium mt-6 mb-3">Global vs service roles</h3>
-  <p class="mb-4 font-light">
-    Each user has two types of roles:
+  <p class="text-secondary mb-8">
+    An admin manages the users whose level is below the level of the admin. A superadmin or an
+    owner also manages users of the same level.
   </p>
-  <ul class="space-y-2 mb-6 font-light">
-    <li class="flex items-start gap-3">
-      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
-      <span><strong>Global access level</strong>: the user's default role across all services</span>
-    </li>
-    <li class="flex items-start gap-3">
-      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
-      <span><strong>Per-service roles</strong>: override roles for specific services</span>
-    </li>
-  </ul>
 
-  <h3 class="text-lg font-medium mt-6 mb-3">Role resolution</h3>
-  <p class="mb-4 font-light">
-    When checking a user's role for a service:
-  </p>
-  <ol class="space-y-2 mb-6 font-light">
+  <h2 class="text-xl font-medium mt-10 mb-3">How a level will be chosen</h2>
+  <p class="text-secondary mb-4">When service roles are applied, this is the rule:</p>
+  <ol class="space-y-2 mb-8 font-light">
     <li class="flex items-start gap-3">
       <span class="text-ink font-medium">1.</span>
-      <span>Check for a service-specific role assignment</span>
+      <span>If the user has a role for the service, that role is the level.</span>
     </li>
     <li class="flex items-start gap-3">
       <span class="text-ink font-medium">2.</span>
-      <span>If none exists, fall back to the user's global access level</span>
+      <span>If not, the global access level of the user is the level.</span>
     </li>
   </ol>
 
-  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-8">
-<pre><span class="text-secondary"># Example: User has global "user" role but "admin" for Service A</span>
+  <h2 class="text-xl font-medium mt-10 mb-3">Where you can read it</h2>
+  <ul class="space-y-2 mb-8 font-light">
+    <% [
+      ["Identity API", "returns the global access_level of a user. See the Identity API page."],
+      ["OAuth", "the UserInfo endpoint returns the global access_level with the admin scope."],
+      ["SAML", "you can add an access_level attribute to the assertion. It carries the global level."]
+    ].each do |label, detail| %>
+      <li class="flex items-start gap-3">
+        <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+        <span><strong><%= label %></strong>: <%= detail %></span>
+      </li>
+    <% end %>
+  </ul>
 
-user.access_level           <span class="text-secondary"># => "user"</span>
-user.role_for_service(a)    <span class="text-secondary"># => "admin" (service-specific)</span>
-user.role_for_service(b)    <span class="text-secondary"># => "user"  (falls back to global)</span></pre>
-  </div>
-
-  <h2 class="text-xl font-medium mt-10 mb-3">Role checks in code</h2>
-  <p class="mb-4 font-light">
-    Services can check roles using the User model methods:
-  </p>
-
-  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-8">
-<pre><span class="text-secondary"># Check if user has admin access for a service</span>
-user.admin_for_service?(service)
-
-<span class="text-secondary"># Get the user's role for a service</span>
-user.role_for_service(service)
-
-<span class="text-secondary"># Check if user has at least "trusted" level</span>
-role = user.role_for_service(service)
-%w[trusted admin superadmin owner].include?(role)</pre>
-  </div>
-
-  <h2 class="text-xl font-medium mt-10 mb-3">SAML role attributes</h2>
-  <p class="mb-4 font-light">
-    When authenticating via SAML, role information can be included in the assertion:
-  </p>
-  <div class="overflow-x-auto mb-8">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Attribute</th>
-          <th>Value</th>
-        </tr>
-      </thead>
-      <tbody class="text-sm">
-        <tr>
-          <td class="font-mono">access_level</td>
-          <td>User's global access level</td>
-        </tr>
-        <tr>
-          <td class="font-mono">service_role</td>
-          <td>Role for the specific SAML SP (if configured)</td>
-        </tr>
-      </tbody>
-    </table>
+  <div class="bg-agent-yellow text-ink-solid p-4 mb-8">
+    <div class="font-medium mb-1">Service roles stay inside phish.directory</div>
+    <p class="text-sm">
+      The Identity API, OAuth and SAML do not return the service role today. If your service
+      needs it, write to <%= SiteIdentity::SUPPORT_EMAIL %>.
+    </p>
   </div>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Managing roles</h2>
-  <p class="mb-4 font-light">
-    Service roles are managed by phish.directory administrators through:
-  </p>
-  <ul class="space-y-2 mb-6 font-light">
-    <li class="flex items-start gap-3">
-      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
-      <span>Admin dashboard (UI)</span>
-    </li>
-    <li class="flex items-start gap-3">
-      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
-      <span>Identity API (programmatic)</span>
-    </li>
-  </ul>
-  <p class="mb-4 font-light">
-    Contact an administrator to request role changes for your service.
+  <p class="text-secondary mb-8">
+    Administrators give and remove service roles on the page of a user in the admin area. Each
+    role records who granted it and when. There is no API for it.
   </p>
 </div>

@@ -3,14 +3,16 @@
 <div>
   <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">Identity API</h1>
   <p class="text-lg text-secondary mb-8 font-light">
-    Service-to-service user management endpoints for integrated applications.
+    Manage users from your own service.
   </p>
 
   <div class="bg-agent-yellow text-ink-solid p-4 mb-8">
-    <div class="font-medium mb-1">Service Authentication Required</div>
+    <div class="font-medium mb-1">Service authentication required</div>
     <p class="text-sm">
-      These endpoints require service-level authentication using an X-Api-Key header.
-      Contact phish.directory administrators to obtain service credentials.
+      These endpoints need a service key. A user API key gets <code>401</code>. The endpoints
+      are behind a feature flag. When the flag is off, every request gets <code>503</code>
+      with the error "Identity API is not enabled". Write to
+      <%= SiteIdentity::SUPPORT_EMAIL %> to get a service key.
     </p>
   </div>
 
@@ -21,10 +23,13 @@
 
   <h2 class="text-xl font-medium mt-10 mb-3">Authentication</h2>
   <p class="mb-4 font-light">
-    All Identity API requests must include a service API key:
+    Send the service key as described in
+    <%= link_to "Authentication", docs_page_path(page: 'authentication'), class: "link" %>,
+    for example in a bearer header. Every request must also have a
+    <code>User-Agent</code> header.
   </p>
   <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
-    <span class="text-secondary">X-Api-Key:</span> <span>your_service_api_key</span>
+    <span class="text-secondary">Authorization:</span> <span>Bearer your_service_api_key</span>
   </div>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Endpoints</h2>
@@ -42,7 +47,7 @@
         <table class="data-table">
           <tr>
             <td class="font-mono">id</td>
-            <td>User's pd_id (PDU...) or public_id (usr_...)</td>
+            <td>The pd_id (PDU...), the public_id (usr_...) or the UUID of the user</td>
           </tr>
         </table>
       </div>
@@ -50,16 +55,22 @@
       <h4 class="text-sm font-medium mb-2">Response</h4>
       <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
 <pre>{
-  "id": "usr_4k8xJm2pN9qW",
-  "pd_id": "PDU1a2b3c4d",
+  "pd_id": "PDU1A2B3C4D",
+  "public_id": "usr_4k8xJm2pN9qW",
   "email": "user@example.com",
-  "email_verified": true,
   "first_name": "John",
   "last_name": "Doe",
+  "full_name": "John Doe",
   "username": "johndoe",
+  "status": "active",
   "access_level": "user",
-  "avatar_url": "https://phish.directory/u/PDU1a2b3c4d/avatar",
-  "created_at": "2024-01-15T10:30:00Z"
+  "staff": false,
+  "pd_dev": false,
+  "email_verified": true,
+  "has_password": true,
+  "locked_at": null,
+  "created_at": "2026-01-15T10:30:00Z",
+  "updated_at": "2026-01-15T10:30:00Z"
 }</pre>
       </div>
     </div>
@@ -71,7 +82,7 @@
       <code>/users/by_email</code>
     </div>
     <div class="p-5">
-      <p class="mb-4 font-light">Find a user by email address.</p>
+      <p class="mb-4 font-light">Find a user by email address. The response has the same fields as the user response above. Without the parameter, the response is <code>400</code>.</p>
 
       <h4 class="text-sm font-medium mb-2">Query Parameters</h4>
       <div class="overflow-x-auto mb-4">
@@ -104,8 +115,8 @@
   "email": "newuser@example.com",
   "first_name": "Jane",
   "last_name": "Smith",
-  "username": "janesmith",
-  "password": "SecurePassword123!"
+  "password": "SecurePassword123!",
+  "password_confirmation": "SecurePassword123!"
 }</pre>
       </div>
 
@@ -115,36 +126,43 @@
           <tr>
             <td class="font-mono">email</td>
             <td>required</td>
-            <td>User's email address</td>
+            <td>The email address of the user. It must not belong to another user.</td>
           </tr>
           <tr>
             <td class="font-mono">first_name</td>
-            <td>optional</td>
-            <td>User's first name</td>
+            <td>required</td>
+            <td>The first name of the user</td>
           </tr>
           <tr>
             <td class="font-mono">last_name</td>
-            <td>optional</td>
-            <td>User's last name</td>
-          </tr>
-          <tr>
-            <td class="font-mono">username</td>
-            <td>optional</td>
-            <td>Unique username</td>
+            <td>required</td>
+            <td>The last name of the user</td>
           </tr>
           <tr>
             <td class="font-mono">password</td>
             <td>optional</td>
-            <td>Password (if not set, user can only use magic links)</td>
+            <td>At least 8 characters, with an uppercase letter, a lowercase letter, a number and a special character. Without it, the user can sign in with magic links only.</td>
+          </tr>
+          <tr>
+            <td class="font-mono">password_confirmation</td>
+            <td>optional</td>
+            <td>Must match the password, when you send it.</td>
+          </tr>
+          <tr>
+            <td class="font-mono">skip_confirmation</td>
+            <td>optional</td>
+            <td>When present, the email address counts as verified.</td>
           </tr>
         </table>
       </div>
 
+      <p class="text-sm text-secondary mb-4">A new user triggers the <code>user.created</code> <%= link_to "webhook", docs_page_path(page: 'webhooks'), class: "link" %> event.</p>
+
       <h4 class="text-sm font-medium mb-2">Response (201 Created)</h4>
       <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
 <pre>{
-  "id": "usr_7x9yKm4pR2sT",
   "pd_id": "PDU2b3c4d5e",
+  "public_id": "usr_7x9yKm4pR2sT",
   "email": "newuser@example.com",
   ...
 }</pre>
@@ -158,18 +176,17 @@
       <code>/users/:id</code>
     </div>
     <div class="p-5">
-      <p class="mb-4 font-light">Update an existing user's information.</p>
+      <p class="mb-4 font-light">Update the name of a user. The route also accepts <code>PATCH</code>.</p>
 
       <h4 class="text-sm font-medium mb-2">Request Body</h4>
       <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-4">
 <pre>{
   "first_name": "Jane",
-  "last_name": "Doe",
-  "username": "janedoe"
+  "last_name": "Doe"
 }</pre>
       </div>
 
-      <p class="text-sm text-secondary mb-4">Only include fields you want to update.</p>
+      <p class="text-sm text-secondary mb-4">Only <code>first_name</code> and <code>last_name</code> can change. Send only the fields you want to update. The response is the user, in the same shape as above.</p>
     </div>
   </div>
 
@@ -179,7 +196,7 @@
       <code>/authenticate</code>
     </div>
     <div class="p-5">
-      <p class="mb-4 font-light">Verify a user's credentials (email + password).</p>
+      <p class="mb-4 font-light">Verify the email address and the password of a user. Both are required. Without one, the response is <code>400</code>.</p>
 
       <h4 class="text-sm font-medium mb-2">Request Body</h4>
       <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-4">
@@ -193,20 +210,18 @@
       <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-4">
 <pre>{
   "authenticated": true,
-  "user": {
-    "id": "usr_4k8xJm2pN9qW",
-    "pd_id": "PDU1a2b3c4d",
-    "email": "user@example.com",
-    ...
-  }
+  "pd_id": "PDU1A2B3C4D",
+  "public_id": "usr_4k8xJm2pN9qW",
+  "email": "user@example.com",
+  "access_level": "user"
 }</pre>
       </div>
 
-      <h4 class="text-sm font-medium mb-2">Failure Response (401)</h4>
+      <h4 class="text-sm font-medium mb-2">Failure response (401)</h4>
+      <p class="text-sm text-secondary mb-2">Every failure looks the same: no such user, no password set, wrong password, and an account that is not active. The response does not say which one it was.</p>
       <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]">
 <pre>{
-  "authenticated": false,
-  "error": "Invalid credentials"
+  "authenticated": false
 }</pre>
       </div>
     </div>
@@ -224,11 +239,11 @@
       <tbody class="text-sm">
         <tr>
           <td>401 Unauthorized</td>
-          <td>Invalid or missing service API key</td>
+          <td>The key is missing or invalid, or it is not a service key</td>
         </tr>
         <tr>
-          <td>403 Forbidden</td>
-          <td>Identity API is not enabled</td>
+          <td>400 Bad Request</td>
+          <td>A required parameter is missing, or the <code>User-Agent</code> header is missing</td>
         </tr>
         <tr>
           <td>404 Not Found</td>
@@ -236,7 +251,11 @@
         </tr>
         <tr>
           <td>422 Unprocessable Entity</td>
-          <td>Validation error (details in response body)</td>
+          <td>Validation error. The <code>error</code> field has the messages.</td>
+        </tr>
+        <tr>
+          <td>503 Service Unavailable</td>
+          <td>The Identity API is not enabled</td>
         </tr>
       </tbody>
     </table>

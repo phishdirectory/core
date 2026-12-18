@@ -3,29 +3,34 @@
 <div>
   <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">OAuth 2.0</h1>
   <p class="text-lg text-secondary mb-8 font-light">
-    Integrate with phish.directory using OAuth 2.0 authorization flows.
+    Let a user sign in to your application with their phish.directory account.
   </p>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Overview</h2>
-  <p class="mb-4 font-light">
-    phish.directory supports OAuth 2.0 for secure third-party integrations. Applications can request
-    authorization to access user data on behalf of users.
+  <p class="text-secondary mb-8">
+    phish.directory is an OAuth 2.0 provider. Your application sends the user to us, the user
+    approves, and your application gets an access token. The token can read the profile of the
+    user from the UserInfo endpoint.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Register an application</h2>
+  <p class="text-secondary mb-8">
+    We register OAuth applications for you. There is no self-service form. Write to
+    <%= SiteIdentity::SUPPORT_EMAIL %> with the name of your application and its redirect URLs.
+    Redirect URLs must use HTTPS. We give you a client ID and a client secret.
   </p>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Supported grant types</h2>
-  <ul class="space-y-2 mb-6 font-light">
-    <li class="flex items-start gap-3">
-      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
-      <span><strong>Authorization Code</strong>: for server-side applications</span>
-    </li>
-    <li class="flex items-start gap-3">
-      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
-      <span><strong>Authorization Code with PKCE</strong>: for single-page and mobile apps</span>
-    </li>
-    <li class="flex items-start gap-3">
-      <span class="inline-block w-2.5 h-2.5 bg-pink mt-1 shrink-0" aria-hidden="true"></span>
-      <span><strong>Client Credentials</strong>: for service-to-service authentication</span>
-    </li>
+  <ul class="space-y-2 mb-8 font-light">
+    <% [
+      ["Authorization code", "for an application that acts for a user"],
+      ["Client credentials", "for an application that acts for itself. The token has no user, so it cannot call the UserInfo endpoint."]
+    ].each do |label, detail| %>
+      <li class="flex items-start gap-3">
+        <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+        <span><strong><%= label %></strong>: <%= detail %></span>
+      </li>
+    <% end %>
   </ul>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Endpoints</h2>
@@ -47,7 +52,7 @@
           <td class="font-mono">https://phish.directory/oauth/token</td>
         </tr>
         <tr>
-          <td>Token Revocation</td>
+          <td>Token revocation</td>
           <td class="font-mono">https://phish.directory/oauth/revoke</td>
         </tr>
         <tr>
@@ -59,29 +64,30 @@
   </div>
 
   <h2 class="text-xl font-medium mt-10 mb-3">Scopes</h2>
-  <p class="mb-4 font-light">
-    Available OAuth scopes:
+  <p class="text-secondary mb-4">
+    A request that names any other scope is refused. When you name no scope, you get
+    <code class="text-ink font-medium">read</code>.
   </p>
   <div class="overflow-x-auto mb-8">
     <table class="data-table">
       <thead>
         <tr>
           <th>Scope</th>
-          <th>Description</th>
+          <th>UserInfo claims</th>
         </tr>
       </thead>
       <tbody class="text-sm">
         <tr>
-          <td class="font-mono">openid</td>
-          <td>Required for OpenID Connect</td>
+          <td class="font-mono">read</td>
+          <td>The profile claims and the email claims. This is the default.</td>
         </tr>
         <tr>
-          <td class="font-mono">profile</td>
-          <td>User's name and profile information</td>
+          <td class="font-mono">write</td>
+          <td>No claims of its own.</td>
         </tr>
         <tr>
-          <td class="font-mono">email</td>
-          <td>User's email address and verification status</td>
+          <td class="font-mono">admin</td>
+          <td>The access claims, as well as the claims of the scopes in the same token.</td>
         </tr>
       </tbody>
     </table>
@@ -89,71 +95,82 @@
 
   <h2 class="text-xl font-medium mt-10 mb-3">Authorization code flow</h2>
 
-  <h3 class="text-lg font-medium mt-6 mb-3">Step 1: redirect to authorization</h3>
+  <h3 class="text-lg font-medium mt-6 mb-3">Step 1: send the user to us</h3>
   <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
-    <div>
-      GET https://phish.directory/oauth/authorize<br>
-      <span class="pl-4">?client_id=YOUR_CLIENT_ID</span><br>
-      <span class="pl-4">&redirect_uri=https://yourapp.com/callback</span><br>
-      <span class="pl-4">&response_type=code</span><br>
-      <span class="pl-4">&scope=openid+profile+email</span><br>
-      <span class="pl-4">&state=RANDOM_STATE</span>
-    </div>
+<pre>GET https://phish.directory/oauth/authorize
+  ?client_id=YOUR_CLIENT_ID
+  &amp;redirect_uri=https://yourapp.com/callback
+  &amp;response_type=code
+  &amp;scope=read
+  &amp;state=RANDOM_STATE</pre>
   </div>
+  <p class="text-secondary mb-6">
+    The user signs in if needed and approves. We send the user back to your redirect URL with a
+    <code class="text-ink font-medium">code</code>. The code expires after 10 minutes.
+  </p>
 
-  <h3 class="text-lg font-medium mt-6 mb-3">Step 2: exchange code for token</h3>
+  <h3 class="text-lg font-medium mt-6 mb-3">Step 2: exchange the code for a token</h3>
   <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
 <pre>POST https://phish.directory/oauth/token
 Content-Type: application/x-www-form-urlencoded
 
 grant_type=authorization_code
-&code=AUTHORIZATION_CODE
-&redirect_uri=https://yourapp.com/callback
-&client_id=YOUR_CLIENT_ID
-&client_secret=YOUR_CLIENT_SECRET</pre>
+&amp;code=AUTHORIZATION_CODE
+&amp;redirect_uri=https://yourapp.com/callback
+&amp;client_id=YOUR_CLIENT_ID
+&amp;client_secret=YOUR_CLIENT_SECRET</pre>
   </div>
 
   <h3 class="text-lg font-medium mt-6 mb-3">Token response</h3>
+  <p class="text-secondary mb-4">
+    The access token expires after 2 hours. Use the refresh token to get a new one.
+  </p>
   <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
 <pre>{
-  "access_token": "eyJhbGciOiJSUzI1NiIs...",
+  "access_token": "...",
   "token_type": "Bearer",
   "expires_in": 7200,
-  "refresh_token": "abc123...",
-  "scope": "openid profile email"
+  "refresh_token": "...",
+  "scope": "read",
+  "created_at": 1768473000
 }</pre>
   </div>
 
   <h2 class="text-xl font-medium mt-10 mb-3">UserInfo endpoint</h2>
-  <p class="mb-4 font-light">
-    After obtaining an access token, retrieve user information:
+  <p class="text-secondary mb-4">
+    Send the access token as a bearer token:
   </p>
   <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
-    <div>
-      curl https://phish.directory/oauth/userinfo \<br>
-      <span class="pl-4">-H "Authorization: Bearer ACCESS_TOKEN"</span>
-    </div>
+<pre>curl https://phish.directory/oauth/userinfo \
+  -H "Authorization: Bearer ACCESS_TOKEN"</pre>
   </div>
 
-  <h3 class="text-lg font-medium mt-6 mb-3">Response</h3>
-  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-6">
+  <h3 class="text-lg font-medium mt-6 mb-3">Response for the read scope</h3>
+  <div class="bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)] mb-4">
 <pre>{
-  "sub": "PDU1a2b3c4d",
-  "email": "user@example.com",
-  "email_verified": true,
+  "sub": "PDU1A2B3C4D",
   "name": "John Doe",
   "given_name": "John",
   "family_name": "Doe",
   "preferred_username": "johndoe",
-  "picture": "https://phish.directory/u/PDU1a2b3c4d/avatar"
+  "picture": "https://phish.directory/u/PDU1A2B3C4D/avatar",
+  "updated_at": 1768473000,
+  "email": "user@example.com",
+  "email_verified": true
 }</pre>
   </div>
-
-  <div class="bg-agent-yellow text-ink-solid p-4 mb-8">
-    <div class="font-medium mb-1">Note</div>
-    <p class="text-sm">
-      OAuth application registration is currently managed by phish.directory administrators.
-      Contact us if you need to integrate with OAuth.
-    </p>
-  </div>
+  <p class="text-secondary mb-4">
+    <code class="text-ink font-medium">sub</code> is the <code class="text-ink font-medium">pd_id</code>
+    of the user. <code class="text-ink font-medium">picture</code> is
+    <code class="text-ink font-medium">null</code> when the user has no profile photo.
+    <code class="text-ink font-medium">updated_at</code> is in Unix seconds.
+  </p>
+  <p class="text-secondary mb-8">
+    With the <code class="text-ink font-medium">admin</code> scope, the response also has
+    <code class="text-ink font-medium">admin</code>, <code class="text-ink font-medium">superadmin</code>,
+    <code class="text-ink font-medium">owner</code>, <code class="text-ink font-medium">staff</code>,
+    <code class="text-ink font-medium">pd_dev</code> and
+    <code class="text-ink font-medium">access_level</code>. A token for a user that is not active
+    gets <code class="text-ink font-medium">401</code>.
+  </p>
 </div>
