@@ -167,7 +167,7 @@ class Report::CaseEmail < ApplicationRecord
     return unless mail.attachments.any?
 
     mail.attachments.each do |attachment|
-      # Inline images are part of the HTML body, not attachments
+      # Inline images are part of the HTML body, not attachments.
       next if attachment.content_disposition&.include?("inline") && attachment.content_type&.start_with?("image/")
 
       email.attachments.attach(
@@ -175,7 +175,10 @@ class Report::CaseEmail < ApplicationRecord
         filename: attachment.filename.presence || "attachment",
         content_type: attachment.content_type&.split(";")&.first || "application/octet-stream"
       )
-    rescue => e
+    # A broken attachment must not lose the email. The mail gem's decoders
+    # raise no common error class (ArgumentError, EncodingError, its own
+    # parse errors), so this stays broad.
+    rescue StandardError => e
       Rails.logger.warn("[CaseEmail] Failed to preserve attachment #{attachment.filename}: #{e.message}")
     end
   end

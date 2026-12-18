@@ -62,6 +62,29 @@ class SamlIdpTest < ActionDispatch::IntegrationTest
     assert_equal "Invalid SAML request", response.body
   end
 
+  test "a LogoutRequest whose signature does not verify is a logged client error" do
+    tampered = Object.new
+    def tampered.logout_request? = true
+    def tampered.valid? = raise(SamlIdp::XMLSecurity::SignedDocument::ValidationError, "Digest mismatch")
+
+    log = StringIO.new
+    SamlIdp::Request.stub(:from_deflated_request, tampered) do
+      with_logger(Logger.new(log)) { post saml_logout_path, params: { SAMLRequest: encoded_logout_request } }
+    end
+
+    assert_response :bad_request
+    assert_includes log.string, "could not decode LogoutRequest"
+  end
+
+  test "a bug while reading a LogoutRequest is not hidden as a bad request" do
+    broken = Object.new
+    def broken.logout_request? = raise(NoMethodError, "bug")
+
+    SamlIdp::Request.stub(:from_deflated_request, broken) do
+      assert_raises(NoMethodError) { post saml_logout_path, params: { SAMLRequest: encoded_logout_request } }
+    end
+  end
+
   test "a LogoutRequest sent to the auth endpoint is rejected" do
     get saml_auth_path(SAMLRequest: encoded_logout_request)
 
@@ -433,5 +456,13 @@ class SamlIdpTest < ActionDispatch::IntegrationTest
     doc = saml_response_document
     attribute = doc.at_xpath("//saml:Attribute[@FriendlyName='#{friendly_name}']", saml: assertion_namespace)
     attribute&.at_xpath("saml:AttributeValue", saml: assertion_namespace)&.content
+  end
+
+  def with_logger(logger)
+    original = Rails.logger
+    Rails.logger = logger
+    yield
+  ensure
+    Rails.logger = original
   end
 end

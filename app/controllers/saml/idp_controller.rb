@@ -14,6 +14,13 @@ module Saml
 
     ASSERTION_LIFETIME = 1.hour
 
+    # What a malformed or tampered SAMLRequest raises while saml_idp inflates,
+    # parses and checks the signature of it.
+    MALFORMED_REQUEST_ERRORS = [
+      Zlib::Error, Nokogiri::XML::SyntaxError, REXML::ParseException, OpenSSL::OpenSSLError,
+      SamlIdp::XMLSecurity::SignedDocument::ValidationError
+    ].freeze
+
     helper_method :saml_relay_state
 
     skip_before_action :verify_authenticity_token, only: [ :create, :logout ]
@@ -58,10 +65,7 @@ module Saml
       render :create
     end
 
-    # POST /saml/logout
-    # Handle Single Logout request
     def logout
-      # Parse and validate logout request
       logout_request = saml_logout_request
 
       if logout_request.nil?
@@ -69,7 +73,6 @@ module Saml
         return
       end
 
-      # Find the user session and invalidate it
       sign_out if user_signed_in?
 
       render xml: encode_logout_response(logout_request)
@@ -218,7 +221,8 @@ module Saml
       return nil unless request.valid?
 
       request
-    rescue StandardError
+    rescue *MALFORMED_REQUEST_ERRORS => e
+      Rails.logger.warn("SAML: could not decode LogoutRequest: #{e.class}: #{e.message}")
       nil
     end
 
