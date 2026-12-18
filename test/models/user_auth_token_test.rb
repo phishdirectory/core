@@ -154,6 +154,8 @@ class UserAuthTokenTest < ActiveSupport::TestCase
 
     assert_not @user.reset_password("weak", "weak")
 
+    assert @user.token_valid?(:password_reset), "the record in memory still holds the token"
+    assert @user.errors[:password].any?
     assert @user.reload.token_valid?(:password_reset)
   end
 

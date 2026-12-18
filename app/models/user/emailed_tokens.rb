@@ -98,6 +98,8 @@ module User::EmailedTokens
       redeemed = true
     end
 
+    # The rollback undid the database write, not the record in memory.
+    restore_attributes unless redeemed
     redeemed
   end
 
