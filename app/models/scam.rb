@@ -158,34 +158,17 @@ module Scam
   }.freeze
 
   CATEGORIES = TAXONOMY.keys.freeze
-  SUBCATEGORIES = TAXONOMY.values.flat_map { |v| v[:subcategories].keys }.freeze
 
   class << self
     def category_name(category)
       TAXONOMY.dig(category, :name)
     end
 
-    def category_description(category)
-      TAXONOMY.dig(category, :description)
-    end
-
-    def subcategories_for(category)
-      TAXONOMY.dig(category, :subcategories)&.keys || []
-    end
-
-    def subcategory_description(category, subcategory)
-      TAXONOMY.dig(category, :subcategories, subcategory)
-    end
-
-    def valid_category?(category)
-      CATEGORIES.include?(category)
-    end
-
     def valid_subcategory?(category, subcategory)
       TAXONOMY.dig(category, :subcategories)&.key?(subcategory) || false
     end
 
-    # Get taxonomy for UI (including descriptions)
+    # The taxonomy with descriptions, for the classification form.
     def taxonomy_for_select
       TAXONOMY.map do |key, data|
         {
@@ -195,17 +178,6 @@ module Scam
           subcategories: data[:subcategories].map { |sub_key, sub_desc|
             { value: sub_key, label: sub_key.titleize, description: sub_desc }
           }
-        }
-      end
-    end
-
-    # Get full taxonomy data for modal/documentation
-    def taxonomy_with_descriptions
-      TAXONOMY.transform_values do |data|
-        {
-          name: data[:name],
-          description: data[:description],
-          subcategories: data[:subcategories]
         }
       end
     end

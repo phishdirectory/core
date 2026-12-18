@@ -35,9 +35,7 @@ module Classifiable
       )
     }
 
-    validates :scam_category, inclusion: { in: Scam::CATEGORIES }, allow_nil: true
-    validates :scam_subcategory, inclusion: { in: Scam::SUBCATEGORIES }, allow_nil: true
-    validate :scam_subcategory_matches_category
+    validates_with Scam::TaxonomyValidator
   end
 
   def classifiable?
@@ -110,21 +108,6 @@ module Classifiable
         .includes(:verdict)
         .ordered_by_skip_for(user)
         .limit(limit)
-    end
-  end
-
-  private
-
-  def scam_subcategory_matches_category
-    return if scam_subcategory.blank?
-
-    if scam_category.blank?
-      errors.add(:scam_subcategory, "requires a scam category to be set")
-      return
-    end
-
-    unless Scam.valid_subcategory?(scam_category, scam_subcategory)
-      errors.add(:scam_subcategory, "is not valid for the #{scam_category} category")
     end
   end
 end
