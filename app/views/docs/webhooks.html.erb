@@ -180,7 +180,7 @@
       </tr>
       <tr>
         <td><code class="text-ink font-medium">user.created</code></td>
-        <td>A service creates a user through the Identity API.</td>
+        <td>Your service creates a user through the Identity API.</td>
       </tr>
       <tr>
         <td><code class="text-ink font-medium">user.role_changed</code></td>
@@ -191,11 +191,12 @@
 
   <div class="panel p-4 mb-8">
     <p class="text-sm">
-      <strong>User events go to every service.</strong> A webhook that subscribes to
-      <code class="text-ink font-medium">user.created</code> or
-      <code class="text-ink font-medium">user.role_changed</code> gets the event for every user,
-      also for users that another service created. <code class="text-ink font-medium">user.created</code>
-      includes the email address of the user. Subscribe to these events only when your service needs them.
+      <strong>Who gets the user events.</strong>
+      <code class="text-ink font-medium">user.created</code> includes the email address of the user,
+      so it goes only to the webhooks of the service that created the user.
+      <code class="text-ink font-medium">user.role_changed</code> goes to every service that subscribes to it,
+      also for users that another service created. It has the <code class="text-ink font-medium">pd_id</code> and the access levels, not the email.
+      Subscribe to it only when your service needs it.
     </p>
   </div>
 

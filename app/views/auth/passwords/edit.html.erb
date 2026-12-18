@@ -4,7 +4,7 @@
   <div class="w-full max-w-sm">
     <div class="text-center mb-8">
       <a href="<%= root_path %>" class="inline-flex items-center gap-2.5 text-ink text-xl font-semibold tracking-[-0.05em] mb-6">
-        <span class="node-mark" aria-hidden="true"></span>phish.directory
+        <%= render "shared/logo_mark", size: "w-6 h-6" %>phish.directory
       </a>
       <h1 class="text-2xl font-medium tracking-tight mb-1">Choose a new password</h1>
       <p class="text-secondary text-sm">For <%= @user.email %></p>
