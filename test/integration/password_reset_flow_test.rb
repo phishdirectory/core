@@ -101,8 +101,15 @@ class PasswordResetFlowTest < ActionDispatch::IntegrationTest
 
   test "the reset token is not stored in analytics or sent as a referrer" do
     token = @user.issue_token!(:password_reset)
+    # Ahoy ignores the default test user agent as a bot.
+    browser = { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36" }
 
-    get reset_password_path(token: token)
+    get forgot_password_path, headers: browser
+    assert Ahoy::Visit.exists?, "other pages still record a visit"
+    Ahoy::Visit.delete_all
+    cookies.delete("ahoy_visit")
+
+    get reset_password_path(token: token), headers: browser
 
     assert_equal "no-referrer", response.headers["Referrer-Policy"]
     assert_not Ahoy::Visit.where("landing_page LIKE ?", "%#{token}%").exists?
