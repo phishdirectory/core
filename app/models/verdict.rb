@@ -46,14 +46,19 @@ class Verdict < ApplicationRecord
   def sources_list = sources || []
 
   # One entry per source that weighed in. Older rows stored a trusted source as
-  # name/result rather than service/verdict, so both spellings are read.
+  # name/result rather than service/verdict, so both spellings are read. A
+  # retried vendor was stored as name/result too, with result holding the
+  # vendor's whole answer, so its verdict and confidence are read from inside.
   def source_entries
     sources_list.map do |source|
       source = source.to_h.stringify_keys
+      result = source["result"]
+      answer = result.is_a?(Hash) ? result.stringify_keys : { "verdict" => result }
+
       SourceEntry.new(
-        service: source["service"] || source["name"] || source["service_name"],
-        verdict: source["verdict"] || source["result"],
-        confidence: source["confidence"],
+        service: source["service"] || source["name"] || source["service_name"] || answer["service"],
+        verdict: source["verdict"] || answer["verdict"],
+        confidence: source["confidence"] || answer["confidence"],
         checked_at: source["checked_at"]
       )
     end
