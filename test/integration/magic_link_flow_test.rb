@@ -22,7 +22,7 @@ class MagicLinkFlowTest < ActionDispatch::IntegrationTest
 
   test "user can login with valid magic link" do
     user = create_test_user
-    token = user.generate_magic_link_token
+    token = user.issue_token!(:magic_link)
 
     # Use magic link
     get magic_link_login_path(token: token)
@@ -31,16 +31,15 @@ class MagicLinkFlowTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :success
 
-    # Verify token was consumed. The digest stays on the record and is marked
-    # used, so magic_link_valid? is what rejects a second use.
     user.reload
     assert user.magic_link_used_at.present?
-    assert_not user.magic_link_valid?
+    assert_not user.token_valid?(:magic_link)
+    assert user.email_verified?, "following the link verifies the address"
   end
 
   test "expired magic link is rejected" do
     user = create_test_user
-    token = user.generate_magic_link_token
+    token = user.issue_token!(:magic_link)
     user.update!(magic_link_expires_at: 1.hour.ago)
 
     get magic_link_login_path(token: token)
@@ -58,7 +57,7 @@ class MagicLinkFlowTest < ActionDispatch::IntegrationTest
 
   test "user can logout" do
     user = create_test_user
-    token = user.generate_magic_link_token
+    token = user.issue_token!(:magic_link)
     get magic_link_login_path(token: token)
 
     delete logout_path

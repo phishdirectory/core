@@ -7,38 +7,26 @@ Flipper.configure do |config|
   config.adapter { Flipper::Adapters::ActiveRecord.new }
 end
 
-# Register feature flag groups
-Flipper.register(:admins) do |actor|
-  actor.respond_to?(:admin?) && actor.admin?
+# Groups that can be enabled from the Flipper UI. The level groups read the
+# User predicates, which honour pretend_is_not_admin.
+{
+  trusted: :trusted?,
+  admins: :admin?,
+  superadmins: :superadmin?,
+  owners: :owner?,
+  staff: :staff?,
+  pd_devs: :pd_dev?
+}.each do |group, predicate|
+  Flipper.register(group) { |actor| actor.respond_to?(predicate) && actor.public_send(predicate) }
 end
 
-Flipper.register(:superadmins) do |actor|
-  actor.respond_to?(:superadmin?) && actor.superadmin?
+# A stable 10% of users. The bucket comes from a checksum of the Flipper id:
+# String#hash and Integer#hash are salted per process, so they put a user in
+# a different bucket in every worker and after every restart.
+Flipper.register(:beta_users) do |actor|
+  actor.respond_to?(:flipper_id) && Zlib.crc32(actor.flipper_id.to_s) % 100 < 10
 end
 
-Flipper.register(:owners) do |actor|
-  actor.respond_to?(:owner?) && actor.owner?
-end
-
-Flipper.register(:staff) do |actor|
-  actor.respond_to?(:staff?) && actor.staff?
-end
-
-Flipper.register(:pd_devs) do |actor|
-  actor.respond_to?(:pd_dev?) && actor.pd_dev?
-end
-
-Flipper.register(:trusted) do |actor|
-  actor.respond_to?(:trusted?) && actor.trusted?
-end
-
-# Percentage-based groups
-Flipper.register(:beta_users) do |actor, context|
-  # 10% of users
-  actor.respond_to?(:id) && (actor.id.hash % 100) < 10
-end
-
-# Initialize default feature flags
 Rails.application.config.after_initialize do
   # Skip unless the Flipper table is really there. Booting must not depend on
   # the database, or db:create, db:test:prepare, db:migrate and asset builds
@@ -55,10 +43,6 @@ Rails.application.config.after_initialize do
 
   next unless flipper_table_ready
 
-  # Auto-reporting: Enable automated abuse reporting when phishing is detected
-  # Start disabled - enable via admin UI when ready
-  unless Flipper.exist?(:auto_reporting)
-    Flipper.add(:auto_reporting)
-    # Flipper.disable(:auto_reporting) # Disabled by default
-  end
+  # Automated abuse reporting. Added disabled; enable it in the admin UI.
+  Flipper.add(:auto_reporting) unless Flipper.exist?(:auto_reporting)
 end

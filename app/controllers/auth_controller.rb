@@ -3,14 +3,11 @@
 class AuthController < ApplicationController
   before_action :redirect_if_authenticated, only: [ :login, :send_magic_link, :magic_link_login, :password_login ]
 
-  # GET /auth/login
   def login
-    # Renders login form
   end
 
-  # POST /auth/password_login
   def password_login
-    email = params[:email]&.strip&.downcase
+    email = params[:email]
     password = params[:password]
 
     if email.blank? || password.blank?
@@ -48,9 +45,8 @@ class AuthController < ApplicationController
     end
   end
 
-  # POST /auth/login
   def send_magic_link
-    email = params[:email]&.strip&.downcase
+    email = params[:email]
 
     if email.blank?
       flash.now[:alert] = "Please enter your email address."
@@ -62,7 +58,7 @@ class AuthController < ApplicationController
 
     if user
       if user.can_authenticate?
-        user.send_magic_link
+        user.send_token(:magic_link)
         redirect_to login_path, notice: "Check your email for a magic link to sign in."
       else
         flash.now[:alert] = "Your account is not active. Please contact support."
@@ -74,16 +70,15 @@ class AuthController < ApplicationController
     end
   end
 
-  # GET /auth/magic_link/:token
   def magic_link_login
-    user = User.find_by_magic_link_token(params[:token])
+    user = User.find_by_token(:magic_link, params[:token])
 
     if user.nil?
       redirect_to login_path, alert: "Invalid or expired magic link."
       return
     end
 
-    unless user.magic_link_valid?
+    unless user.token_valid?(:magic_link)
       redirect_to login_path, alert: "This magic link has expired. Please request a new one."
       return
     end
@@ -93,26 +88,22 @@ class AuthController < ApplicationController
       return
     end
 
-    # Consume the token and sign in
-    if user.consume_magic_link_token!
+    # Following the link proves the address, so the first one verifies it.
+    verification = user.email_verified? ? {} : { email_verified: true, email_verified_at: Time.current }
+
+    if user.redeem_token(:magic_link, **verification)
       sign_in(user)
-
-      # Verify email on first magic link login
-      user.verify_email! unless user.email_verified?
-
       redirect_back_or(dashboard_root_path)
     else
       redirect_to login_path, alert: "Unable to sign in. Please try again."
     end
   end
 
-  # DELETE /auth/logout
   def logout
     sign_out
     redirect_to root_path, notice: "You have been signed out."
   end
 
-  # GET /auth/me
   def me
     if user_signed_in?
       render json: {
@@ -133,11 +124,5 @@ class AuthController < ApplicationController
     else
       render json: { error: "Not authenticated" }, status: :unauthorized
     end
-  end
-
-  private
-
-  def redirect_if_authenticated
-    redirect_to dashboard_root_path if user_signed_in?
   end
 end

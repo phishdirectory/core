@@ -120,7 +120,7 @@ module ActionDispatch
     # Signs in through the real magic link flow, which is the only way a
     # session cookie actually gets set.
     def sign_in(user)
-      token = user.generate_magic_link_token
+      token = user.issue_token!(:magic_link)
       get magic_link_login_path(token: token)
       follow_redirect! if response.redirect?
       user

@@ -51,4 +51,60 @@ class AdminAccessControlTest < ActionDispatch::IntegrationTest
 
     assert_response :success
   end
+
+  test "a superadmin who pretends not to be an admin cannot reach the engines" do
+    sign_in(create_test_user(access_level: :superadmin, pretend_is_not_admin: true))
+
+    get "/admin/blazer"
+
+    assert_response :not_found
+  end
+
+  test "a suspended admin with an open session loses the admin screens" do
+    admin = create_test_user(access_level: :admin)
+    sign_in(admin)
+    admin.suspend!
+
+    get admin_users_path
+
+    assert_redirected_to root_path
+  end
+
+  test "only a superadmin can promote a user" do
+    target = create_test_user
+    sign_in(create_test_user(access_level: :admin))
+
+    post make_admin_admin_user_path(target)
+
+    assert_equal "user", target.reload.access_level
+  end
+
+  test "a superadmin can promote a user" do
+    target = create_test_user
+    sign_in(create_test_user(access_level: :superadmin))
+
+    post make_admin_admin_user_path(target)
+
+    assert_equal "admin", target.reload.access_level
+  end
+
+  test "the admin user page is reachable by pd_id" do
+    target = create_test_user
+    sign_in(create_test_user(access_level: :admin))
+
+    get admin_user_path(target.pd_id)
+
+    assert_response :success
+  end
+
+  test "an impersonated non-admin can still stop impersonating" do
+    admin = create_test_user(access_level: :admin)
+    target = create_test_user
+    sign_in(admin)
+
+    post impersonate_admin_user_path(target)
+    delete admin_stop_impersonating_path
+
+    assert_redirected_to admin_root_path
+  end
 end

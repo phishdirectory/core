@@ -7,145 +7,141 @@ require "test_helper"
 class UserAuthTokenTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
+  KINDS = User::EmailedTokens::KINDS.keys
+
   setup do
     @user = create_test_user
   end
 
-  # ===========================================
-  # Nothing usable is left in the database
-  # ===========================================
+  test "only the digest of a token is persisted" do
+    KINDS.each do |kind|
+      token = @user.issue_token!(kind)
 
-  test "the raw magic link token is never persisted" do
-    token = @user.generate_magic_link_token
-
-    assert token.present?
-    stored = User.find(@user.id)
-    assert_equal User.digest_token(token), stored.magic_link_token_digest
-    assert_nil stored.magic_link_token, "the raw token must not be in the database"
-    assert_not_equal token, stored.magic_link_token_digest
-  end
-
-  test "the raw password reset token is never persisted" do
-    token = @user.generate_password_reset_token
-
-    stored = User.find(@user.id)
-    assert_equal User.digest_token(token), stored.password_reset_token_digest
-    assert_nil stored.password_reset_token
-  end
-
-  test "the raw confirmation token is never persisted" do
-    token = @user.generate_confirmation_token
-
-    stored = User.find(@user.id)
-    assert_equal User.digest_token(token), stored.confirmation_token_digest
-    assert_nil stored.confirmation_token
+      stored = User.find(@user.id)[User.digest_column(kind)]
+      assert_equal DigestedKey.digest(token), stored, kind
+      assert_not_equal token, stored, kind
+    end
   end
 
   test "a stolen digest cannot be used as a token" do
-    @user.generate_magic_link_token
+    @user.issue_token!(:magic_link)
     digest = @user.reload.magic_link_token_digest
 
-    assert_nil User.find_by_magic_link_token(digest),
+    assert_nil User.find_by_token(:magic_link, digest),
                "presenting the stored value must not authenticate anyone"
   end
 
-  # ===========================================
-  # Lookup
-  # ===========================================
+  test "a user is found by each kind of raw token" do
+    KINDS.each do |kind|
+      token = @user.issue_token!(kind)
 
-  test "a user is found by their raw magic link token" do
-    token = @user.generate_magic_link_token
-
-    assert_equal @user, User.find_by_magic_link_token(token)
+      assert_equal @user, User.find_by_token(kind, token), kind
+    end
   end
 
-  test "a user is found by their raw password reset token" do
-    token = @user.generate_password_reset_token
+  test "a token of one kind does not find the user as another kind" do
+    token = @user.issue_token!(:password_reset)
 
-    assert_equal @user, User.find_by_password_reset_token(token)
-  end
-
-  test "a user is found by their raw confirmation token" do
-    token = @user.generate_confirmation_token
-
-    assert_equal @user, User.find_by_confirmation_token(token)
+    assert_nil User.find_by_token(:magic_link, token)
   end
 
   test "an unknown or blank token finds nobody" do
-    assert_nil User.find_by_magic_link_token("nope")
-    assert_nil User.find_by_magic_link_token(nil)
-    assert_nil User.find_by_magic_link_token("")
+    assert_nil User.find_by_token(:magic_link, "nope")
+    assert_nil User.find_by_token(:magic_link, nil)
+    assert_nil User.find_by_token(:magic_link, "")
+  end
+
+  test "an unknown kind is an error, not a column name" do
+    assert_raises(KeyError) { User.find_by_token(:session, "anything") }
   end
 
   test "one user's token does not match another user" do
     other = create_test_user
-    token = @user.generate_magic_link_token
-    other.generate_magic_link_token
+    token = @user.issue_token!(:magic_link)
+    other.issue_token!(:magic_link)
 
-    assert_equal @user, User.find_by_magic_link_token(token)
+    assert_equal @user, User.find_by_token(:magic_link, token)
   end
-
-  # ===========================================
-  # Validity still behaves
-  # ===========================================
 
   test "a fresh magic link is valid and an expired one is not" do
-    @user.generate_magic_link_token
-    assert @user.magic_link_valid?
+    @user.issue_token!(:magic_link)
+    assert @user.token_valid?(:magic_link)
 
     @user.update!(magic_link_expires_at: 1.minute.ago)
-    assert_not @user.magic_link_valid?
+    assert_not @user.token_valid?(:magic_link)
   end
 
-  test "a consumed magic link cannot be reused" do
-    @user.generate_magic_link_token
+  test "a confirmation link expires a day after it is sent" do
+    @user.issue_token!(:confirmation)
+    assert @user.token_valid?(:confirmation)
 
-    assert @user.consume_magic_link_token!
-    assert_not @user.magic_link_valid?
-    assert_not @user.consume_magic_link_token!
+    @user.update!(confirmation_sent_at: 25.hours.ago)
+    assert_not @user.token_valid?(:confirmation)
   end
 
-  test "confirming clears the stored digest" do
-    @user.generate_confirmation_token
-    assert @user.confirmation_token_valid?
+  test "a redeemed magic link cannot be reused" do
+    token = @user.issue_token!(:magic_link)
 
-    @user.confirm!
+    assert @user.redeem_token(:magic_link)
+    assert @user.reload.magic_link_used_at.present?
+    assert_not @user.token_valid?(:magic_link)
+    assert_not @user.redeem_token(:magic_link)
+    assert_nil User.find_by_token(:magic_link, token)
+  end
 
-    assert_nil @user.reload.confirmation_token_digest
-    assert_not @user.confirmation_token_valid?
+  test "confirming clears the stored digest and verifies the address" do
+    @user.issue_token!(:confirmation)
+
+    assert @user.confirm_email
+
+    @user.reload
+    assert_nil @user.confirmation_token_digest
+    assert @user.confirmed?
+    assert @user.email_verified?
+    assert_not @user.token_valid?(:confirmation)
   end
 
   test "resetting a password clears the stored digest" do
-    @user.generate_password_reset_token
-    assert @user.password_reset_token_valid?
+    @user.issue_token!(:password_reset)
 
-    assert @user.reset_password!("Str0ng-Passw0rd!", "Str0ng-Passw0rd!")
+    assert @user.reset_password("Str0ng-Passw0rd!", "Str0ng-Passw0rd!")
 
     assert_nil @user.reload.password_reset_token_digest
-    assert_not @user.password_reset_token_valid?
+    assert_not @user.token_valid?(:password_reset)
+  end
+
+  test "a reset with a weak password keeps the token" do
+    @user.issue_token!(:password_reset)
+
+    assert_not @user.reset_password("weak", "weak")
+
+    assert @user.reload.token_valid?(:password_reset)
   end
 
   test "an expired password reset token is refused" do
-    @user.generate_password_reset_token
+    @user.issue_token!(:password_reset)
     @user.update!(password_reset_expires_at: 1.minute.ago)
 
-    assert_not @user.password_reset_token_valid?
-    assert_not @user.reset_password!("Str0ng-Passw0rd!", "Str0ng-Passw0rd!")
+    assert_not @user.token_valid?(:password_reset)
+    assert_not @user.reset_password("Str0ng-Passw0rd!", "Str0ng-Passw0rd!")
   end
 
-  # ===========================================
-  # Delivery
-  # ===========================================
-
-  test "the raw token is handed to the mailer job, not read back from the record" do
-    assert_enqueued_with(job: MagicLinkJob) do
-      @user.send_magic_link
+  test "the raw token is handed to the mailer, not read back from the record" do
+    assert_enqueued_with(job: ActionMailer::MailDeliveryJob) do
+      @user.send_token(:magic_link)
     end
 
-    enqueued = enqueued_jobs.last
-    raw_token = enqueued[:args].last
+    _mailer, action, _delivery, options = ActiveJob::Arguments.deserialize(enqueued_jobs.last[:args])
+    raw_token = options[:params][:token]
 
+    assert_equal "magic_link", action
     assert raw_token.is_a?(String)
-    assert_equal @user, User.find_by_magic_link_token(raw_token)
+    assert_equal @user, User.find_by_token(:magic_link, raw_token)
+  end
+
+  test "mail goes on the emails queue" do
+    @user.send_token(:password_reset)
+
+    assert_equal "emails", enqueued_jobs.last[:queue]
   end
 end

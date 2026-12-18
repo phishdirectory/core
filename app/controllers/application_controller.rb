@@ -1,21 +1,14 @@
 # frozen_string_literal: true
 
 class ApplicationController < ActionController::Base
-  # Security
   protect_from_forgery with: :exception
 
-  # Ahoy tracking
   before_action :track_ahoy_visit
-
-  # Paper Trail - track who made changes
   before_action :set_paper_trail_whodunnit
 
-  # Helper methods available to views
   helper_method :current_user, :current_session, :user_signed_in?, :impersonating?
 
-  # ===========================================
-  # Authentication
-  # ===========================================
+  rescue_from ActiveRecord::RecordNotFound, with: :not_found
 
   def current_user
     return @current_user if defined?(@current_user)
@@ -26,8 +19,7 @@ class ApplicationController < ActionController::Base
   def current_session
     return @current_session if defined?(@current_session)
 
-    token = session[:session_token]
-    @current_session = token.present? ? User::Session.authenticate(token) : nil
+    @current_session = User::Session.from_cookie(session)
   end
 
   def user_signed_in?
@@ -41,9 +33,9 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  # ===========================================
-  # Session Management
-  # ===========================================
+  def redirect_if_authenticated
+    redirect_to dashboard_root_path if user_signed_in?
+  end
 
   def sign_in(user, ip: nil, device_info: nil, impersonator: nil)
     user_session = User::Session.create_for_user(
@@ -53,7 +45,7 @@ class ApplicationController < ActionController::Base
       impersonator: impersonator
     )
 
-    session[:session_token] = user_session.session_token
+    session[User::Session::COOKIE_KEY] = user_session.session_token
     session[:impersonator_id] = impersonator&.id
 
     @current_user = user
@@ -66,10 +58,6 @@ class ApplicationController < ActionController::Base
     @current_user = nil
     @current_session = nil
   end
-
-  # ===========================================
-  # Impersonation
-  # ===========================================
 
   def impersonating?
     session[:impersonator_id].present?
@@ -89,33 +77,23 @@ class ApplicationController < ActionController::Base
     sign_in(original_user) if original_user
   end
 
-  # ===========================================
-  # Authorization helpers
-  # ===========================================
+  def require_access_level!(level)
+    return if current_user&.at_least?(level)
+
+    redirect_to root_path, alert: "You don't have permission to access this area."
+  end
 
   def require_admin!
-    unless current_user&.admin?
-      redirect_to root_path, alert: "You don't have permission to access this area."
-    end
+    require_access_level!(:admin)
   end
 
   def require_superadmin!
-    unless current_user&.superadmin?
-      redirect_to root_path, alert: "You don't have permission to access this area."
-    end
+    require_access_level!(:superadmin)
   end
-
-  # ===========================================
-  # Paper Trail
-  # ===========================================
 
   def user_for_paper_trail
     current_user&.pd_id || "system"
   end
-
-  # ===========================================
-  # Redirect helpers
-  # ===========================================
 
   def store_location_for_redirect
     # Include HEAD requests (Rails routes HEAD to GET actions, but request.get? returns false for HEAD)
@@ -126,20 +104,10 @@ class ApplicationController < ActionController::Base
     redirect_to(session.delete(:return_to) || default)
   end
 
-  # ===========================================
-  # Audits1984 integration
-  # ===========================================
-
-  # Required by Audits1984 to identify who is viewing console audits
+  # Audits1984 calls this to find who is viewing console audits.
   def find_current_auditor
     current_user
   end
-
-  # ===========================================
-  # Error handling
-  # ===========================================
-
-  rescue_from ActiveRecord::RecordNotFound, with: :not_found
 
   private
 
