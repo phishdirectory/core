@@ -1,224 +1,112 @@
 # frozen_string_literal: true
 
 module Admin
+  # JSON results for the Cmd-K palette.
+  #
+  # A query that starts with a model's public id prefix (usr_, dom_, ...) is a
+  # lookup of that one record. Anything else is a substring search over every
+  # searchable type.
   class QuickSearchController < BaseController
-    # GET /admin/quick_search
-    # Returns JSON results for Command-K search
+    RESULT_LIMIT = 10
+    PER_TYPE_LIMIT = 5
+
+    SearchType = Struct.new(:model, :section, :columns, :includes, keyword_init: true)
+
+    TYPES = [
+      SearchType.new(model: User, section: "Users", columns: %w[email username first_name last_name pd_id], includes: []),
+      SearchType.new(model: Service, section: "Services", columns: %w[name], includes: [ :service_keys ]),
+      SearchType.new(model: Phish::Domain, section: "Domains", columns: %w[domain], includes: [ :verdict ]),
+      SearchType.new(model: Phish::Url, section: "URLs", columns: %w[url], includes: [ :verdict ]),
+      SearchType.new(model: Phish::PhoneNumber, section: "Phone Numbers", columns: %w[phone_number], includes: [ :verdict ]),
+      SearchType.new(model: Phish::Email, section: "Emails", columns: %w[email], includes: [ :verdict ])
+    ].freeze
+
+    TYPES_BY_PREFIX = TYPES.index_by { |type| type.model.public_id_prefix }.freeze
+
     def index
       query = params[:q].to_s.strip
       return render json: { results: [] } if query.blank?
 
-      results = []
-
-      # Search by prefix to determine type
-      case query
-      when /^usr_/i
-        results += search_users_by_public_id(query)
-      when /^svc_/i
-        results += search_services_by_public_id(query)
-      when /^dom_/i
-        results += search_domains_by_public_id(query)
-      when /^url_/i
-        results += search_urls_by_public_id(query)
-      when /^phn_/i
-        results += search_phone_numbers_by_public_id(query)
-      when /^eml_/i
-        results += search_emails_by_public_id(query)
-      when /^PDU/i
-        results += search_users_by_pd_id(query)
-      else
-        # General search across all types
-        results += search_users(query)
-        results += search_services(query)
-        results += search_domains(query)
-        results += search_urls(query)
-        results += search_phone_numbers(query)
-        results += search_emails(query)
-      end
-
-      render json: { results: results.first(10) }
+      results = search(query).first(RESULT_LIMIT)
+      render json: { results: results.map { |type, record| result_for(type, record) } }
     end
 
     private
 
-    def search_users_by_public_id(query)
-      user = User.find_by_public_id(query)
-      return [] unless user
+    def search(query)
+      type = TYPES_BY_PREFIX[query[/\A([a-z]+)_/i, 1]&.downcase]
+      return lookup(type, query) if type
+      return lookup(TYPES_BY_PREFIX.fetch("usr"), query) if query.match?(/\Apdu/i)
 
-      [ format_user(user) ]
+      TYPES.flat_map do |each_type|
+        find_matching(each_type, query).map { |record| [ each_type, record ] }
+      end
     end
 
-    def search_users_by_pd_id(query)
-      user = User.find_by(pd_id: query.upcase)
-      return [] unless user
-
-      [ format_user(user) ]
+    def lookup(type, query)
+      record = scope_for(type).find_by_public_id(query)
+      record ||= User.find_by(pd_id: query.upcase) if type.model == User
+      record ? [ [ type, record ] ] : []
     end
 
-    def search_users(query)
-      users = User.where(
-        "email ILIKE :q OR username ILIKE :q OR first_name ILIKE :q OR last_name ILIKE :q OR pd_id ILIKE :q",
-        q: "%#{query}%"
-      ).limit(5)
-
-      users.map { |u| format_user(u) }
+    def find_matching(type, query)
+      conditions = type.columns.map { |column| "#{column} ILIKE :q" }.join(" OR ")
+      scope_for(type).where(conditions, q: "%#{type.model.sanitize_sql_like(query)}%").limit(PER_TYPE_LIMIT)
     end
 
-    def search_services_by_public_id(query)
-      service = Service.find_by_public_id(query)
-      return [] unless service
-
-      [ format_service(service) ]
+    def scope_for(type)
+      type.includes.any? ? type.model.includes(*type.includes) : type.model.all
     end
 
-    def search_services(query)
-      services = Service.where("name ILIKE :q", q: "%#{query}%").limit(5)
-      services.map { |s| format_service(s) }
+    def result_for(type, record)
+      { section: type.section }.merge(send("describe_#{type.model.model_name.element}", record))
     end
 
-    def search_domains_by_public_id(query)
-      domain = Phish::Domain.find_by_public_id(query)
-      return [] unless domain
-
-      [ format_domain(domain) ]
-    end
-
-    def search_domains(query)
-      domains = Phish::Domain.where("domain ILIKE :q", q: "%#{query}%").limit(5)
-      domains.map { |d| format_domain(d) }
-    end
-
-    def search_urls_by_public_id(query)
-      url = Phish::Url.find_by_public_id(query)
-      return [] unless url
-
-      [ format_url(url) ]
-    end
-
-    def search_urls(query)
-      urls = Phish::Url.where("url ILIKE :q", q: "%#{query}%").limit(5)
-      urls.map { |u| format_url(u) }
-    end
-
-    def search_phone_numbers_by_public_id(query)
-      phone = Phish::PhoneNumber.find_by_public_id(query)
-      return [] unless phone
-
-      [ format_phone_number(phone) ]
-    end
-
-    def search_phone_numbers(query)
-      phone_numbers = Phish::PhoneNumber.where("phone_number ILIKE :q", q: "%#{query}%").limit(5)
-      phone_numbers.map { |p| format_phone_number(p) }
-    end
-
-    def search_emails_by_public_id(query)
-      email = Phish::Email.find_by_public_id(query)
-      return [] unless email
-
-      [ format_email(email) ]
-    end
-
-    def search_emails(query)
-      emails = Phish::Email.where("email ILIKE :q", q: "%#{query}%").limit(5)
-      emails.map { |e| format_email(e) }
-    end
-
-    def format_user(user)
+    def describe_user(user)
       {
-        type: "user",
-        section: "Users",
-        icon: "👤",
         name: user.full_name,
         subtitle: "#{user.email} • #{user.pd_id}",
         url: admin_user_path(user),
         badge: user.access_level,
-        badge_color: user_badge_color(user)
+        tone: helpers.access_level_tone(user.access_level)
       }
     end
 
-    def format_service(service)
+    def describe_service(service)
       {
-        type: "service",
-        section: "Services",
-        icon: "⚙️",
         name: service.name,
-        subtitle: "#{service.service_keys.count} keys • #{service.status}",
+        subtitle: "#{service.service_keys.size} keys • #{service.status}",
         url: admin_service_path(service),
         badge: service.status,
-        badge_color: service.active? ? "emerald" : "amber"
+        tone: helpers.account_status_tone(service.status)
       }
     end
 
-    def format_domain(domain)
+    def describe_domain(domain)
+      describe_checked(domain, domain.domain, admin_domain_path(domain))
+    end
+
+    def describe_url(url)
+      describe_checked(url, url.url.truncate(60), admin_url_path(url))
+    end
+
+    def describe_phone_number(phone)
+      describe_checked(phone, phone.phone_number, admin_phone_number_path(phone))
+    end
+
+    def describe_email(email)
+      describe_checked(email, email.email, admin_email_path(email))
+    end
+
+    def describe_checked(record, name, url)
+      classification = record.classification || "unknown"
       {
-        type: "domain",
-        section: "Domains",
-        icon: "🌐",
-        name: domain.domain,
-        subtitle: domain.verdict&.classification || "unchecked",
-        url: admin_domain_path(domain),
-        badge: domain.verdict&.classification || "unknown",
-        badge_color: verdict_badge_color(domain.verdict&.classification)
+        name: name,
+        subtitle: record.classification || "unchecked",
+        url: url,
+        badge: classification,
+        tone: helpers.verdict_tone(classification)
       }
-    end
-
-    def format_url(url)
-      {
-        type: "url",
-        section: "URLs",
-        icon: "🔗",
-        name: url.url.truncate(60),
-        subtitle: url.verdict&.classification || "unchecked",
-        url: admin_url_path(url),
-        badge: url.verdict&.classification || "unknown",
-        badge_color: verdict_badge_color(url.verdict&.classification)
-      }
-    end
-
-    def format_phone_number(phone)
-      {
-        type: "phone",
-        section: "Phone Numbers",
-        icon: "📞",
-        name: phone.phone_number,
-        subtitle: phone.verdict&.classification || "unchecked",
-        url: admin_phone_number_path(phone),
-        badge: phone.verdict&.classification || "unknown",
-        badge_color: verdict_badge_color(phone.verdict&.classification)
-      }
-    end
-
-    def format_email(email)
-      {
-        type: "email",
-        section: "Emails",
-        icon: "📧",
-        name: email.email,
-        subtitle: email.verdict&.classification || "unchecked",
-        url: admin_email_path(email),
-        badge: email.verdict&.classification || "unknown",
-        badge_color: verdict_badge_color(email.verdict&.classification)
-      }
-    end
-
-    def user_badge_color(user)
-      case user.access_level
-      when "owner" then "purple"
-      when "superadmin" then "red"
-      when "admin" then "amber"
-      when "trusted" then "cyan"
-      else "slate"
-      end
-    end
-
-    def verdict_badge_color(classification)
-      case classification
-      when "phishing" then "red"
-      when "suspicious" then "amber"
-      when "clean" then "emerald"
-      else "slate"
-      end
     end
   end
 end

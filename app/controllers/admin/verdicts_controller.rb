@@ -4,29 +4,15 @@ module Admin
   class VerdictsController < BaseController
     before_action :set_verdict, only: [ :show, :edit, :update ]
 
+    CONFIDENCE_SCOPES = { "high" => :high_confidence, "low" => :low_confidence }.freeze
+
     def index
-      @verdicts = Verdict.includes(:phish_domains, :phish_urls)
-                         .order(created_at: :desc)
+      verdicts = Verdict.includes(:phish_domains, :phish_urls).order(created_at: :desc)
+      verdicts = verdicts.where(classification: params[:classification]) if Verdict::CLASSIFICATIONS.include?(params[:classification])
+      verdicts = verdicts.public_send(CONFIDENCE_SCOPES[params[:confidence]]) if CONFIDENCE_SCOPES.key?(params[:confidence])
+      verdicts = verdicts.where(scam_category: params[:scam_category]) if params[:scam_category].present?
 
-      # Classification filter
-      if params[:classification].present? && Verdict::CLASSIFICATIONS.include?(params[:classification])
-        @verdicts = @verdicts.where(classification: params[:classification])
-      end
-
-      # Confidence filter
-      case params[:confidence]
-      when "high"
-        @verdicts = @verdicts.high_confidence
-      when "low"
-        @verdicts = @verdicts.low_confidence
-      end
-
-      # Scam category filter
-      if params[:scam_category].present?
-        @verdicts = @verdicts.where(scam_category: params[:scam_category])
-      end
-
-      @verdicts = @verdicts.page(params[:page])
+      @verdicts = verdicts.page(params[:page])
     end
 
     def show

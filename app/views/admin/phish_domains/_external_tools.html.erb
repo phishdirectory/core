@@ -1,0 +1,5 @@
+<%= render "admin/shared/external_tools", links: [
+      [ "VirusTotal", "https://www.virustotal.com/gui/domain/#{record.domain}" ],
+      [ "urlscan.io", "https://urlscan.io/search/#domain:#{record.domain}" ],
+      [ "Google Safe Browsing", "https://transparencyreport.google.com/safe-browsing/search?url=#{record.domain}" ]
+    ] %>

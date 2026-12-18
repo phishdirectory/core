@@ -56,11 +56,6 @@ Rails.application.routes.draw do
   end
 
   # ===========================================
-  # Global Quick Search (Command-K)
-  # ===========================================
-  get "quick_search", to: "quick_search#index"
-
-  # ===========================================
   # Authentication Routes
   # ===========================================
   scope :auth do
@@ -164,7 +159,6 @@ Rails.application.routes.draw do
   namespace :admin do
     root to: "dashboard#index"
 
-    # Command-K quick search
     get "quick_search", to: "quick_search#index"
 
     resources :users do

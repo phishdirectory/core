@@ -10,9 +10,10 @@ module Admin
     before_action :set_indicator, only: [ :show, :enable, :disable, :severity ]
 
     def index
-      @indicators = Iok::Indicator.kept.order(:title).page(params[:page])
-      @indicators = @indicators.tagged(params[:tag]) if params[:tag].present?
-      @indicators = search(@indicators, params[:q]) if params[:q].present?
+      indicators = Iok::Indicator.kept.order(:title)
+      indicators = indicators.tagged(params[:tag]) if params[:tag].present?
+      indicators = search(indicators, params[:q]) if params[:q].present?
+      @indicators = indicators.page(params[:page])
 
       @tag = params[:tag]
       @query = params[:q]
@@ -63,7 +64,7 @@ module Admin
     end
 
     def search(scope, query)
-      scope.where("title ILIKE :q OR slug ILIKE :q", q: "%#{query.strip}%")
+      scope.where("title ILIKE :q OR slug ILIKE :q", q: "%#{Iok::Indicator.sanitize_sql_like(query.strip)}%")
     end
   end
 end

@@ -1,0 +1,19 @@
+<%#
+  One labelled value in a details card.
+
+  Accepts:
+    label: the caption
+    value: plain text, or nil for a dash
+    code:  render the value as monospace (default false)
+    block: markup shown in place of `value`
+%>
+<div>
+  <div class="text-xs font-medium text-surface-500 mb-1"><%= label %></div>
+  <% if block_given? %>
+    <%= yield %>
+  <% elsif local_assigns[:code] %>
+    <code class="text-sm text-surface-800 font-mono break-all"><%= value %></code>
+  <% else %>
+    <div class="text-sm text-surface-700"><%= value.presence || raw("&mdash;") %></div>
+  <% end %>
+</div>

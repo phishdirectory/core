@@ -10,7 +10,6 @@
 
 <div class="p-8">
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <%# Profile info card %>
     <div class="bg-surface-100 rounded-lg overflow-hidden">
       <div class="px-5 py-4 border-b border-surface-200/50">
         <h2 class="text-sm font-semibold text-surface-900">Account Details</h2>
@@ -36,9 +35,9 @@
             <div class="text-sm text-surface-700 flex items-center gap-2">
               <%= @user.email %>
               <% if @user.email_verified? %>
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-success/10 text-success">Verified</span>
+                <%= render "shared/badge", label: "Verified", tone: :success %>
               <% else %>
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-warning/10 text-warning">Unverified</span>
+                <%= render "shared/badge", label: "Unverified", tone: :warning %>
               <% end %>
             </div>
           </div>
@@ -56,7 +55,6 @@
       </div>
     </div>
 
-    <%# Account status card %>
     <div class="bg-surface-100 rounded-lg overflow-hidden">
       <div class="px-5 py-4 border-b border-surface-200/50">
         <h2 class="text-sm font-semibold text-surface-900">Account Status</h2>
@@ -81,7 +79,7 @@
           <div>
             <div class="text-xs font-medium text-surface-500 mb-1">Staff Status</div>
             <div>
-              <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-info/10 text-info">Staff Member</span>
+              <%= render "shared/badge", label: "Staff Member", tone: :info %>
             </div>
           </div>
           <% end %>

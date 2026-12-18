@@ -4,15 +4,14 @@ module Admin
   class ProtectionsController < BaseController
     before_action :set_protection, only: [ :show, :destroy ]
 
-    def index
-      @protections = Phish::Protection.kept
-                                      .includes(:protected_by)
-                                      .order(created_at: :desc)
-                                      .page(params[:page])
+    TYPE_SCOPES = { "domain" => :for_domains, "url" => :for_urls }.freeze
 
-      @filter = params[:type]
-      @protections = @protections.for_domains if @filter == "domain"
-      @protections = @protections.for_urls if @filter == "url"
+    def index
+      protections = Phish::Protection.kept.includes(:protected_by).order(created_at: :desc)
+      scope = TYPE_SCOPES[params[:type]]
+      protections = protections.public_send(scope) if scope
+
+      @protections = protections.page(params[:page])
     end
 
     def show

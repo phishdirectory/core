@@ -1,0 +1,16 @@
+<%#
+  A button that turns one "true" filter param on and off.
+
+  Accepts:
+    param: the query param
+    label: button text
+    icon:  SVG path data
+%>
+<% on = params[param] == "true" %>
+<%= link_to current_path_with(param => (on ? nil : "true"), page: nil),
+      class: "px-3 py-1.5 text-sm font-medium rounded-md transition-colors #{on ? tone_classes(:warning) : "bg-surface-100 text-surface-600 hover:text-surface-800"}" do %>
+  <span class="flex items-center gap-1.5">
+    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="<%= icon %>"/></svg>
+    <%= label %>
+  </span>
+<% end %>

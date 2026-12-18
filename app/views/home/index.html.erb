@@ -1,7 +1,6 @@
 <% content_for :title, "Real-time Phishing Detection API" %>
 <% content_for :description, "Protect your users from phishing attacks. Real-time domain and URL verification API trusted by security teams worldwide." %>
 
-<%# Navigation %>
 <nav class="fixed top-0 left-0 right-0 px-6 lg:px-12 py-4 flex items-center justify-between z-50 bg-surface-0/80 backdrop-blur-xl">
   <a href="<%= root_path %>" class="flex items-center gap-2.5 text-surface-900 font-semibold text-base tracking-tight">
     <%= image_tag "phish-logo.png", alt: "phish.directory", class: "w-8 h-8 rounded-lg shadow-[0_0_15px_rgba(34,211,238,0.25)]" %>
@@ -19,9 +18,7 @@
   </div>
 </nav>
 
-<%# Hero Section %>
 <section class="min-h-screen flex flex-col justify-center items-center text-center px-6 pt-24 pb-16 relative overflow-hidden">
-  <%# Background layers %>
   <div class="absolute inset-0 z-0 pointer-events-none overflow-hidden">
     <%= image_tag "bg.jpg", class: "absolute inset-0 w-full h-full object-cover opacity-40" %>
     <div class="absolute inset-0 bg-gradient-to-b from-accent/[0.02] via-surface-0/60 to-surface-0"></div>
@@ -53,17 +50,14 @@
   </div>
 </section>
 
-<%# API Demo Section %>
 <section class="py-20 px-6 max-w-3xl mx-auto">
   <div class="bg-surface-100 rounded-xl overflow-hidden shadow-xl">
-    <%# Terminal header %>
     <div class="px-4 py-3 bg-surface-200 flex items-center gap-2">
       <span class="w-2.5 h-2.5 rounded-full bg-surface-400"></span>
       <span class="w-2.5 h-2.5 rounded-full bg-surface-400"></span>
       <span class="w-2.5 h-2.5 rounded-full bg-surface-400"></span>
       <span class="flex-1 text-center font-mono text-xs text-surface-500">api request</span>
     </div>
-    <%# Terminal body %>
     <div class="p-6 font-mono text-sm leading-relaxed">
       <div class="text-surface-500 mb-4"># Check if a domain is malicious</div>
       <div class="mb-1">
@@ -86,7 +80,6 @@
   </div>
 </section>
 
-<%# Footer %>
 <footer class="py-12 px-6 text-center">
   <p class="text-surface-500 text-sm">&copy; <%= Date.current.year %> phish.directory</p>
 </footer>

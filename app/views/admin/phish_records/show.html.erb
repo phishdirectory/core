@@ -1,0 +1,46 @@
+<% value = record_value(@record) %>
+<% content_for :title, value.truncate(60) %>
+
+<header class="px-8 py-6 border-b border-surface-200/50 flex items-center justify-between bg-surface-50/50 sticky top-0 z-40 backdrop-blur-sm">
+  <div class="flex items-center gap-4">
+    <%= link_to records_path, class: "text-surface-500 hover:text-surface-900 transition-colors", "aria-label": "Back" do %>
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 19l-7-7 7-7"/></svg>
+    <% end %>
+    <div>
+      <% if record_config.heading %>
+        <h1 class="text-xl font-semibold text-surface-900"><%= record_config.heading %></h1>
+      <% else %>
+        <h1 class="text-xl font-semibold text-surface-900 font-mono"><%= value %></h1>
+      <% end %>
+      <p class="text-sm text-surface-500 mt-0.5 font-mono"><%= @record.public_id %></p>
+    </div>
+  </div>
+</header>
+
+<div class="p-8">
+  <%= render_optional "banner", record: @record %>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 space-y-6">
+      <%= render "admin/shared/verdict_card", record: @record, singular: record_config.singular %>
+      <%= render_optional "extras", record: @record %>
+    </div>
+
+    <div class="space-y-6">
+      <%= render_optional "aside", record: @record %>
+
+      <%= render "shared/card", title: "Details" do %>
+        <div class="p-5 space-y-4">
+          <%= render_optional "details", record: @record %>
+          <%= render "admin/shared/lifecycle_fields", record: @record %>
+        </div>
+      <% end %>
+
+      <%= render "shared/card", title: "External Tools" do %>
+        <div class="p-5 space-y-2">
+          <%= render "external_tools", record: @record %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

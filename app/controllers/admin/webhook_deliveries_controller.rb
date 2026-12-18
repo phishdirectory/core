@@ -5,24 +5,12 @@ module Admin
     before_action :set_delivery, only: [ :show, :retry ]
 
     def index
-      @deliveries = WebhookDelivery.order(created_at: :desc)
+      deliveries = WebhookDelivery.order(created_at: :desc)
+      deliveries = deliveries.where(status: params[:status]) if WebhookDelivery::STATUSES.include?(params[:status])
+      deliveries = deliveries.where(event: params[:event]) if params[:event].present?
+      deliveries = deliveries.retryable if params[:retryable] == "true"
 
-      # Status filter
-      if params[:status].present? && WebhookDelivery::STATUSES.include?(params[:status])
-        @deliveries = @deliveries.where(status: params[:status])
-      end
-
-      # Event filter
-      if params[:event].present?
-        @deliveries = @deliveries.where(event: params[:event])
-      end
-
-      # Retryable filter
-      if params[:retryable] == "true"
-        @deliveries = @deliveries.retryable
-      end
-
-      @deliveries = @deliveries.page(params[:page])
+      @deliveries = deliveries.page(params[:page])
     end
 
     def show
