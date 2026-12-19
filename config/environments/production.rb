@@ -1,4 +1,5 @@
 require "active_support/core_ext/integer/time"
+require_relative "../trusted_proxies"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -29,6 +30,10 @@ Rails.application.configure do
 
   # Skip http-to-https redirect for the default health check endpoint.
   # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
+
+  # Cloudflare, Traefik on alastor and Thruster sit in front of Puma. Trust
+  # them, so request.remote_ip is the client (config/trusted_proxies.rb).
+  config.action_dispatch.trusted_proxies = TrustedProxies::ALL
 
   # Log to STDOUT with the current request id as a default log tag.
   config.log_tags = [ :request_id ]

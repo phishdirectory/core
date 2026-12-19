@@ -1,6 +1,19 @@
 # frozen_string_literal: true
 
 class Rack::Attack
+  ### Client address ###
+  #
+  # Rack's req.ip trusts only loopback and the private ranges, so behind
+  # Cloudflare it is a Cloudflare edge, and every client behind one edge would
+  # share one bucket. ActionDispatch::RemoteIp runs before this middleware and
+  # trusts the whole proxy chain (config/trusted_proxies.rb), so key every
+  # rule on its answer.
+  class Request
+    def remote_ip
+      @remote_ip ||= (env["action_dispatch.remote_ip"] || ip).to_s
+    end
+  end
+
   ### Configure Cache ###
   #
   # Must be the shared cache, not a per-process one. With an in-process
@@ -13,7 +26,7 @@ class Rack::Attack
   # If any single client IP is making tons of requests, then they're
   # having a problem that we can help with. (Alarm bells ring)
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    req.ip unless req.path.start_with?("/assets")
+    req.remote_ip unless req.path.start_with?("/assets")
   end
 
   ### Prevent Brute-Force Login Attacks ###
@@ -32,7 +45,7 @@ class Rack::Attack
   end
 
   throttle("password_logins/ip", limit: 5, period: 20.seconds) do |req|
-    req.ip if req.path == PASSWORD_LOGIN_PATH && req.post?
+    req.remote_ip if req.path == PASSWORD_LOGIN_PATH && req.post?
   end
 
   # Per-account, so rotating source IPs does not buy an attacker unlimited
@@ -48,7 +61,7 @@ class Rack::Attack
 
   ### Magic Link Rate Limiting ###
   throttle("magic_links/ip", limit: 3, period: 1.minute) do |req|
-    req.ip if req.path == MAGIC_LINK_PATH && req.post?
+    req.remote_ip if req.path == MAGIC_LINK_PATH && req.post?
   end
 
   throttle("magic_links/email", limit: 3, period: 5.minutes) do |req|
@@ -59,7 +72,7 @@ class Rack::Attack
   # Also unthrottled until now, and it sends mail to an address the caller
   # chooses.
   throttle("password_resets/ip", limit: 5, period: 1.hour) do |req|
-    req.ip if req.path == FORGOT_PASSWORD_PATH && req.post?
+    req.remote_ip if req.path == FORGOT_PASSWORD_PATH && req.post?
   end
 
   throttle("password_resets/email", limit: 3, period: 1.hour) do |req|
@@ -120,7 +133,7 @@ class Rack::Attack
   # different invalid key each time lands in a fresh bucket every request. This
   # bounds unauthenticated API traffic by source instead.
   throttle("api/unauthenticated/ip", limit: 30, period: 1.minute) do |req|
-    req.ip if api_request?(req) && ApiCredential.from(req).blank?
+    req.remote_ip if api_request?(req) && ApiCredential.from(req).blank?
   end
 
   ### Public XARF Utility ###
@@ -137,28 +150,35 @@ class Rack::Attack
   end
 
   throttle("xarf/ip", limit: 10, period: 1.minute) do |req|
-    req.ip if xarf_lookup?(req)
+    req.remote_ip if xarf_lookup?(req)
   end
 
   throttle("xarf/ip/hourly", limit: 60, period: 1.hour) do |req|
-    req.ip if xarf_lookup?(req)
+    req.remote_ip if xarf_lookup?(req)
   end
 
   ### Signup Throttling ###
   throttle("signups/ip", limit: 5, period: 1.hour) do |req|
-    req.ip if req.path == SIGNUP_PATH && req.post?
+    req.remote_ip if req.path == SIGNUP_PATH && req.post?
   end
 
   ### Blocklist Bad Actors ###
   # Block requests from bad IPs (configured elsewhere)
   # blocklist("block bad IPs") do |req|
-  #   BadIp.exists?(req.ip)
+  #   BadIp.exists?(req.remote_ip)
   # end
 
   ### Safelist Trusted IPs ###
+  # Health checks: Traefik on alastor polls /up on both slots every 5 seconds,
+  # and the deploy script polls it on loopback. They must never count against
+  # req/ip or be throttled.
+  safelist("health checks") do |req|
+    req.path == "/up"
+  end
+
   # Always allow requests from localhost in development
   safelist("allow from localhost") do |req|
-    "127.0.0.1" == req.ip || "::1" == req.ip
+    "127.0.0.1" == req.remote_ip || "::1" == req.remote_ip
   end
 
   ### Custom Response ###
@@ -180,10 +200,10 @@ end
 # Log blocked and throttled requests
 ActiveSupport::Notifications.subscribe("throttle.rack_attack") do |_name, _start, _finish, _id, payload|
   req = payload[:request]
-  Rails.logger.warn "[Rack::Attack] Throttled #{req.ip} - #{req.request_method} #{req.path}"
+  Rails.logger.warn "[Rack::Attack] Throttled #{req.remote_ip} - #{req.request_method} #{req.path}"
 end
 
 ActiveSupport::Notifications.subscribe("blocklist.rack_attack") do |_name, _start, _finish, _id, payload|
   req = payload[:request]
-  Rails.logger.warn "[Rack::Attack] Blocked #{req.ip} - #{req.request_method} #{req.path}"
+  Rails.logger.warn "[Rack::Attack] Blocked #{req.remote_ip} - #{req.request_method} #{req.path}"
 end
