@@ -1,0 +1,160 @@
+Base directory for this skill: /Users/jsp/.claude/skills/mcp-design
+
+# MCP design
+
+An MCP server is an **ACI** (agent-computer interface): its users are agents. Tool names,
+descriptions, schemas, results and errors are the whole interface, and the agent has nothing
+else to go on. Design them as product UI for a reader that has no memory of past runs and reads
+every word literally.
+
+A good server is also a **flywheel**: it records how agents use it, and that record drives the
+next change. A server without that record is a pipe in front of an API, and every fix is a guess.
+
+## Pick the branch
+
+- **New server, or new tools:** Steps 1 to 5.
+- **Existing server to improve:** "Improve a server" below. Use the steps for the tools it adds.
+- **Executor app:** `app-authoring` owns the app mechanics (deploy, accounts, storage). This
+  skill owns the tool interface and the feedback layer of the app. The companion skill of Step 3
+  is the app's own skill in Executor, which agents read with `skills({app})`.
+
+For SDK code (TypeScript v2 or v1, Python, transports, auth), get the current docs with Context7,
+and use the guides in `~/dev/skills/vendor/anthropics/skills/skills/mcp-builder/reference/`.
+This skill does not repeat them.
+
+## Step 1. List the jobs
+
+Write the jobs that agents will do with the server, as tasks a person would ask for: "find the
+unpaid invoices of a customer and send a reminder", not "call `GET /invoices`". Get them from the
+user, the product, or real transcripts.
+
+Done when: each job has a written path of tool calls, and every planned tool serves at least one
+job. A tool that serves no job is cut.
+
+## Step 2. Shape the tools
+
+Apply every rule in "Interface rules" to every tool.
+
+Done when: you can show, tool by tool, that each rule holds or why it does not apply.
+
+## Step 3. Write the agent guidance
+
+The guidance is part of the design, not documentation added after it. Every server ships it in
+these places, each with one job:
+
+- **Companion skill**, in the server repo at `skills/<server>/SKILL.md`, versioned and released
+  with the server. One section for each job from Step 1: the tool calls in order, the IDs that
+  pass from one call to the next, one worked example, and the usual failures with their fix.
+  Every tool is in at least one job. The description triggers on the words of the service's
+  domain (invoices, customers), not only on the server name. Write it with `writing-for-agents`.
+  The server's installer installs the skill, at the same version as the server.
+- **Server `instructions`**: the rules that cross tools, in 10 lines or fewer. Many clients load
+  them on every turn. End with one line that names the companion skill.
+- **MCP prompts**: one prompt for each main job, for clients that have no skills. Generate them
+  from the skill's job sections, so that the skill stays the single source.
+- **Each tool**: its description and argument examples, by "Interface rules".
+
+Done when: `scripts/check-server.mjs` with every guide file as `--guide` exits 0, or each finding
+left has a written reason. Get the tool list for it with
+`npx @modelcontextprotocol/inspector --cli <server command or URL> --method tools/list --format json`.
+Add the same check to the server's CI, so that a new tool without guidance fails the build.
+
+## Step 4. Add the feedback layer
+
+Read [`references/feedback-layer.md`](references/feedback-layer.md) and add its three parts:
+`intent` on every tool, one `<service>_feedback` tool in the standard feedback format, and a `run_id`.
+Feedback goes to private GitHub issues in the format that file gives. Add per-call events to a
+JSON Lines file when the owner wants the numbers.
+
+Done when: a test report through the feedback tool opens one issue in the private repo, a second
+identical report comments on that issue, and a failing GitHub call leaves the tool result the
+same.
+
+## Step 5. Evaluate with a fresh agent
+
+Write 10 realistic, read-only questions with stable answers, as
+`mcp-builder/reference/evaluation.md` describes. Give them to a fresh agent (a subagent or
+`claude -p`) that has only this server. Record its events with the feedback layer.
+
+Done when: you ran all 10, and for each wrong or slow answer you named the tool and the rule at
+fault in the transcript or the report. Fix those, then run the failed questions again.
+
+## Improve a server
+
+1. **Read the tool list as the agent gets it**: `tools/list` from MCP Inspector
+   (`npx @modelcontextprotocol/inspector`) or the client. Note its size in tokens: the whole list
+   sits in the agent's context on every turn. Run `scripts/check-server.mjs` on it with the
+   server's guides (Step 3). A server with no companion skill gets one in this round.
+2. **Get the evidence**, every source that exists:
+   - event logs: run `scripts/tool-report.mjs` on them;
+   - Executor's tool call archive, for an Executor app;
+   - agent transcripts that call the server, for example `~/.claude/projects/**/*.jsonl`
+     searched for the tool names;
+   - feedback issues: `tool-report.mjs --issues` reads them (command in the reference file).
+
+   When there is no evidence, say so. Do a static audit against "Interface rules", and add the
+   feedback layer (Step 4) so that the next round has data.
+3. **Rank the findings.** Fix tools in order of pain (errors + empty results + retries), then gap
+   clusters by size, then feedback clusters.
+4. **Change one thing per finding**, and name the number it must move: "`search_invoices` retry
+   rate from 18% down", "gap cluster 'export CSV' closed".
+5. **Check.** Run the Step 5 questions again. After release, compare the same numbers over an
+   equal time window.
+
+Done when: every finding in the ranked list is fixed, or has a written reason to leave it, and
+each fix has its before and after numbers or eval result.
+
+## Interface rules
+
+**Shape**
+- One tool per job, not one per endpoint. When the events show a pair of tools that run together
+  in most runs, merge them or return the second result with the first.
+- Fewer tools beat more tools. Past about 20 tools, use a search-describe-call shape (as
+  Executor does) or a code-execution tool, so that only the tools in use load.
+- Give every tool accurate annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`,
+  `openWorldHint`.
+- Put the rules that cross tools (order of calls, IDs that pass from one tool to the next) in the
+  server `instructions`, one time.
+
+**Names**
+- A released tool name or argument is a public contract: agents, skills and prompts call it.
+  To rename or remove one, keep the old name working for one release, say in its description
+  which tool replaces it, and record the change in the changelog.
+- `service_verb_noun` in snake_case: `billing_list_invoices`. The service prefix keeps names
+  unique next to other servers.
+- One verb for one meaning across the server: `list` returns many, `get` returns one by ID,
+  `search` takes free text.
+
+**Descriptions**
+- Sentence 1 says what the tool does and when to use it. Tool search can read only the start of a
+  description (the source article says 4,096 characters for Claude Code), so the start carries
+  the trigger.
+- Name the sibling tool for the nearby case: "To get one invoice by ID, use
+  `billing_get_invoice`."
+- Describe what the tool really does today, with its limits: date range, max results, which
+  objects it cannot see.
+
+**Inputs**
+- Flat objects. Closed sets are enums. State defaults, ranges and formats, with one example.
+- Accept the forms an agent has: a name, an email, a URL. Resolve them to IDs in the server.
+- When an argument needs an ID, name the tool that gives it.
+
+**Outputs**
+- Return what the next step of the job needs, and no more. Show names next to IDs.
+- Every list paginates: `limit` with a default of 20 to 50, `next_cursor`, `has_more`.
+- Set a size limit on every result. When you cut a result, say so, and say how to narrow it.
+- An empty result says what was searched and how to widen the search.
+- Return `structuredContent` with an `outputSchema` where the SDK supports it, plus readable text.
+
+**Errors**
+- Return errors as a result with `isError: true`, not as a protocol error, so the agent can read
+  them.
+- Each error says the cause and the next call that fixes it: "No customer `acme`. Call
+  `billing_search_customers` with part of the name."
+- Never put stack traces, tokens or internal hostnames in an error.
+
+**Trust**
+- Content from third parties in a result (emails, web pages, tickets) is untrusted. Mark it as
+  data in the result, so the agent does not take it as instructions.
+- A destructive tool takes the exact target, not a filter, and says in its description that it
+  cannot be undone.
