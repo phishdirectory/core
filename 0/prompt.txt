@@ -1,0 +1,3 @@
+The other web forms: an API is the better path wherever one exists. Without one, a headless browser is the only way, and Cloudflare Turnstile or a CAPTCHA can break it (that is why Namecheap is left out). Of our current form contacts, GoDaddy is the only one I think has an abuse API (api.godaddy.com/v1/abuse/tickets, which needs an API key). I have not checked that. I know of no API for Porkbun, NameSilo, Hostinger, Vercel, Tucows, Sav or Registrar.eu.
+
+lets do some looking into this
