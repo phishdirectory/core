@@ -164,4 +164,51 @@ class Report::CaseTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::RecordNotFound) { report_case.retry_submission_by!(other.public_id) }
     assert other.reload.failed?
   end
+
+  test "escalate_by! on a stale copy of an escalated case does nothing and sends no second email" do
+    report_case = create_test_report_case
+    stale = Report::Case.find(report_case.id)
+    user = create_test_user(access_level: :admin)
+
+    assert report_case.escalate_by!(user)
+    assert_no_enqueued_emails do
+      assert_not stale.escalate_by!(user)
+    end
+  end
+
+  test "escalate_by! with no user changes nothing" do
+    report_case = create_test_report_case
+
+    assert_raises(NoMethodError) { report_case.escalate_by!(nil) }
+    assert report_case.reload.pending?
+  end
+
+  test "escalate_by! records the whodunnit that the caller set" do
+    report_case = create_test_report_case
+    user = create_test_user(access_level: :admin)
+
+    PaperTrail.request(whodunnit: user.pd_id) { report_case.escalate_by!(user) }
+
+    assert_equal user.pd_id, report_case.versions.last.whodunnit
+  end
+
+  test "retry_submission_by! on a stale copy of a retried submission queues no second job" do
+    report_case = create_test_report_case
+    submission = failed_submission(report_case)
+    stale_case = Report::Case.find(report_case.id)
+
+    assert report_case.retry_submission_by!(submission.public_id)
+    assert_no_enqueued_jobs(only: Report::SubmitReportJob) do
+      assert_not stale_case.retry_submission_by!(submission.public_id)
+    end
+  end
+
+  test "retry_submission_by! records the whodunnit that the caller set" do
+    report_case = create_test_report_case
+    submission = failed_submission(report_case)
+
+    PaperTrail.request(whodunnit: "pd_admin") { report_case.retry_submission_by!(submission.public_id) }
+
+    assert_equal "pd_admin", submission.versions.last.whodunnit
+  end
 end

@@ -116,29 +116,47 @@ class Report::Case < ApplicationRecord
     end
   end
 
-  # Escalates the case for a staff member and emails the team.
+  # Escalates the case for a staff member and emails the team. The caller
+  # sets PaperTrail.request.whodunnit: the controllers do it, and a tool
+  # must do it too.
   #
+  # The case row is locked, so two calls at once escalate the case once and
+  # send one email.
+  #
+  # @param user [User] the staff member, named in the email
   # @return [Boolean] false when the case cannot be escalated
   def escalate_by!(user)
-    return false unless may_escalate?
+    reason = "Manual escalation by #{user.pd_id}"
+    escalated = with_lock do
+      next false unless may_escalate?
 
-    escalate!
-    Report::TeamNotificationMailer.with(case: self, reason: "Manual escalation by #{user.pd_id}")
-      .case_escalated
-      .deliver_later
+      escalate!
+      true
+    end
+    return false unless escalated
+
+    Report::TeamNotificationMailer.with(case: self, reason: reason).case_escalated.deliver_later
     true
   end
 
-  # Sends a failed submission of this case again. PaperTrail whodunnit
-  # records who asked for it.
+  # Sends a failed submission of this case again. The caller sets
+  # PaperTrail.request.whodunnit, so the version records who asked for it.
   #
+  # The submission row is locked, so two calls at once queue one job.
+  #
+  # @param submission_public_id [String] the public ID of a submission of this case
   # @raise [ActiveRecord::RecordNotFound] when the submission is not of this case
   # @return [Boolean] false when the submission cannot be retried
   def retry_submission_by!(submission_public_id)
     submission = submissions.find_by_public_id!(submission_public_id)
-    return false unless submission.may_retry_submission?
+    retried = submission.with_lock do
+      next false unless submission.may_retry_submission?
 
-    submission.retry_submission!
+      submission.retry_submission!
+      true
+    end
+    return false unless retried
+
     Report::SubmitReportJob.perform_later(submission.id)
     true
   end
