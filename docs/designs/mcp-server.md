@@ -1,7 +1,7 @@
 # phish.directory MCP server
 
 *   **Author:** Jasper Mayone
-*   **Status:** Proposed (revision 2, after the EGM review of 2026-12-19)
+*   **Status:** Proposed (revision 3, after the EGM re-audit of 2026-12-19)
 *   **Date:** 2026-12-19
 
 --------------------------------------------------------------------------------
@@ -175,7 +175,7 @@ The author can change a drafter's decision.
 *   Phase 2 needs a list of the clients that support form elicitation on the
     2026-07-28 protocol. The phase 2 verification checks Claude Code and
     claude.ai. If neither supports it when phase 2 is ready, the staff write
-    tools work only in the admin pages until one does.
+    tools work only in the web pages until one does.
 
 ## Critical User Journeys (CUJs)
 
@@ -264,7 +264,7 @@ The author can change a drafter's decision.
 *   **Given**: an admin uses a client without form elicitation.
 *   **When**: the agent calls `pd_add_protection`.
 *   **Then**: nothing changes. The tool error says that this client cannot ask
-    for confirmation, and names the admin page for the change.
+    for confirmation, and names the page for the change (`/admin/protections`).
 
 #### CUJ 11: A missing scope
 
@@ -392,7 +392,12 @@ the person's account level is at or above the tool's minimum level.
 | `protections` | "Protections" | `pd_list_protections`, `pd_add_protection`, `pd_remove_protection` | `admin` | 2 |
 | `iok` | "IOK indicators" | `pd_search_iok_indicators`, `pd_update_iok_indicator` | `admin` | 2 |
 
-How the consent page sets the token's scopes:
+The rules below apply only to an MCP application: an application with
+`dynamic: true` (it registered itself or uses a metadata document). Every other
+application keeps Doorkeeper's normal consent page and its own scopes, with no
+change.
+
+How the consent page sets the token's scopes for an MCP application:
 
 1.  When the client sends no `scope`, the page treats the request as a request
     for all five MCP scopes.
@@ -409,6 +414,9 @@ Other rules:
 *   The existing scopes `read`, `write` and `admin` give no MCP tool. A token
     with none of the five MCP scopes gets `403 insufficient_scope` on `/mcp`.
     Doorkeeper's `default_scopes` stays `read` for the existing clients.
+*   Only an MCP application can hold an MCP scope. The authorize step removes
+    MCP scopes from a request by any other application, and `/mcp` answers
+    `403` for a token whose application is not `dynamic`.
 *   `/mcp` answers `401` for a token without a resource owner (a
     `client_credentials` token). It answers `403` when
     `user.can_authenticate?` is false (suspended, deactivated or locked).
@@ -455,7 +463,7 @@ Phase 1 tools:
 | `pd_check_bulk` | `values` (1 to 100), optional `kind` | Checks many values. Returns `results`, and `invalid` as a list of `{ value, reason }`. | as `pd_check` |
 | `pd_get_verdict` | `verdict_id`, or `value` with optional `kind` | Lists the sources of a verdict, the matched IOK rules, the protection or the trusted source. | read-only |
 | `pd_whois` | `domain` | WHOIS data from `Phish::DomainExpiryService#lookup`. Text fields are untrusted content. | read-only, open world |
-| `pd_feedback` | `category`, `summary`, optional `tool`, `details`, `blocked` | Stores a report about the tools. | not read-only, not destructive |
+| `pd_feedback` | `category`, `summary`, optional `tool` (a free string, checked against the tools that the person can see), `details`, `blocked` | Stores a report about the tools. | not read-only, not destructive |
 
 Phase 2 tools:
 
@@ -470,11 +478,35 @@ Phase 2 tools:
 | `pd_escalate_case` | `case_id` | Escalates the case and emails the team. | not read-only, open world | yes |
 | `pd_resolve_case` | `case_id` | Resolves the case. | not read-only | yes |
 | `pd_retry_submission` | `case_id`, `submission_id` | Queues the abuse report again, to an outside abuse contact. | not read-only, open world | yes |
-| `pd_list_protections` | optional `kind`, `q`, `limit`, `cursor` | Lists protections with value, reason and author. | read-only | no |
+| `pd_list_protections` | optional `kind`, `q` (part of the value, `protectable_value ILIKE`), `limit` (default 20, max 50), `cursor` | Lists kept protections, newest first, with value, reason and author. | read-only | no |
 | `pd_add_protection` | `value`, optional `kind` (`domain` or `url`), `reason` | Protects a domain or URL. | not read-only | yes |
 | `pd_remove_protection` | `protection_id` | Removes one protection (soft delete). A later check can flag the value again. | destructive | yes |
-| `pd_search_iok_indicators` | optional `q`, `severity`, `enabled`, `limit`, `cursor` | Lists IOK indicators. | read-only | no |
+| `pd_search_iok_indicators` | optional `q` (part of the slug or title, `ILIKE`), `severity` (the effective severity), `enabled`, `limit` (default 20, max 50), `cursor` | Lists IOK indicators by slug. | read-only | no |
 | `pd_update_iok_indicator` | `indicator_id`, optional `enabled`, `severity_override` (a severity, or `null` to clear) | Turns a rule on or off and corrects its severity. | not read-only | yes |
+
+Every list tool uses one cursor format: base64url JSON of the sort key and the
+ID of the last row (cases: `created_at`, `id`; protections: `created_at`, `id`;
+indicators: `slug`, `id`). The result has `next_cursor` and `has_more`.
+
+Output schemas (each tool returns `structuredContent` with these fields, and the
+same data as text):
+
+| Tool | Fields |
+| --- | --- |
+| `pd_check` | the fields of `as_api_json` for the kind, `kind`, `check_status` (`done` or `running`), `retry_after_seconds` (null when done) |
+| `pd_check_bulk` | `results` (a list of `pd_check` results, in input order), `invalid` (a list of `{ value, reason }`) |
+| `pd_get_verdict` | `verdict_id`, `value`, `kind`, `classification`, `confidence`, `checked_at`, `sources` (a list of `{ service, verdict, confidence, evidence_url }`), `iok_matches` (a list of `{ slug, title, tags, severity, reference_urls }`, or null for older verdicts), `protection` (`{ protection_id, reason }` or null), `trusted_source` (name or null) |
+| `pd_whois` | `domain`, `source` (`rdap` or `whois`), `registered_at`, `updated_at_registry`, `expires_at`, `dnssec`, and `untrusted_content` with the text fields that the registry or registrar wrote: `registrar`, `registrar_url`, `nameservers`, `status` |
+| `pd_feedback` | `feedback_id`, `fingerprint`, `status` (`open`) |
+| `pd_get_next_review` | `item_id`, `kind`, `value`, `verdict` (as in `pd_get_verdict`), `scam_categories` (a list of `{ key, label, subcategories }`), `queue_remaining` |
+| `pd_classify`, `pd_mark_clean`, `pd_skip_review` | `item_id`, `changed` (boolean), `not_changed` (reason or null) |
+| `pd_search_cases` | `cases` (a list of `{ case_id, case_number, status, value, needs_manual_review, created_at }`), `next_cursor`, `has_more` |
+| `pd_get_case` | `case_id`, `case_number`, `status`, `value`, `needs_manual_review`, `submissions` (a list of `{ submission_id, recipient, status, sent_at }`), `emails` (a list of `{ direction, sent_at, subject, untrusted_content }`) |
+| `pd_escalate_case`, `pd_resolve_case`, `pd_retry_submission` | `case_id`, `status` (after the change), `changed`, `not_changed` |
+| `pd_list_protections` | `protections` (a list of `{ protection_id, kind, value, reason, author, created_at }`), `next_cursor`, `has_more` |
+| `pd_add_protection`, `pd_remove_protection` | `protection_id`, `value`, `changed`, `not_changed` |
+| `pd_search_iok_indicators` | `indicators` (a list of `{ indicator_id, slug, title, severity, severity_override, enabled, source }`), `next_cursor`, `has_more` |
+| `pd_update_iok_indicator` | the indicator fields above, `changed`, `not_changed` |
 
 The tool set does not include: rotating a case's public link (it breaks the
 links in reports already sent), the IOK sync (a daily job does it), and the
@@ -528,7 +560,12 @@ A tool with "Confirmation: yes" asks the person before it changes anything.
 
 *   **Refusal.** When the request does not declare form elicitation on the
     2026-07-28 protocol, the tool returns a tool error: "This client cannot ask
-    you to confirm changes. Make this change in the admin page: <URL>."
+    you to confirm changes. Make this change on this page: <URL>." The URL
+    for each area:
+    *   review: `dashboard_classification_url` for the item;
+    *   cases: `admin_report_case_url` for the case;
+    *   protections: `admin_protections_url`;
+    *   IOK: `admin_iok_indicator_url` for the indicator.
 *   **Question.** The first call returns `input_required` with one form
     question. The message names the record and the change, for example
     "Escalate case case_8k2m (example-login.com) and email the team?"
@@ -537,7 +574,9 @@ A tool with "Confirmation: yes" asks the person before it changes anything.
 *   **Sealed state.** AES-256-GCM, bound to the tool, a digest of the
     arguments, the user and a version of the target. The state expires after 10
     minutes. The version is a value that the change itself alters:
-    *   a case: its `status`;
+    *   a case (escalate, resolve): its `status`;
+    *   a submission (retry): the submission's `status`, so a replayed answer
+        after the retry ran finds a changed version and does nothing;
     *   a classification: the count of the reviewer's classifications of the
         item;
     *   a clean mark: the item's `marked_clean_at`;
@@ -556,6 +595,10 @@ A tool with "Confirmation: yes" asks the person before it changes anything.
 *   A record that the person cannot see gives the same "not found" as a record
     that does not exist.
 *   An `item_id` with a prefix other than `dom_` or `url_` gives "not found".
+*   `pd_whois` maps the errors of `Phish::DomainExpiryService`:
+    `DomainNotFoundError` gives "not found", `UnavailableError` gives "WHOIS is
+    not available now, try later", and `RateLimitError` gives a tool error with
+    `retry_after_seconds`.
 *   `ActiveRecord::RecordInvalid` (for example a scam category that is not in
     the taxonomy) and the `ArgumentError` of `mark_as_clean!` become tool errors
     with the model's message.
@@ -577,7 +620,8 @@ person's confirmation.
 Rack::Attack limits `/mcp` per token, with the same numbers as the JSON API:
 
 *   A new bucket function `mcp_token_bucket(req)` returns `SecretDigest` of the
-    Bearer token for a `POST /mcp` with an `Authorization` header.
+    Bearer token for a `POST /mcp` with an `Authorization` header. `/mcp` is
+    not added to `THROTTLED_POST_PATHS`.
 *   `mcp/burst` 60 requests per 10 seconds, `mcp/minute` 200 requests per
     minute, `mcp/hour` 1,000 requests per hour.
 *   One request is one tool call. A `pd_check_bulk` of 100 values is one
@@ -585,25 +629,32 @@ Rack::Attack limits `/mcp` per token, with the same numbers as the JSON API:
 *   Vendor quotas stay protected by the vendor layer (`Phish::BaseService`,
     `RateLimitable`, `PhishServiceRetryJob`). A fresh verdict calls no vendor.
 
-Requests without a token (discovery, registration, token exchange, the first
-`/mcp` call):
+Requests without a token. The OAuth paths are `/.well-known/*`,
+`/oauth/register`, `/oauth/authorize`, `/oauth/token` and `/oauth/revoke`, plus
+`/mcp` when the request has no `Authorization` header:
 
 *   claude.ai sends every person's requests from Anthropic's published range
     `160.79.104.0/21`. For that range, these paths skip the per-IP limits and
     share one limit of 3,000 requests per minute.
 *   Other addresses get 30 requests per minute per IP on these paths, and
     `/oauth/register` gets 10 per minute per IP.
+*   A `/oauth/token` request with `grant_type=client_credentials` is not in
+    the per-IP rule, so confidential clients keep their limits of today.
 *   A limited request gets HTTP `429` from Rack::Attack, not a tool error.
 
 ### Logging, audit and feedback
 
 *   `McpController` includes a new `ApiRequestLogging` concern, moved out of
-    `Api::V1::BaseController`. Each `/mcp` request writes one `ApiRequest` row:
+    `Api::V1::BaseController`, with its `loggable_authenticatable` method. Each
+    `/mcp` request with a known user writes one `ApiRequest` row. A request
+    refused before the user is known (no token, a bad token) writes no row. The
+    row holds:
     the user, the OAuth application as `authenticatable`, the redacted body, and
-    two new columns: `mcp_tool` (the tool name or the JSON-RPC method) and
-    `mcp_intent` (the `intent` argument, cut at 500 characters).
+    two new columns: `mcp_tool` (`params.name` for `tools/call`, else the
+    JSON-RPC `method`) and `mcp_intent` (`params.arguments.intent`, cut at 500
+    characters).
 *   The admin API request pages show "OAuth application" for the new
-    `authenticatable` type.
+    `authenticatable` type, and can filter on it.
 *   PaperTrail `whodunnit` is the person's `pd_id`, the same value that web
     changes record.
 *   `pd_feedback` stores a row in `mcp_feedbacks`:
@@ -825,6 +876,14 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
     *   Keep `default_scopes :read`, `access_token_methods`, the token lifetime
         and `grant_flows` as they are.
     *   Use the custom authorizations controller (item 4).
+    *   Add `base_controller "ApplicationController"`. Today the config has no
+        `base_controller`, so Doorkeeper's controllers do not have
+        `current_user`, which `resource_owner_authenticator` and the views
+        need. With this setting the `ApplicationController` before_actions
+        (Ahoy, PaperTrail `user_for_paper_trail`) also run on the OAuth pages.
+        That is wanted: those pages are web pages.
+    *   In a `to_prepare` block, set
+        `Doorkeeper::AuthorizedApplicationsController.layout "dashboard"`.
 
 #### 3. `config/routes.rb` (Modify)
 
@@ -844,8 +903,22 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 *   **Proposed Changes**:
     *   Port. Keep: PKCE checks, the `resource` check, registration validation,
         the `unavailable` page for a client whose metadata fails.
-    *   The consent page follows the five rules in "Scopes and account levels".
-        It uses `Oauth::ConsentScopes.new(user:, application:, requested:)`.
+    *   The before_actions of `Oauth::AuthorizationsController`, in order:
+        1.  `load_client_metadata_document`: a `client_id` that is an HTTPS URL
+            loads or refreshes its `dynamic` application.
+        2.  `check_resource`: a `resource` other than the `/mcp` URL is refused.
+        3.  `normalize_scope`: for a `dynamic` application with a blank
+            `scope`, set `params[:scope]` to `McpTools::Scopes::NAMES.join(" ")`.
+            This runs before Doorkeeper's pre-authorization reads the scope.
+        4.  `drop_unapproved_scopes`: for a `dynamic` application, remove the
+            scopes that the consent rules drop. For any other application,
+            remove MCP scope names.
+        WIT's `sync_client_scopes` is not ported: an application's scopes are
+        set once, at registration.
+    *   For a `dynamic` application, the consent page follows the five rules in
+        "Scopes and account levels", through
+        `Oauth::ConsentScopes.new(user:, application:, requested:)`. Any other
+        application gets Doorkeeper's normal page and its normal scopes.
     *   Layout: `application`, the layout of `/auth/login`.
 
 #### 5. `app/services/oauth/{metadata,client_registration,client_metadata_document,metadata_document_client,redirect_uris,consent_scopes,invalid_client_metadata_error}.rb` (Create, port)
@@ -889,14 +962,17 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 
 #### 9. `app/helpers/navigation_helper.rb` (Modify)
 
-*   **Proposed Changes**: Add `nav_item("Connected apps", ...)` to the account
-    section, next to "API keys", so `navigation_coverage_test.rb` passes.
+*   **Proposed Changes**: Add `nav_item("Connected apps", ...)` to the
+    "Developer" section, after "API keys". Reason: a person finds it next to
+    the other access credentials. (`navigation_coverage_test.rb` checks only the
+    admin and dashboard controllers, so it does not require this item.)
 
 #### 10. `app/jobs/oauth_unused_clients_cleanup_job.rb` and `config/recurring.yml` (Create, Modify)
 
 *   **Type / Scope**: Job (`OauthUnusedClientsCleanupJob`, `maintenance` queue).
-*   **Proposed Changes**: Deletes a `dynamic` application that was created more
-    than one day ago and has no access token. Runs daily at 04:30.
+*   **Proposed Changes**: A port of WIT's `Cleanup::UnusedOauthClientsJob`.
+    It calls `destroy_all` on the `dynamic` applications that were created more
+    than one day ago and have no unrevoked access token. Runs daily at 04:30.
 
 #### 11. `config/initializers/cors.rb` (Modify)
 
@@ -908,16 +984,22 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 #### 12. `config/initializers/rack_attack.rb` (Modify)
 
 *   **Proposed Changes**:
+    *   `MCP_OAUTH_PATHS`: `/oauth/register`, `/oauth/authorize`,
+        `/oauth/token`, `/oauth/revoke`, and any path under `/.well-known/`.
+    *   `mcp_unauthenticated?(req)`: the path is in `MCP_OAUTH_PATHS`, or it is
+        `/mcp` and the request has no `Authorization` header. A
+        `POST /oauth/token` with `grant_type=client_credentials` is not
+        included, so confidential clients are not limited to 30 per minute.
     *   `mcp_platform?(req)`: the request comes from `160.79.104.0/21`.
-    *   `req/ip` skips platform requests to `/mcp`, `/oauth/*` and
-        `/.well-known/*`.
+    *   `req/ip` skips a request when `mcp_platform?` and
+        `mcp_unauthenticated?` are both true.
     *   `mcp/platform`: 3,000 requests per minute for the platform range on
-        those paths.
-    *   `mcp/unauthenticated/ip`: 30 requests per minute per IP on those paths
-        for a request without a Bearer token, except the platform range.
+        `mcp_unauthenticated?` requests.
+    *   `mcp/unauthenticated/ip`: 30 requests per minute per IP on
+        `mcp_unauthenticated?` requests, except the platform range.
     *   `oauth_register/ip`: 10 requests per minute per IP on
-        `POST /oauth/register`, except the platform range. Add the path to the
-        list that `rate_limiting_test.rb` checks.
+        `POST /oauth/register`, except the platform range.
+    *   `THROTTLED_POST_PATHS` does not change.
 
 #### 13. `app/views/docs/oauth.html.erb` (Modify)
 
@@ -933,7 +1015,13 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
     *   PKCE required for a public application;
     *   a wrong `resource` refused;
     *   a loopback redirect allowed in the test environment;
-    *   a request with no `scope` treated as all five scopes;
+    *   for a `dynamic` application, a request with no `scope` treated as all
+        five scopes;
+    *   for an existing confidential application, a request with no `scope`
+        and a request with `scope=read` each give a token with exactly `read`
+        (regression test);
+    *   for an existing confidential application, a request for `check` does
+        not give `check`;
     *   the checkboxes for a `user`, a `trusted` and an `admin` account, with the
         phase 2 flag on and off;
     *   the return to the consent page after login;
@@ -943,10 +1031,12 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 *   `test/integration/oauth_scopes_config_test.rb` (Create): the Doorkeeper
     list matches `McpTools::Scopes::NAMES`.
 *   `test/integration/connected_apps_test.rb` (Create): list and revoke.
-*   `test/integration/rate_limiting_test.rb` (Modify): the platform rules and the
-    register limit.
+*   `test/integration/rate_limiting_test.rb` (Modify): the platform rules, the
+    register limit, and a `client_credentials` token request that the per-IP
+    rule does not count.
 *   `test/jobs/oauth_unused_clients_cleanup_job_test.rb` (Create).
-*   These must pass with no edits: the existing `/oauth/userinfo` tests,
+*   These must pass with no edits: the `/oauth/userinfo` tests in
+    `api_authentication_test.rb` and `user_json_contract_test.rb`,
     `identity_api_test.rb`, `saml_idp_test.rb`.
 
 ### PR 2: Endpoint, base classes and the check tools
@@ -964,19 +1054,35 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 #### 17. `app/controllers/concerns/api_request_logging.rb` (Create) and `app/controllers/api/v1/base_controller.rb` (Modify)
 
 *   **Proposed Changes**:
-    *   Move `log_api_request`, `write_api_request_log` and their helpers into
-        the concern.
-    *   The early return in `write_api_request_log` checks a new
-        `loggable_authenticatable` method instead of the two key variables.
-    *   `McpController` returns the token's `Doorkeeper::Application` from that
-        method, and fills `mcp_tool` and `mcp_intent`.
+    *   Move `log_api_request`, `write_api_request_log`, their helpers and the
+        existing private `loggable_authenticatable` (today at
+        `base_controller.rb:166-168`) into the concern. The API controller
+        keeps its current definition.
+    *   Add a hook `api_request_extra_attributes` that returns `{}` in the
+        concern. `write_api_request_log` merges it into the row.
+    *   `McpController` overrides `loggable_authenticatable` to return the
+        token's `Doorkeeper::Application`, and sets `@current_user` so the row
+        gets the user.
+    *   `McpController#api_request_extra_attributes` parses the JSON-RPC body:
+        `mcp_tool` is `params.name` when `method` is `tools/call`, else
+        `method`; `mcp_intent` is `params.arguments.intent`, cut at 500
+        characters. A body that does not parse gives `nil` for both.
+    *   A request refused before the user is known writes no row, because
+        `loggable_authenticatable` is `nil`.
     *   `api_request_logging_test.rb` must pass with no edits.
 
 #### 18. `app/models/api_request.rb` and the admin API request views (Modify)
 
-*   **Proposed Changes**: Add `oauth_application?`. The admin list, its
-    `auth_type` filter and the detail page show "OAuth application" and the MCP
-    tool for these rows.
+*   **Files**: `app/models/api_request.rb`,
+    `app/controllers/admin/api_requests_controller.rb`, the views in
+    `app/views/admin/api_requests/`.
+*   **Proposed Changes**:
+    *   `ApiRequest`: add `oauth_application?` and the scope
+        `for_oauth_applications` (`authenticatable_type: "Doorkeeper::Application"`).
+    *   `Admin::ApiRequestsController::SCOPE_FILTERS[:auth_type]` gets
+        `"oauth" => :for_oauth_applications`.
+    *   The list and the detail page show "OAuth application" and the MCP tool
+        for these rows.
 
 #### 19. `app/controllers/mcp_controller.rb` (Create, port of `Api::McpController`)
 
@@ -1007,7 +1113,7 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
     `McpTools.for(user)` (classes whose minimum level the person meets and whose
     phase flag is on for the person); `McpTools.find(name)`.
 
-#### 22. `app/services/mcp_tools/server.rb` and `sdk_server.rb` (Create, port)
+#### 22. `app/services/mcp_tools/server.rb` (Create, port)
 
 *   **Proposed Changes**:
     *   `NAME = "phish-directory"`, `title`, `DESCRIPTION`, `INSTRUCTIONS` (see
@@ -1017,6 +1123,10 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
     *   `cache_scope: "private"`, `ttl_ms: 300_000`.
     *   Request state sealing with a key from `secret_key_base` and the salt
         `REQUEST_STATE_SALT`, 10 minutes (used from PR 5).
+    *   `SdkServer`, the subclass of the gem's server, stays nested in
+        `server.rb`, as in WIT. There is no `sdk_server.rb`.
+    *   `input_required_legacy_shim: false`: a client on an older protocol gets
+        the refusal of "Confirmation", not a shim.
 
 #### 23. `app/services/mcp_tools/base_tool.rb`, `tool_error.rb`, `schemas.rb` (Create, port)
 
@@ -1024,13 +1134,15 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
     *   `requires_scope` and `min_level`, set after `description`.
         `requires_scope` adds the fixed sentence "Needs the <label> scope." for
         scopes other than `check`.
-    *   Adds the optional `intent` property to every input schema.
+    *   Adds the optional `intent` property to every input schema, and removes
+        `intent` from the arguments before `perform` runs.
     *   An argument that is not in the schema gives a tool error.
     *   A missing scope gives a tool error with the label and the fix.
     *   `ToolError`, `ActiveRecord::RecordNotFound`,
         `ActiveRecord::RecordInvalid` and `ArgumentError` become `isError`
-        results. Other exceptions go to the error reporter and give "Internal
-        error. Try again later."
+        results. Other exceptions go to the error reporter
+        (`Rails.error.report`, as in WIT) and give "Internal error. Try again
+        later."
     *   Each tool returns `structuredContent` that matches its `output_schema`,
         and a short text form.
 *   `Schemas`: the verdict, the source entry, the IOK match and the error.
@@ -1051,7 +1163,10 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 *   **Proposed Changes**: The four tools in the phase 1 table, with the kind
     detection and `check_status` rules in "Checks". `pd_get_verdict` follows
     "Verdict reasons". `pd_whois` wraps WHOIS text fields as
-    `untrusted_content`.
+    `untrusted_content` and maps the service errors as "Errors" says.
+*   A constant `McpTools::KIND_MODELS` maps each kind name to its model through
+    `Phish::Observable.kinds`, and to the `Phish::Protection` type for
+    `domain` and `url`.
 
 #### 27. `config/initializers/rack_attack.rb` (Modify)
 
@@ -1065,15 +1180,21 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
     *   `401` for a token in the query string;
     *   `401` for a `client_credentials` token;
     *   `403` for a token with only `read`;
+    *   `403` for a token whose application is not `dynamic`, even with an MCP
+        scope;
     *   `403` for a locked user;
     *   `403` with the flag off;
     *   `405` on `GET`;
     *   `tools/list` gives 4 names for a `user`, a `trusted` and an `admin`
         account;
-    *   one `ApiRequest` row per call, with `mcp_tool` and `mcp_intent`.
+    *   one `ApiRequest` row per call, with `mcp_tool` and `mcp_intent`;
+    *   no `ApiRequest` row for a request without a token;
+    *   `intent` does not reach `perform`.
 *   `test/services/mcp_tools/{check,check_bulk,get_verdict,whois}_test.rb`
     (Create): each kind, kind detection, invalid values, the 100 limit,
-    `check_status`, IOK matches present and absent, untrusted wrapping.
+    `check_status`, IOK matches present and absent, untrusted wrapping, and
+    for `pd_whois` each of `DomainNotFoundError`, `UnavailableError` and
+    `RateLimitError`.
 *   `test/services/phish/bulk_observe_test.rb` (Create).
 *   `test/services/phish/scoring_test.rb` (Modify): the IOK summary keeps the
     matches.
@@ -1099,13 +1220,17 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 
 *   **Proposed Changes**: `pd_feedback`. The description starts: "Report a
     problem with these tools, or ask for a tool that does not exist." It returns
-    "Recorded. Continue with the tools you have." `tool` is an enum of the tool
-    names the person can see.
+    "Recorded. Continue with the tools you have." `tool` is a free string in
+    the schema, so the list stays the same for every person. `perform` checks it
+    against `McpTools.for(user)` and returns a tool error that lists the valid
+    names when it is not one of them.
 
 #### 31. `app/controllers/admin/mcp_feedbacks_controller.rb` and `app/views/admin/mcp_feedbacks/{index,show}.html.erb` (Create)
 
 *   **Proposed Changes**: The grouped list with filters, one report, and
-    **Mark resolved** for a group. Agent text is shown as plain text.
+    **Mark resolved** for a group: `post :resolve, on: :collection` with the
+    `fingerprint` parameter. The counts cover open reports only. Agent text is
+    shown as plain text.
     `app/helpers/navigation_helper.rb` gets an "MCP feedback" item in the admin
     section. Add the routes in the `admin` namespace.
 
@@ -1133,7 +1258,7 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 #### 35. Tests for PR 3 (Create)
 
 *   `test/services/mcp_tools/feedback_test.rb`: stores, cuts, fingerprints, the
-    daily limit.
+    daily limit, a `tool` name that the person cannot see.
 *   `test/integration/admin_mcp_feedbacks_test.rb`: grouping, filters, resolve,
     a resolved group opened again, plain-text rendering.
 *   `test/services/mcp_tools/skills_test.rb`: every code span is a tool name;
@@ -1147,13 +1272,13 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 #### 36. `app/models/concerns/classifiable.rb` (Modify)
 
 *   **Proposed Changes**:
-    *   `classification_refusal_for(user)` returns the reason a person cannot
-        classify the item (already classified by them, not classifiable), or
-        nil.
+    *   `classification_refusal_for(user)` returns one of three reasons, or
+        nil: already classified by this person, not classifiable (not phishing
+        or suspicious), or marked clean.
     *   `mark_clean_refusal` returns the reason an item cannot be marked clean
         (not suspicious, already marked), or nil.
-    *   `Dashboard::ClassificationsController` uses both. Its flash messages do
-        not change.
+    *   `Dashboard::ClassificationsController` checks only for nil. It keeps its
+        own flash text, so its messages do not change.
 
 #### 37. `app/services/review/queue.rb` (Create) and `app/controllers/dashboard/classifications_controller.rb` (Modify)
 
@@ -1167,24 +1292,39 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 *   **Proposed Changes**:
     *   `escalate_by!(user)`: guard `may_escalate?`, `escalate!`, and the
         `TeamNotificationMailer` with the reason text the controller sends today.
-    *   `retry_submission_by!(submission_public_id, user:)`: find the submission
-        of this case, guard `may_retry_submission?`, `retry_submission!`, and
-        `Report::SubmitReportJob.perform_later`.
+    *   `retry_submission_by!(submission_public_id)`: find the submission of
+        this case, guard `may_retry_submission?`, `retry_submission!`, and
+        `Report::SubmitReportJob.perform_later`. It takes no user: PaperTrail
+        `whodunnit` records the author.
     *   The controller calls both. `resolve` stays `may_resolve?` then
         `resolve!`, and the tool calls the same two methods.
 
 #### 39. `app/models/phish/protection.rb`, `app/models/iok/indicator.rb` (Modify)
 
-*   **Proposed Changes**: Add `has_paper_trail`. `Iok::Indicator` skips the
-    columns that the daily sync rewrites, so only admin changes make versions.
+*   **Proposed Changes**:
+    *   `Phish::Protection`: `has_paper_trail`.
+    *   `Iok::Indicator`: `has_paper_trail only: %i[enabled severity_override],
+        on: %i[update]`. The daily sync rewrites the other columns and creates
+        rows, so only admin changes make versions.
+    *   `Iok::Indicator.search(query)`: the `title ILIKE OR slug ILIKE` query,
+        moved from `Admin::IokIndicatorsController#search`, which then calls
+        it.
+    *   `Iok::Indicator.with_effective_severity(severity)`:
+        `where("COALESCE(severity_override, severity) = ?", severity)`.
+    *   `Phish::Protection.search(query)`: `protectable_value ILIKE`.
     The review actions keep their existing author columns
     (`Scam::Classification#user`, `marked_clean_by_id`), with no PaperTrail.
 
 #### 40. Tests for PR 4
 
-*   `test/models/classifiable_test.rb`, `test/services/review/queue_test.rb`,
-    `test/models/report/case_test.rb` (Create or Modify): each guard and side
-    effect.
+*   `test/models/concerns/classifiable_test.rb` (Create): the three reasons
+    and the clean-mark reasons.
+*   `test/services/review/queue_test.rb` (Create).
+*   `test/models/report/case_test.rb` (Modify): each guard and side effect of
+    `escalate_by!` and `retry_submission_by!`.
+*   `test/models/iok/indicator_test.rb` (Modify): a sync update makes no
+    version; an admin change of `enabled` makes one; `search` and
+    `with_effective_severity`.
 *   These must pass with no edits: `dashboard_classifications_test.rb`,
     `admin_report_pages_test.rb`, `admin_iok_indicators_test.rb`.
 
@@ -1196,8 +1336,12 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
     *   Port `write_hints(destructive:, open_world:)` and
         `with_confirmation(message, unchanged:, version:)`.
     *   Add the refusal: when the request does not declare form elicitation on
-        the 2026-07-28 protocol, raise a `ToolError` with the admin page URL.
-    *   `version:` takes the values in "Confirmation".
+        the 2026-07-28 protocol, raise a `ToolError` with the page URL of the
+        tool's area (see "Confirmation"). Each write tool defines
+        `refusal_url(args)`.
+    *   `version:` takes the values in "Confirmation". For example
+        `pd_escalate_case` passes `version: kase.status`, and
+        `pd_retry_submission` passes `version: submission.status`.
     *   `pd_skip_review` inherits `BaseTool`, not `BaseWriteTool`, so it has no
         confirmation.
 
@@ -1216,7 +1360,8 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 *   `test/services/mcp_tools/confirmation_test.rb` (Create, port): accept,
     decline, cancel, refusal without elicitation, a changed or expired state, a
     state of another user, a changed version.
-*   One test file for each review tool: scope missing, level too low, each
+*   Test files: `test/services/mcp_tools/{get_next_review,classify,mark_clean,skip_review}_test.rb`.
+    Each covers: scope missing, level too low, each
     guard, success with the author column.
 *   `test/integration/mcp_endpoint_test.rb` (Modify): with the flag on,
     `tools/list` gives 5, 9 and 9 names.
@@ -1228,19 +1373,25 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 *   **Proposed Changes**: The case tools. `pd_search_cases` uses
     `Report::Case.search` and a cursor: base64url JSON of
     `[created_at ISO 8601, id]`; a bad cursor gives a tool error.
+    `McpTools::Cursor` holds the encode and decode steps, and the protection
+    and IOK tools use it too.
     `pd_get_case` uses `find_by_public_id` or `find_by_flake_id`.
 
 #### 46. `app/services/mcp_tools/{list_protections,add_protection,remove_protection}.rb` (Create)
 
 *   **Proposed Changes**: The protection tools. `kind` maps to
     `Phish::Protection::PROTECTABLE_TYPES` (`domain` to `Phish::Domain`, `url`
-    to `Phish::Url`). An email or phone value gives a tool error. Removing a
-    protection that is already removed gives "not found".
+    to `Phish::Url`, through `McpTools::KIND_MODELS`). An email or phone value
+    gives a tool error. Removing a protection that is already removed gives
+    "not found". `pd_list_protections` uses `Phish::Protection.search` and
+    `McpTools::Cursor` on `[created_at, id]`.
 
 #### 47. `app/services/mcp_tools/{search_iok_indicators,update_iok_indicator}.rb` (Create)
 
 *   **Proposed Changes**: The IOK tools. A severity is checked with
-    `Iok::Severity.valid?`.
+    `Iok::Severity.valid?`. `pd_search_iok_indicators` uses
+    `Iok::Indicator.search`, `with_effective_severity` and `McpTools::Cursor`
+    on `[slug, id]`.
 
 #### 48. `app/mcp_skills/triage-report-cases/SKILL.md` (Create)
 
@@ -1248,9 +1399,11 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 
 #### 49. Tests for PR 6
 
-*   One test file for each tool, with the same cases as PR 5, plus: retry
-    queues the job, escalate sends the mail, a resolved case cannot be
-    escalated, PaperTrail versions with the person's `pd_id` for protections and
+*   Test files: `test/services/mcp_tools/{search_cases,get_case,escalate_case,resolve_case,retry_submission,list_protections,add_protection,remove_protection,search_iok_indicators,update_iok_indicator}_test.rb`
+    and `test/services/mcp_tools/cursor_test.rb`. They have the same cases as
+    PR 5, plus: retry queues the job, a replayed confirmation of a retry after
+    the retry ran queues no second job, escalate sends the mail, a resolved
+    case cannot be escalated, each refusal names the right page URL, PaperTrail versions with the person's `pd_id` for protections and
     IOK indicators.
 *   `test/integration/mcp_endpoint_test.rb` (Modify): with the flag on,
     `tools/list` gives 5, 9 and 19 names.
