@@ -269,7 +269,7 @@ apivoid:
 # Optional - Cloudflare. One custom token serves the URL scanner, the domain
 # ranking and abuse reports, so it needs "Account > URL Scanner: Edit",
 # "Account > Radar: Read" and "Account > Trust and Safety: Edit". The
-# fishfish_scope flag also needs "Account > Workers AI: Read", for Clef 2. Abuse
+# fishfish_scope flag also needs "Account > Workers AI: Read" and "Edit", for Clef 2. Abuse
 # reports go out as this account and show under "Submitted by your account".
 # The scanner and abuse reports need both keys. Every checked domain
 # and URL goes to Cloudflare as an Unlisted scan. A URL keeps its path, but
@@ -334,10 +334,11 @@ scoring:
     that the site is in scope. Below 0.5, the submission is skipped and keeps the answer in its
     `response_body`. When Clef cannot answer, the submission fails and is tried again, so no
     unclassified report goes out. With the flag off, every report goes to FishFish. Cloudflare
-    setup: add "Account > Workers AI: Read" to the token in `cloudflare.api_token`. Before you turn
-    the flag on, run `Report::FishfishScope.new(Report::Payload.new(domain: "example.com")).check`
-    in a console and see an answer. The response shape was written from the Clef 2 docs, without
-    a live call.
+    setup: add "Account > Workers AI: Read" and "Workers AI: Edit" to the token in
+    `cloudflare.api_token`. Both keys under `cloudflare` must belong to the same Cloudflare
+    account: a token with the id of a different account answers 401. Before you turn the flag
+    on, run `Report::FishfishScope.new(Report::Payload.new(domain: "example.com")).check` in a
+    console and see an answer.
 - **Background Jobs**: `/admin/jobs` (Mission Control)
 - **Analytics**: `/admin/blazer`
 - **Console Audits**: `/admin/console_audits`
