@@ -38,13 +38,13 @@ class Report::CaseTest < ActiveSupport::TestCase
     assert_nil Report::Case.find_by_public_token("' OR 1=1 --")
   end
 
-  test "the report payload carries the public url and the scam type" do
+  test "the report payload carries the scam type but not the public url" do
     report_case = create_test_report_case
     report_case.verdict_snapshot.update!(scam_category: "financial_crypto", scam_subcategory: "fake_exchange")
 
     payload = report_case.report_payload
 
-    assert_equal report_case.public_url, payload[:case_url]
+    assert_not payload.key?(:case_url), "a stored link would keep a live token in the submission and its versions"
     assert_equal "financial_crypto", payload[:scam_category]
     assert_equal "fake_exchange", payload[:scam_subcategory]
   end
@@ -78,7 +78,6 @@ class Report::CaseTest < ActiveSupport::TestCase
     report_case = legacy_case
 
     assert_match %r{/case/\h{32}\z}, report_case.public_url
-    assert_equal report_case.public_url, report_case.report_payload[:case_url]
     assert_equal report_case.public_token, Report::Case.find(report_case.id).public_token
   end
 

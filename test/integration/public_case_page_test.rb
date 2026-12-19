@@ -197,6 +197,29 @@ class PublicCasePageTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a URL case is a 404 once its domain is cleared or protected" do
+    url = Phish::Url.create!(url: "https://#{@domain.domain}/login")
+    url_case = Report::Case.create!(reportable: url, verdict_snapshot: @verdict, confidence_at_creation: 0.9)
+    get public_case_path(token: url_case.public_token)
+    assert_response :success
+
+    @domain.update!(verdict: Verdict.create!(classification: "clean", confidence_score: 0.9))
+    get public_case_path(token: url_case.public_token)
+    assert_response :not_found
+  end
+
+  test "a URL case is a 404 when its domain is on the protected list, with or without a domain record" do
+    host = "listed-#{SecureRandom.hex(3)}.example"
+    url_case = Report::Case.create!(reportable: Phish::Url.create!(url: "https://#{host}/login"),
+                                    verdict_snapshot: @verdict, confidence_at_creation: 0.9)
+    Phish::Protection.create!(protectable_type: "Phish::Domain", protectable_value: host,
+                              reason: "ours", protected_by: create_test_user(access_level: :admin))
+
+    get public_case_path(token: url_case.public_token)
+
+    assert_response :not_found
+  end
+
   test "a case whose site is on the protected list is a 404" do
     Phish::Protection.create!(protectable_type: "Phish::Domain", protectable_value: @domain.domain,
                               reason: "ours", protected_by: create_test_user(access_level: :admin))

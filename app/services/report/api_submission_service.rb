@@ -198,7 +198,11 @@ module Report
 
     def generic_body
       mapping = abuse_contact.web_form_fields&.dig("payload_mapping")
-      return mapping.transform_values { |key| payload[key] } if mapping.present?
+      if mapping.present?
+        # The stored payload has no case link: the link is read when the
+        # report is sent, so a replaced link is never sent.
+        return mapping.transform_values { |key| key.to_s == "case_url" ? report_case.public_url : payload[key] }
+      end
 
       {
         url: payload.target_url,

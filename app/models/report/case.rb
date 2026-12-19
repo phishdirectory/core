@@ -142,13 +142,15 @@ class Report::Case < ApplicationRecord
   end
 
   # A mistaken report stops being public once its site is removed, cleared
-  # or put on the protected list.
+  # or put on the protected list. A URL case also stops when its domain is
+  # cleared or protected, because an admin clears the domain, not each URL.
   def public_page_visible?
     record = reportable
-    return false if record.nil? || record.discarded?
-    return false if %w[clean protected].include?(record.classification)
+    return false if record.nil? || record.discarded? || cleared?(record)
+    return true unless record.is_a?(Phish::Url) && record.domain.present?
 
-    !record.protected?
+    site = Phish::Domain.find_by(domain: Phish::Domain.normalize(record.domain))
+    site ? !cleared?(site) : Phish::Domain.protection_for(record.domain).nil?
   end
 
   # A row written by code that predates the token has none until it is saved.
@@ -186,7 +188,6 @@ class Report::Case < ApplicationRecord
       sources: verdict_snapshot&.sources || [],
       detected_at: verdict_snapshot&.created_at&.iso8601,
       case_reference: case_number,
-      case_url: public_url,
       scam_category: scam_category,
       scam_subcategory: scam_subcategory,
       reporter: Report::Identity::ORG,
@@ -243,5 +244,9 @@ class Report::Case < ApplicationRecord
 
   def generate_public_token
     self.public_token ||= self.class.generate_public_token
+  end
+
+  def cleared?(record)
+    %w[clean protected].include?(record.classification) || record.protected?
   end
 end

@@ -55,4 +55,19 @@ class Report::FishfishSubmissionTest < ActiveSupport::TestCase
 
     assert_requested request
   end
+
+  test "a mapped case_url field gets the public case page as it is when sent" do
+    contact = create_test_abuse_contact(name: "Mapped Host", method: :api, email: nil, api_key: "secret",
+                                        api_endpoint: "https://abuse.example.test/mapped",
+                                        web_form_fields: { "payload_mapping" => { "link" => "case_url", "site" => "domain" } })
+    submission = create_test_submission(@case, contact)
+    @case.rotate_public_token!
+    request = stub_request(:post, "https://abuse.example.test/mapped")
+      .with { |req| JSON.parse(req.body) == { "link" => @case.public_url, "site" => @case.domain_name } }
+      .to_return(status: 202)
+
+    Report::ApiSubmissionService.new(submission).deliver
+
+    assert_requested request
+  end
 end
