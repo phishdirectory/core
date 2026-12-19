@@ -19,9 +19,11 @@ module McpTools
       { type: "object", properties: properties, required: (properties.keys - optional).map(&:to_s) }
     end
 
-    # The schema, or null.
+    # The schema, or null. An enum gets null as a value too, because a
+    # value outside the enum fails the check even when the type allows it.
     def self.nullable(schema)
-      schema.merge(type: [ *Array(schema[:type]), "null" ])
+      schema = schema.merge(type: [ *Array(schema[:type]), "null" ])
+      schema[:enum] ? schema.merge(enum: [ *schema[:enum], nil ]) : schema
     end
 
     def self.array(items) = { type: "array", items: items }

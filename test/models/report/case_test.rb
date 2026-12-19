@@ -128,6 +128,33 @@ class Report::CaseTest < ActiveSupport::TestCase
     assert report_case.reload.resolved?
   end
 
+  test "resolve_with_lock! resolves a case that may be resolved" do
+    report_case = create_test_report_case
+    report_case.update_columns(status: "escalated")
+
+    assert report_case.resolve_with_lock!
+    assert report_case.reload.resolved?
+    assert report_case.resolved_at
+  end
+
+  test "resolve_with_lock! does nothing to a case that cannot be resolved" do
+    report_case = create_test_report_case
+
+    assert_not report_case.resolve_with_lock!
+    assert report_case.reload.pending?
+  end
+
+  test "resolve_with_lock! on a stale copy of a resolved case does nothing" do
+    report_case = create_test_report_case
+    report_case.update_columns(status: "escalated")
+    stale = Report::Case.find(report_case.id)
+
+    assert report_case.resolve_with_lock!
+    resolved_at = report_case.reload.resolved_at
+    assert_not stale.resolve_with_lock!
+    assert_equal resolved_at, report_case.reload.resolved_at
+  end
+
   def failed_submission(report_case)
     submission = create_test_submission(report_case, create_test_abuse_contact)
     submission.update_columns(status: "failed", attempts: 3, last_error: "boom")

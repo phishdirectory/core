@@ -126,6 +126,21 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     assert_equal "mcp_disabled", response.parsed_body.dig("error", "code")
   end
 
+  # The kill switch: the launch turns the flag on for everyone, and turning
+  # it off in /admin/flipper closes /mcp again, also for an account that
+  # had it on its own.
+  test "turning the mcp_server flag off for everyone gives 403" do
+    Flipper.enable(:mcp_server)
+    rpc("tools/list")
+    assert_response :success
+
+    Flipper.disable(:mcp_server)
+    rpc("tools/list")
+
+    assert_response :forbidden
+    assert_equal "mcp_disabled", response.parsed_body.dig("error", "code")
+  end
+
   test "405 on get and delete" do
     get "/mcp"
     assert_response :method_not_allowed
@@ -137,11 +152,14 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
 
   CHECK_TOOLS = %w[pd_check pd_check_bulk pd_feedback pd_get_verdict pd_whois].freeze
   REVIEW_TOOLS = %w[pd_classify pd_get_next_review pd_mark_clean pd_skip_review].freeze
+  ADMIN_TOOLS = %w[pd_search_cases pd_get_case pd_escalate_case pd_resolve_case pd_retry_submission
+                   pd_list_protections pd_add_protection pd_remove_protection
+                   pd_search_iok_indicators pd_update_iok_indicator].freeze
 
-  def tool_names_by_level
+  def tool_names_by_level(per_account: true)
     %i[user trusted admin].to_h do |level|
       user = create_test_user(access_level: level)
-      Flipper.enable(:mcp_server, user)
+      Flipper.enable(:mcp_server, user) if per_account
       rpc("tools/list", token: token_for(user, scopes: MCP_SCOPES))
       assert_response :success
       [ level, tool_names ]
@@ -149,16 +167,32 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
   end
 
   test "with the staff flag off, tools/list gives five names for a user, a trusted reviewer and an admin" do
+    assert_not Flipper.enabled?(McpTools::Scopes::STAFF_FLAG), "the test database has the staff flag off"
+
     assert_equal({ user: CHECK_TOOLS, trusted: CHECK_TOOLS, admin: CHECK_TOOLS }, tool_names_by_level)
   end
 
-  test "with the staff flag on, tools/list gives 5, 9 and 9 names" do
+  test "with the staff flag on, tools/list gives 5, 9 and 19 names" do
     Flipper.enable(McpTools::Scopes::STAFF_FLAG)
     names = tool_names_by_level
 
     assert_equal CHECK_TOOLS, names[:user]
     assert_equal (CHECK_TOOLS + REVIEW_TOOLS).sort, names[:trusted]
-    assert_equal (CHECK_TOOLS + REVIEW_TOOLS).sort, names[:admin]
+    assert_equal (CHECK_TOOLS + REVIEW_TOOLS + ADMIN_TOOLS).sort, names[:admin]
+    assert_equal [ 5, 9, 19 ], names.values.map(&:size)
+  end
+
+  # The launch state (db/migrate/20261219230000_enable_mcp_features.rb): both
+  # flags on for everyone, with no flag for one account. The account level
+  # alone decides the tools.
+  test "with both flags on for everyone, tools/list gives 5, 9 and 19 names by account level" do
+    Flipper.enable(:mcp_server)
+    Flipper.enable(McpTools::Scopes::STAFF_FLAG)
+
+    names = tool_names_by_level(per_account: false)
+
+    assert_equal [ 5, 9, 19 ], names.values.map(&:size)
+    assert_equal (CHECK_TOOLS + REVIEW_TOOLS + ADMIN_TOOLS).sort, names[:admin]
   end
 
   # The confirmation round trip of a review tool on the 2026-07-28 protocol,

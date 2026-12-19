@@ -75,14 +75,32 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
     McpTools.all.each { |tool| assert_includes tools, tool.name_value }
     classify_row = css_select("#mcp-tools tr").find { |row| row.text.include?("pd_classify") }
     assert_includes classify_row.text, "Trusted"
+    %w[pd_search_cases pd_add_protection pd_update_iok_indicator].each do |name|
+      row = css_select("#mcp-tools tr").find { |tr| tr.text.include?(name) }
+      assert_includes row.text, "Admin accounts", name
+    end
+    # The launch turns the server and the staff tools on for everyone: the
+    # page names account levels only, never a flag.
+    [ "staff tools on", "turn on staff tools", "We turn on staff tools", "account by account" ].each do |text|
+      assert_not_includes response.body, text
+    end
+    assert_not_includes response.body, "not available yet"
 
     assert_includes response.body, "process-review-queue"
     confirmation = css_select("#confirmation").text
     assert_includes confirmation, "confirm"
     assert_includes confirmation, "form elicitation"
     assert_includes confirmation, "pd_skip_review"
-    assert_includes confirmation, "checks the item again"
+    assert_includes confirmation, "refuses and changes nothing"
     assert_not_includes confirmation, "does not use the answer"
+    {
+      "pd_escalate_case" => "admin page of the case",
+      "pd_add_protection" => "Protections page",
+      "pd_update_iok_indicator" => "admin page of the indicator"
+    }.each do |tool, page|
+      assert_includes confirmation, tool
+      assert_includes confirmation, page
+    end
     assert_not_includes response.body, "come later"
 
     McpTools::Scopes::NAMES.each { |name| assert_includes css_select("#scopes").text, name }
@@ -91,6 +109,7 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
     assert_includes css_select("#logging").text, "pd_feedback"
     assert_select "#revoke a[href=?]", oauth_authorized_applications_path
     assert_includes response.body, "check-suspicious-message"
+    assert_includes response.body, "triage-report-cases"
   end
 
   test "the oauth page links to the mcp page" do

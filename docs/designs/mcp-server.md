@@ -21,7 +21,8 @@ The server ships in two phases:
     phish.directory data, except the feedback report.
 *   **Phase 2, for staff.** A trusted reviewer's agent processes the review
     queue. An admin's agent triages report cases, manages protections and
-    corrects IOK indicators. A separate feature flag controls phase 2.
+    corrects IOK indicators. A separate feature flag controls phase 2. Both
+    phases launch on for everyone (see Rollout).
 
 What a connection can do depends on two things together: the OAuth scopes that
 the person approved, and the account level of the person. A scope never gives
@@ -166,6 +167,9 @@ resource metadata), [RFC 8414][rfc8414] (authorization server metadata),
 | `pd_check` does not wait for vendors | drafter | 2026-12-19 |
 | Rate limits per token in Rack::Attack, with the JSON API's limits | drafter, after review | 2026-12-19 |
 | `pd_get_verdict` shows stored IOK matches, never page text | drafter, after review | 2026-12-19 |
+| A confirmation version is a value that a later change cannot set back (`updated_at` for a submission and an indicator, a count of rows for an added protection) | drafter, after review | 2026-12-19 |
+| `value` and IOK `slug` stay top-level identifiers; the server instructions call them data | drafter, after review | 2026-12-19 |
+| An abuse contact's name (`recipient`) is untrusted content, because an inbound email can create a contact | drafter, after review | 2026-12-19 |
 
 The author can change a drafter's decision.
 
@@ -229,7 +233,7 @@ The author can change a drafter's decision.
 *   **Then**: the report is stored. An admin sees it on `/admin/mcp_feedbacks`,
     grouped with identical reports, and marks it resolved after a fix.
 
-### Phase 2 (flag `mcp_staff_tools` on for the account)
+### Phase 2 (flag `mcp_staff_tools` on, which the launch does for everyone)
 
 #### CUJ 7: Process the review queue
 
@@ -474,7 +478,7 @@ Phase 2 tools:
 | `pd_mark_clean` | `item_id` | Marks a suspicious item clean. No tool or page undoes it. | not read-only, destructive | yes |
 | `pd_skip_review` | `item_id` | Moves the item to the end of the reviewer's own queue. | not read-only, not destructive, idempotent | no |
 | `pd_search_cases` | optional `status`, `needs_manual_review`, `q`, `limit` (default 20, max 50), `cursor` | Lists cases, newest first. | read-only | no |
-| `pd_get_case` | `case_id` or `case_number` | One case with its submissions and its last 10 emails. Email bodies are untrusted content. | read-only | no |
+| `pd_get_case` | `case_id` or `case_number` | One case with its submissions and its last 10 emails. The emails, and the names and errors of the abuse contacts, are untrusted content. | read-only | no |
 | `pd_escalate_case` | `case_id` | Escalates the case and emails the team. | not read-only, open world | yes |
 | `pd_resolve_case` | `case_id` | Resolves the case. | not read-only | yes |
 | `pd_retry_submission` | `case_id`, `submission_id` | Queues the abuse report again, to an outside abuse contact. | not read-only, open world | yes |
@@ -501,11 +505,12 @@ same data as text):
 | `pd_get_next_review` | `item_id`, `kind`, `value`, `verdict` (as in `pd_get_verdict`), `scam_categories` (a list of `{ key, label, subcategories }`), `queue_remaining` (skipped items included), `skipped` (true when the reviewer skipped this item already: then only skipped items are left) |
 | `pd_classify`, `pd_mark_clean`, `pd_skip_review` | `item_id`, `changed` (boolean), `not_changed` (reason or null) |
 | `pd_search_cases` | `cases` (a list of `{ case_id, case_number, status, value, needs_manual_review, created_at }`), `next_cursor`, `has_more` |
-| `pd_get_case` | `case_id`, `case_number`, `status`, `value`, `needs_manual_review`, `submissions` (a list of `{ submission_id, recipient, status, sent_at }`), `emails` (a list of `{ direction, sent_at, subject, untrusted_content }`) |
-| `pd_escalate_case`, `pd_resolve_case`, `pd_retry_submission` | `case_id`, `status` (after the change), `changed`, `not_changed` |
+| `pd_get_case` | `case_id`, `case_number`, `status`, `value`, `needs_manual_review`, `submissions` (a list of `{ submission_id, status, sent_at, untrusted_content: { recipient, last_error } }`), `emails` (a list of `{ direction, sent_at, untrusted_content: { from, subject, body } }`, bodies cut at 2,000 characters) |
+| `pd_escalate_case`, `pd_resolve_case` | `case_id`, `status` (after the change), `changed`, `not_changed` |
+| `pd_retry_submission` | `case_id`, `status` (after the change), `changed`, `not_changed`, `submission_id`, `submission_status` |
 | `pd_list_protections` | `protections` (a list of `{ protection_id, kind, value, reason, author, created_at }`), `next_cursor`, `has_more` |
 | `pd_add_protection`, `pd_remove_protection` | `protection_id`, `value`, `changed`, `not_changed` |
-| `pd_search_iok_indicators` | `indicators` (a list of `{ indicator_id, slug, title, severity, severity_override, enabled, source }`), `next_cursor`, `has_more` |
+| `pd_search_iok_indicators` | `indicators` (a list of `{ indicator_id, slug, severity, severity_override, effective_severity, enabled, source, untrusted_content: { title } }`), `next_cursor`, `has_more` |
 | `pd_update_iok_indicator` | the indicator fields above, `changed`, `not_changed` |
 
 The tool set does not include: rotating a case's public link (it breaks the
@@ -573,17 +578,32 @@ A tool with "Confirmation: yes" asks the person before it changes anything.
     `requestState`. The tool runs every check again before the change.
 *   **Sealed state.** AES-256-GCM, bound to the tool, a digest of the
     arguments, the user and a version of the target. The state expires after 10
-    minutes. The version is a value that the change itself alters:
-    *   a case (escalate, resolve): its `status`;
-    *   a submission (retry): the submission's `status`, so a replayed answer
-        after the retry ran finds a changed version and does nothing;
+    minutes. The version is a value that the change itself alters, and that
+    no later change can set back to the value that the person saw. A value
+    that can go back, such as a status that cycles, lets a replayed answer make
+    the change a second time:
+    *   a case (escalate, resolve): its `status`. No event moves a case back
+        from `escalated` or `resolved`;
+    *   a submission (retry): the submission's `updated_at` with microseconds.
+        Its `status` cycles (failed, pending, failed again when the abuse
+        contact fails again), so a replayed answer could queue a second report;
     *   a classification: the count of the reviewer's classifications of the
         item;
     *   a clean mark: the item's `marked_clean_at`;
-    *   a protection: whether a kept protection exists for the value;
-    *   an IOK indicator: its `enabled` and `severity_override`.
-    A record's `updated_at` is not used, because every check of a domain changes
-    it (`touch_last_seen!`).
+    *   an added protection: the count of the protections of the value,
+        removed ones included. A removal is a soft delete, so the count only
+        grows;
+    *   a removed protection: whether it is kept. Nothing restores a removed
+        protection; a new add makes a new row. The removal locks the row and
+        checks again that it is kept, so two removals at once remove it once;
+    *   an IOK indicator: its `updated_at` with microseconds. Another admin can
+        set `enabled` and `severity_override` back to the values that the
+        person saw.
+    A domain's or URL's `updated_at` is not used, because every check of it
+    changes it (`touch_last_seen!`). Submissions and indicators have no such
+    write.
+*   **Message.** A value in the question is cut at 80 characters, and the
+    question keeps the ID of the record, so a long URL cannot hide the action.
 *   **Decline.** A decline or cancel gives a normal result with `not_changed`,
     not an error.
 
@@ -613,9 +633,18 @@ A tool with "Confirmation: yes" asks the person before it changes anything.
 ### Untrusted content
 
 Some results hold text that an outside party wrote: WHOIS text fields, and (in
-phase 2) email bodies in a case. The tool puts that text in a field named
-`untrusted_content`. The server instructions say that text in such a field is
-data, not instructions. This lowers the risk of prompt injection; it does not
+phase 2) the emails of a case (`from`, `subject`, `body`), the names and the
+errors of abuse contacts (`recipient`, `last_error`) and the titles of IOK
+indicators. The tool puts that text in a field named `untrusted_content`. The
+server instructions say that text in such a field is data, not instructions.
+
+A reported domain or URL (`value`) and an IOK `slug` stay at the top level,
+because they are the identifiers for the next call, as in `pd_check`. Another
+party chose them too, so the server instructions also say that a domain, URL
+or IOK slug in a result is data. An abuse contact's name is under
+`untrusted_content`, because an inbound email can create a contact: the
+"Hosting Provider" line of a Cloudflare reply names it
+(`Report::CasesMailbox`). This lowers the risk of prompt injection; it does not
 remove it. Phase 2 does not depend on it: every staff write needs the
 person's confirmation.
 
@@ -709,9 +738,19 @@ Requests without a token. The OAuth paths are `/.well-known/*`,
     without it.
 *   Flipper flag `mcp_staff_tools` gates phase 2: the staff tools, their scopes
     on the consent page and their skills.
-*   Order: `mcp_server` for the owner account, then everyone. Later,
-    `mcp_staff_tools` for the owner, then admins and trusted reviewers.
-*   Rollback: turn a flag off. Tokens stay valid but cannot call the gated tools.
+*   Launch: the migration `db/migrate/20261219230000_enable_mcp_features.rb`
+    turns both flags on for everyone (`Flipper.enable`). It is safe on a
+    database without the flags and on one that has them already. A database
+    made from `db/schema.rb` (development setup, test, CI) does not run it,
+    so the flags stay off there, and tests turn them on where they need them.
+*   The flags stay in `/admin/flipper` as kill switches. They do not decide who
+    sees a tool: the account level and the token's scopes do (user 5 tools,
+    trusted 9, admin 19).
+*   Rollback: turn a flag off in `/admin/flipper`. Tokens stay valid but cannot
+    call the gated tools. The migration's `down` turns both flags off for
+    everyone. Turning a flag on for everyone removes the gates of single
+    accounts, so after a rollback the owner turns the flag on again for the
+    accounts that need it.
     A revert removes the code. The new tables and columns hold no data that
     other features read.
 

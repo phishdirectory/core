@@ -147,4 +147,64 @@ class McpTools::OutputSchemasTest < ActiveSupport::TestCase
                                      scam_subcategory: "bank_financial", notes: "Notes.", **review)
     assert_valid(McpTools::MarkClean, confirmed: true, item_id: item.public_id, **review)
   end
+
+  test "the case tools: an empty search, a full case and each change" do
+    admin = create_test_user(access_level: :admin)
+    cases = { user: admin, scopes: %w[check cases] }
+
+    assert_empty assert_valid(McpTools::SearchCases, q: "nothing-matches", **cases)[:cases]
+
+    kase = create_test_report_case
+    bare = create_test_report_case
+    submission = create_test_submission(kase, create_test_abuse_contact)
+    submission.update_columns(status: "failed", last_error: "boom", sent_at: 1.hour.ago)
+    kase.emails.create!(direction: "inbound", subject: "Re: report", body_html: "<p>Done</p>", from_address: "a@b.example")
+    kase.emails.create!(direction: "outbound")
+
+    assert_valid(McpTools::SearchCases, limit: 1, **cases)
+    assert_valid(McpTools::GetCase, case_id: kase.public_id, **cases)
+    assert_valid(McpTools::GetCase, case_number: bare.case_number, **cases)
+
+    assert_valid(McpTools::RetrySubmission, confirmed: true, case_id: kase.public_id,
+                                            submission_id: submission.public_id, **cases)
+    declined = assert_valid(McpTools::EscalateCase, confirmed: true, answer: mcp_confirmation("decline"),
+                                                    case_id: kase.public_id, **cases)
+    assert_equal "declined", declined[:not_changed]
+    assert_valid(McpTools::EscalateCase, confirmed: true, case_id: kase.public_id, **cases)
+    assert_valid(McpTools::ResolveCase, confirmed: true, case_id: kase.public_id, **cases)
+  end
+
+  test "the protection tools: an empty list, a full list, an add and a remove" do
+    admin = create_test_user(access_level: :admin)
+    protections = { user: admin, scopes: %w[check protections] }
+
+    assert_empty assert_valid(McpTools::ListProtections, **protections)[:protections]
+    declined = assert_valid(McpTools::AddProtection, confirmed: true, answer: mcp_confirmation("decline"),
+                                                     value: "example.org", **protections)
+    assert_nil declined[:protection_id]
+
+    added = assert_valid(McpTools::AddProtection, confirmed: true, value: "example.org", reason: "Ours", **protections)
+    Phish::Protection.create!(protectable_type: "Phish::Url", protectable_value: "https://example.net/a",
+                              protected_by: admin)
+    assert_equal 2, assert_valid(McpTools::ListProtections, limit: 1, **protections)[:protections].size + 1
+    assert_valid(McpTools::RemoveProtection, confirmed: true, protection_id: added[:protection_id], **protections)
+  end
+
+  test "the IOK tools: an empty search, a full search and a change" do
+    Iok::Indicator.with_discarded.delete_all
+    admin = create_test_user(access_level: :admin)
+    iok = { user: admin, scopes: %w[check iok] }
+
+    assert_empty assert_valid(McpTools::SearchIokIndicators, **iok)[:indicators]
+
+    detection = { "marker" => { "html|contains" => "kit-marker" }, "condition" => "marker" }
+    indicator = Iok::Indicator.create!(slug: "kit-a", title: "Kit A", detection: detection, content_digest: "d")
+    Iok::Indicator.create!(slug: "kit-b", title: "Kit B", detection: detection, content_digest: "e",
+                           severity_override: "suspicious", source: "local")
+    assert_valid(McpTools::SearchIokIndicators, limit: 1, **iok)
+    assert_valid(McpTools::UpdateIokIndicator, confirmed: true, indicator_id: indicator.public_id,
+                                               enabled: false, severity_override: "informational", **iok)
+    assert_valid(McpTools::UpdateIokIndicator, confirmed: true, answer: mcp_confirmation("cancel"),
+                                               indicator_id: indicator.public_id, severity_override: nil, **iok)
+  end
 end
