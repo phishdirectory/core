@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_130001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_140003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -630,7 +630,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_130001) do
     t.datetime "first_submitted_at"
     t.datetime "last_activity_at"
     t.text "notes"
-    t.string "public_token"
+    t.string "public_token", default: -> { "encode(gen_random_bytes(16), 'hex'::text)" }, null: false
     t.uuid "reportable_id", null: false
     t.string "reportable_type", null: false
     t.boolean "requires_manual_review", default: false, null: false

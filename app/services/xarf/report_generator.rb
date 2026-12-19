@@ -48,7 +48,8 @@ module Xarf
         payload,
         submission_mapping(payload),
         source_ip: case_source_ip(submission.case),
-        contact_email: submission.case.email_address
+        contact_email: submission.case.email_address,
+        case_url: submission.case.public_url
       )
     end
 
@@ -71,19 +72,21 @@ module Xarf
         "Report" => {
           "ReportClass" => mapping[:report_class],
           "ReportType" => mapping[:report_type],
-          "ReporterNotes" => notes(payload, submission.case.email_address),
+          "ReporterNotes" => notes(payload, submission.case.email_address, submission.case.public_url),
           "Ongoing" => true,
           "Date" => parse_time(payload.detected_at).strftime("%Y-%m-%d %H:%M:%S"),
           "ThreatActor" => payload.domain,
           "SourceUrl" => payload.target_url,
-          "Custom" => custom_fields(payload)
+          "Custom" => custom_fields(payload, submission.case.public_url)
         }
       }
     end
 
     private
 
-    def build_report(payload, mapping, source_ip: nil, contact_email: nil)
+    # case_url is read when the report is built, not from the stored payload,
+    # so a replaced link is never sent.
+    def build_report(payload, mapping, source_ip: nil, contact_email: nil, case_url: nil)
       {
         "Version" => SCHEMA_VERSION,
         "ReporterInfo" => reporter_info(contact_email),
@@ -97,8 +100,8 @@ module Xarf
           "Ongoing" => true,
           "ReporterCaseID" => payload.case_reference,
           "ReporterSeverity" => CategoryMapper.severity_for_confidence(payload.confidence),
-          "ReporterNotes" => notes(payload, contact_email),
-          "Custom" => custom_fields(payload)
+          "ReporterNotes" => notes(payload, contact_email, case_url),
+          "Custom" => custom_fields(payload, case_url)
         }.compact
       }
     end
@@ -134,19 +137,21 @@ module Xarf
       Time.current.utc
     end
 
-    def notes(payload, contact_email)
+    def notes(payload, contact_email, case_url = nil)
       notes = "Phishing site detected by #{Report::Identity::ORG} with " \
               "#{payload.confidence_percent}% confidence. " \
               "Detection sources: #{payload.sources_text}."
       notes += " Case reference: #{payload.case_reference}." if payload.case_reference.present?
+      notes += " Evidence: #{case_url}" if case_url.present?
       notes += " Reply to #{contact_email} with any update on your investigation." if contact_email.present?
       notes
     end
 
     # Custom only accepts string and integer values.
-    def custom_fields(payload)
+    def custom_fields(payload, case_url = nil)
       {
         "CaseReference" => payload.case_reference,
+        "CaseUrl" => case_url,
         "Confidence" => payload.confidence_percent,
         "DetectionSources" => payload.sources_text
       }.compact

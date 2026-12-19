@@ -140,7 +140,7 @@ module Report
       [
         "#{classification}, #{payload.confidence_percent}% confidence",
         "Flagged by #{flagged_by}",
-        ("Case #{payload.case_reference}" if payload.case_reference.present?)
+        ("Case #{payload.case_reference}: #{report_case.public_url}" if payload.case_reference.present?)
       ].compact.join(". ")
     end
 
@@ -198,7 +198,11 @@ module Report
 
     def generic_body
       mapping = abuse_contact.web_form_fields&.dig("payload_mapping")
-      return mapping.transform_values { |key| payload[key] } if mapping.present?
+      if mapping.present?
+        # The stored payload has no case link: the link is read when the
+        # report is sent, so a replaced link is never sent.
+        return mapping.transform_values { |key| key.to_s == "case_url" ? report_case.public_url : payload[key] }
+      end
 
       {
         url: payload.target_url,
@@ -207,6 +211,7 @@ module Report
         confidence: payload.confidence,
         classification: payload.classification,
         reference: payload.case_reference,
+        evidence_url: report_case.public_url,
         detected_at: payload.detected_at
       }.compact
     end

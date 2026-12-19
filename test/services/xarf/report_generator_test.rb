@@ -108,6 +108,19 @@ class Xarf::ReportGeneratorTest < ActiveSupport::TestCase
     assert_equal report_case.case_number, report["Custom"]["CaseReference"]
   end
 
+  test "the public case page goes out in the notes and Custom as it is when sent" do
+    report_case = create_test_report_case
+    submission = create_test_submission(report_case, @contact)
+    report_case.rotate_public_token!
+    report = @generator.generate_for_submission(submission.reload)["Report"]
+    cleandns = @generator.generate_cleandns_for_submission(submission)["Report"]
+
+    assert_equal report_case.public_url, cleandns["Custom"]["CaseUrl"]
+
+    assert_includes report["ReporterNotes"], "Evidence: #{report_case.public_url}"
+    assert_equal report_case.public_url, report["Custom"]["CaseUrl"]
+  end
+
   test "confidence maps onto the severity values the schema allows" do
     assert_equal "high", build(create_test_report_case(confidence: 0.95))["Report"]["ReporterSeverity"]
     assert_equal "medium", build(create_test_report_case(confidence: 0.75))["Report"]["ReporterSeverity"]

@@ -18,7 +18,8 @@ class Verdict < ApplicationRecord
   HIGH_CONFIDENCE = 0.8
   MEDIUM_CONFIDENCE = 0.5
 
-  SourceEntry = Data.define(:service, :verdict, :confidence, :checked_at)
+  # reference, url and link_kind are the evidence link, see Phish::EvidenceLink.
+  SourceEntry = Data.define(:service, :verdict, :confidence, :checked_at, :reference, :url, :link_kind)
 
   has_many :phish_domains, class_name: "Phish::Domain", dependent: :nullify
   has_many :phish_urls, class_name: "Phish::Url", dependent: :nullify
@@ -59,7 +60,10 @@ class Verdict < ApplicationRecord
         service: source["service"] || source["name"] || source["service_name"] || answer["service"],
         verdict: source["verdict"] || answer["verdict"],
         confidence: source["confidence"] || answer["confidence"],
-        checked_at: source["checked_at"]
+        checked_at: source["checked_at"],
+        reference: source["reference"],
+        url: source["url"],
+        link_kind: source["link_kind"]
       )
     end
   end

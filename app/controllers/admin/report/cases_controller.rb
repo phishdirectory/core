@@ -3,7 +3,7 @@
 module Admin
   module Report
     class CasesController < Admin::BaseController
-      before_action :set_case, only: [ :show, :retry_submission, :escalate, :resolve ]
+      before_action :set_case, only: [ :show, :retry_submission, :escalate, :resolve, :rotate_public_link ]
 
       def index
         @cases = ::Report::Case
@@ -69,6 +69,17 @@ module Admin
           redirect_to admin_report_case_path(@case),
                       alert: "Cannot resolve this case."
         end
+      end
+
+      # Takes the public evidence page down: the old link stops working at
+      # once. Reports already sent keep the old link.
+      def rotate_public_link
+        @case.rotate_public_token!
+        # PaperTrail skips the token, so this line is the record of who replaced it.
+        Rails.logger.info("[PublicLink] replaced case=#{@case.case_number} by=#{current_user.pd_id}")
+
+        redirect_to admin_report_case_path(@case),
+                    notice: "Public link replaced. The old link no longer works."
       end
 
       private

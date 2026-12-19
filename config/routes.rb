@@ -88,6 +88,13 @@ Rails.application.routes.draw do
   post "xarf/submit",   to: "xarf#submit",   as: :xarf_submit
 
   # ===========================================
+  # Public Case Evidence
+  # ===========================================
+  # No sign-in: the token in the path is the only credential. Registrars,
+  # hosts and vendors get this link with our reports.
+  get "case/:token", to: "public_cases#show", as: :public_case
+
+  # ===========================================
   # Documentation
   # ===========================================
   # Mount rswag BEFORE the catch-all docs/:page route
@@ -229,6 +236,7 @@ Rails.application.routes.draw do
           post :retry_submission
           post :escalate
           post :resolve
+          post :rotate_public_link
         end
       end
     end

@@ -47,13 +47,18 @@
         <th>Confidence score</th>
         <td><%= number_to_percentage(@verdict.confidence_score * 100, precision: 1) %></td>
       </tr>
-      <% if @verdict.sources.present? %>
+      <% if @verdict.source_entries.any? %>
       <tr>
         <th>Detection sources</th>
         <td>
           <ul>
-            <% @verdict.sources.each do |source| %>
-              <li><%= source %></li>
+            <% @verdict.source_entries.each do |entry| %>
+              <% source = verdict_source(entry) %>
+              <% link = safe_external_url(entry.url) %>
+              <li>
+                <%= source.name %>: <%= source.result %><% if source.confidence %>, <%= (source.confidence * 100).round %>%<% end %>
+                <% if link %><br><%= link_to link, link %><% end %>
+              </li>
             <% end %>
           </ul>
         </td>

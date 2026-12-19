@@ -68,4 +68,17 @@ class AdminReportPagesTest < ActionDispatch::IntegrationTest
     assert_select "span", text: "Hosting"
     assert_select "span", text: "Trusted"
   end
+
+  test "the case page shows the public link and an admin can rotate it" do
+    get admin_report_case_path(@case)
+    assert_includes response.body, @case.public_url
+
+    old_url = @case.public_url
+    post rotate_public_link_admin_report_case_path(@case)
+
+    assert_redirected_to admin_report_case_path(@case)
+    assert_not_equal old_url, @case.reload.public_url
+    get old_url.delete_prefix(Rails.application.config.x.app_host)
+    assert_response :not_found
+  end
 end
