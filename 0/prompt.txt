@@ -1,0 +1,9 @@
+<pasted_content id="800e">
+Found one more branch with unmerged work: jaspermayone/55-cloudflare-radar.
+- It has 7 commits from 2026-09-07 and was never opened as a PR.
+- It adds Cloudflare Radar and a Cloudflare ranking service as data sources, and a job that collects scans that finish after the check.
+- It changes about 1,750 lines in 14 files, including the encrypted credentials files.
+- It now exists only on your machine, because its copy on GitHub was deleted. I kept it.
+</pasted_content id="800e">
+
+lets get it ready for a pr
