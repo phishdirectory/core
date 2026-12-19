@@ -16,7 +16,8 @@ class Report::Intake < ApplicationRecord
   # checking: the values are being checked and the reply is still owed.
   # answered: the reply was sent.
   # empty:    nothing checkable was found; the reply said so.
-  # ignored:  a bot wrote it, or the post was gone. No reply.
+  # ignored:  a bot wrote it, the post was gone or closed to us, it was older
+  #           than a day, or its author sent too many posts. No reply.
   STATUSES = %w[checking answered empty ignored].freeze
 
   MAX_BODY_LENGTH = 2000

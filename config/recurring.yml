@@ -99,12 +99,14 @@ digitalocean_range_sync:
   queue: maintenance
   schedule: every sunday at 5am
 
-# New phishing verdicts to the Discord feed channel. Off until the
-# discord_phishing_feed flag is on and the webhook URL is set.
+# New phishing verdicts to the Discord feed channel, one message per run.
+# Discord publishes about 10 messages per hour in an announcement channel,
+# so this runs every 10 minutes (6 per hour). Off until the
+# discord_phishing_feed flag is on and the bot credentials are set.
 phishing_feed:
   class: PhishingFeedJob
   queue: low_priority
-  schedule: every 5 minutes
+  schedule: every 10 minutes
 
 # Posts in the Discord #report forum: check their values and reply with
 # the verdicts. Off until the discord_report_intake flag is on and the bot

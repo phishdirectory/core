@@ -3,7 +3,9 @@
 require "test_helper"
 
 class PhishingFeedJobTest < ActiveJob::TestCase
-  WEBHOOK_URL = "https://discord.com/api/webhooks/123/test-token"
+  SETTINGS = { bot_token: "test-bot-token", phishing_feed_channel_id: "500" }.freeze
+  MESSAGES_URL = "#{DiscordBot::API}/channels/500/messages".freeze
+  CROSSPOST_URL = %r{\A#{Regexp.escape(DiscordBot::API)}/channels/500/messages/\d+/crosspost\z}
 
   setup do
     Flipper.enable(PhishingFeedJob::FLAG)
@@ -17,16 +19,28 @@ class PhishingFeedJobTest < ActiveJob::TestCase
     assert_equal "low_priority", PhishingFeedJob.new.queue_name
   end
 
-  test "posts a new high confidence phishing verdict as a defanged embed" do
+  test "runs one at a time and drops an overlapping run" do
+    assert_equal 1, PhishingFeedJob.concurrency_limit
+    assert_equal :discard, PhishingFeedJob.concurrency_on_conflict
+    assert_equal "PhishingFeedJob/PhishingFeedJob", PhishingFeedJob.new.concurrency_key
+  end
+
+  test "posts a new high confidence phishing verdict as a defanged embed and crossposts it" do
     verdict = phishing_domain("login.evil-bank.com").verdict
     request = stub_discord
+    crosspost = stub_crosspost
 
     run_feed
 
     assert_requested request, times: 1
+    assert_requested :post, "#{MESSAGES_URL}/900/crosspost", times: 1
+    assert_requested crosspost, times: 1
+    assert_requested :post, MESSAGES_URL, headers: { "Authorization" => "Bot test-bot-token" }
     body = posted_bodies.first
-    assert_equal "phish.directory", body["username"]
     assert_equal({ "parse" => [] }, body["allowed_mentions"])
+    assert_equal true, body["enforce_nonce"]
+    assert_equal verdict.id.delete("-").first(25), body["nonce"]
+    assert_operator body["nonce"].length, :<=, 25
 
     embed = body["embeds"].sole
     assert_equal "Phishing domain", embed["title"]
@@ -40,7 +54,7 @@ class PhishingFeedJobTest < ActiveJob::TestCase
   end
 
   test "titles every kind and never shows a live value" do
-    phishing_record(Phish::Url, "https://evil.example/login.php")
+    phishing_record(Phish::Url, "https://admin:hunter2@evil.example/login.php?token=secret#me@example.org")
     phishing_record(Phish::Email, "ceo@evil.example")
     phishing_record(Phish::PhoneNumber, "+14155551234")
     stub_discord
@@ -49,6 +63,7 @@ class PhishingFeedJobTest < ActiveJob::TestCase
 
     embeds = posted_bodies.first["embeds"].index_by { |embed| embed["title"] }
     assert_equal "`hxxps://evil[.]example/login.php`", embeds["Phishing URL"]["description"]
+    %w[hunter2 admin token secret me@example].each { |part| assert_not_includes posted_bodies.first.to_json, part }
     assert_equal "`ceo@evil[.]example`", embeds["Phishing email"]["description"]
     assert_equal "`+14155551234`", embeds["Phishing phone number"]["description"]
   end
@@ -68,53 +83,116 @@ class PhishingFeedJobTest < ActiveJob::TestCase
     assert_nil trusted.verdict.reload.feed_posted_at
   end
 
-  test "sends ten embeds per message" do
-    12.times { |i| phishing_domain("batch-#{i}-#{SecureRandom.hex(3)}.com") }
+  test "skips a verdict that an authoritative source decided" do
+    domain = Phish::Domain.create!(domain: "fishfish-#{SecureRandom.hex(3)}.com")
+    # The shape Phish::Scoring#authoritative_outcome returns.
+    domain.record_check!(
+      verdict: "phishing",
+      confidence: 0.95,
+      details: {
+        service_results: [ { "service" => "fish_fish", "verdict" => "phishing", "confidence" => 0.95 } ],
+        services_checked: 1,
+        authoritative_source: "fish_fish",
+        reason: "Authoritative source detection"
+      }
+    )
     request = stub_discord
 
     run_feed
 
-    assert_requested request, times: 2
+    assert_not_requested request
+    assert_equal 0, PhishingFeedJob.pending_verdicts.count
+  end
+
+  test "a verdict without a kept record does not take a place in the message" do
+    10.times { |i| phishing_domain("gone-#{i}-#{SecureRandom.hex(3)}.com").discard }
+    kept = phishing_domain("kept-#{SecureRandom.hex(3)}.com")
+    stub_discord
+
+    run_feed
+
+    assert_equal [ "`#{Defang.host(kept.domain)}`" ], posted_bodies.sole["embeds"].map { |embed| embed["description"] }
+  end
+
+  test "sends one message of at most ten embeds per run" do
+    12.times { |i| phishing_domain("batch-#{i}-#{SecureRandom.hex(3)}.com") }
+    request = stub_discord
+    stub_crosspost
+
+    run_feed
+
+    assert_requested request, times: 1
+    assert_equal [ 10 ], posted_bodies.map { |body| body["embeds"].size }
+    assert_equal 2, PhishingFeedJob.pending_verdicts.count
+
+    run_feed
+
     assert_equal [ 10, 2 ], posted_bodies.map { |body| body["embeds"].size }
     assert_equal 0, PhishingFeedJob.pending_verdicts.count
   end
 
-  test "caps the messages of one run" do
-    limit = PhishingFeedJob::EMBEDS_PER_MESSAGE * PhishingFeedJob::MESSAGES_PER_RUN
-    (limit + 1).times { |i| phishing_domain("cap-#{i}-#{SecureRandom.hex(3)}.com") }
-    request = stub_discord
+  test "keeps a full message well under the embed character limit" do
+    10.times { |i| phishing_record(Phish::Url, "https://evil-#{i}.example/#{"a" * 1500}") }
+    stub_discord
 
     run_feed
 
-    assert_requested request, times: PhishingFeedJob::MESSAGES_PER_RUN
+    embeds = posted_bodies.sole["embeds"]
+    assert_equal 10, embeds.size
+    assert embeds.all? { |embed| embed["description"].length <= PhishingFeedJob::MAX_VALUE_LENGTH + 2 }
+    total = embeds.sum do |embed|
+      embed["title"].length + embed["description"].length + embed.dig("footer", "text").length +
+        embed["fields"].sum { |field| field["name"].length + field["value"].length }
+    end
+    assert_operator total, :<, 5000
+  end
+
+  test "a message that Discord refuses is marked posted so it does not block the feed" do
+    11.times { |i| phishing_domain("refused-#{i}-#{SecureRandom.hex(3)}.com") }
+    stub_discord(400)
+
+    run_feed
+
     assert_equal 1, PhishingFeedJob.pending_verdicts.count
   end
 
-  test "marks only the verdicts of a message that Discord accepted" do
-    12.times { |i| phishing_domain("refused-#{i}-#{SecureRandom.hex(3)}.com") }
-    stub_discord(400, 204)
+  test "a server error stops the run without marking" do
+    phishing_domain("broken-#{SecureRandom.hex(3)}.com")
+    stub_discord(502)
 
-    run_feed
-
-    assert_equal 10, PhishingFeedJob.pending_verdicts.count
+    assert_nothing_raised { run_feed }
+    assert_equal 1, PhishingFeedJob.pending_verdicts.count
   end
 
-  test "stops the run when Discord rate limits it" do
-    12.times { |i| phishing_domain("limited-#{i}-#{SecureRandom.hex(3)}.com") }
+  test "a rate limit stops the run without marking" do
+    3.times { |i| phishing_domain("limited-#{i}-#{SecureRandom.hex(3)}.com") }
     request = stub_discord(429)
 
     run_feed
 
     assert_requested request, times: 1
-    assert_equal 12, PhishingFeedJob.pending_verdicts.count
+    assert_equal 3, PhishingFeedJob.pending_verdicts.count
   end
 
   test "stops the run when Discord cannot be reached" do
     phishing_domain("timeout-#{SecureRandom.hex(3)}.com")
-    stub_request(:post, WEBHOOK_URL).to_timeout
+    stub_request(:post, MESSAGES_URL).to_timeout
 
     assert_nothing_raised { run_feed }
     assert_equal 1, PhishingFeedJob.pending_verdicts.count
+  end
+
+  test "a failed crosspost is logged and the message is not sent again" do
+    verdict = phishing_domain("no-publish-#{SecureRandom.hex(3)}.com").verdict
+    request = stub_discord
+    stub_request(:post, CROSSPOST_URL).to_return(status: 403, body: { message: "Missing Access" }.to_json,
+                                                 headers: { "Content-Type" => "application/json" })
+
+    assert_nothing_raised { run_feed }
+    run_feed
+
+    assert_requested request, times: 1
+    assert_not_nil verdict.reload.feed_posted_at
   end
 
   test "does nothing while the flag is off" do
@@ -127,30 +205,50 @@ class PhishingFeedJobTest < ActiveJob::TestCase
     assert_not_requested request
   end
 
-  test "does nothing without a webhook url" do
-    phishing_domain("no-url-#{SecureRandom.hex(3)}.com")
+  test "does nothing without the bot credentials" do
+    phishing_domain("no-bot-#{SecureRandom.hex(3)}.com")
     request = stub_discord
 
-    run_feed(url: nil)
+    run_feed(settings: nil)
 
     assert_not_requested request
   end
 
-  private
+  test "the backfill marks existing phishing verdicts as posted" do
+    require Rails.root.join("db/migrate/20261219130000_add_feed_posted_at_to_verdicts").to_s
+    verdict = phishing_domain("existing-#{SecureRandom.hex(3)}.com").verdict
+    verdict.update_columns(updated_at: 3.days.ago)
+    clean = phishing_domain("existing-clean-#{SecureRandom.hex(3)}.com", classification: "clean").verdict
 
-  def run_feed(url: WEBHOOK_URL)
-    PhishingFeedJob.stub(:webhook_url, url) { PhishingFeedJob.perform_now }
+    AddFeedPostedAtToVerdicts.new.backfill_posted_at(batch_size: 1)
+
+    assert_in_delta verdict.updated_at, verdict.reload.feed_posted_at, 1.second
+    assert_nil clean.reload.feed_posted_at
   end
 
-  # Answers each post with the next status, the last one from then on, and
-  # keeps every body posted.
+  private
+
+  def run_feed(settings: SETTINGS)
+    PhishingFeedJob.stub(:settings, settings) { PhishingFeedJob.perform_now }
+  end
+
+  # Answers each message with the next status, the last one from then on,
+  # and keeps every body posted. A created message gets id 900.
   def stub_discord(*statuses)
-    statuses = [ 204 ] if statuses.empty?
-    @posted_bodies = []
-    stub_request(:post, WEBHOOK_URL).to_return do |request|
+    statuses = [ 200 ] if statuses.empty?
+    @posted_bodies ||= []
+    @crosspost ||= stub_crosspost
+    stub_request(:post, MESSAGES_URL).to_return do |request|
       @posted_bodies << JSON.parse(request.body)
-      { status: statuses[[ @posted_bodies.size, statuses.size ].min - 1], body: "{}" }
+      status = statuses[[ @posted_bodies.size, statuses.size ].min - 1]
+      body = status == 200 ? { id: "900" } : { message: "error", retry_after: 1 }
+      { status: status, body: body.to_json, headers: { "Content-Type" => "application/json" } }
     end
+  end
+
+  def stub_crosspost
+    stub_request(:post, CROSSPOST_URL)
+      .to_return(status: 200, body: { id: "900" }.to_json, headers: { "Content-Type" => "application/json" })
   end
 
   def posted_bodies = @posted_bodies

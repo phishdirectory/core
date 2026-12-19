@@ -227,15 +227,18 @@ crdf:
 chainpatrol:
   api_key: <read and write key>
 
-# Optional - Discord phishing feed. PhishingFeedJob posts new phishing
-# verdicts to this channel webhook every 5 minutes. It also needs the
-# discord_phishing_feed Flipper flag.
+# Optional - Discord. One bot serves the phishing feed and the report intake.
 discord:
-  phishing_feed_webhook_url: <channel webhook URL>
+  bot_token: <bot token>
+  # Phishing feed. Every 10 minutes, PhishingFeedJob sends one message of at
+  # most 10 new phishing verdicts to this announcement channel through the
+  # bot, and crossposts it to the servers that follow the channel. Discord
+  # publishes about 10 messages per hour in a channel, so the job sends 6.
+  # It also needs the discord_phishing_feed Flipper flag.
+  phishing_feed_channel_id: <id of the #phishing-feed announcement channel>
   # Report intake. DiscordReportIntakeJob reads new posts in the #report
   # forum every 2 minutes, checks their values and replies with the
   # verdicts. It also needs the discord_report_intake Flipper flag.
-  bot_token: <bot token>
   guild_id: <server id>
   report_channel_id: <id of the #report forum channel>
 
@@ -250,13 +253,17 @@ scoring:
 
 - **Feature Flags**: `/admin/flipper`
   - `discord_phishing_feed`: posts new phishing verdicts to Discord (`PhishingFeedJob`). Only
-    verdicts from our own checks with a confidence of 0.8 or more go out. Verdicts from trusted
-    sources do not.
+    verdicts from our own vote with a confidence of 0.8 or more go out. Verdicts from trusted
+    sources and from authoritative lists (FishFish, Sinking Yachts) do not. A URL is shown
+    without its user info, query string and fragment. Discord setup: give the bot View Channel,
+    Send Messages and Embed Links on #phishing-feed. The bot crossposts only its own messages, so
+    it does not need Manage Messages.
   - `discord_report_intake`: checks the URLs, domains, emails and E.164 phone numbers in new
     #report forum posts and replies once in each post (`DiscordReportIntakeJob`,
     `Report::Intake`). A post never opens a case by itself: a phishing verdict opens one through
-    the normal flow. Discord setup: add the bot to the server with View Channel, Read Message
-    History and Send Messages in Threads on #report. Turn on the Message Content intent in the
+    the normal flow. Posts older than 24 hours, and posts after the third of one author in an
+    hour, are recorded as ignored and get no reply. Discord setup: add the bot to the server
+    with View Channel, Read Message History and Send Messages in Threads on #report. Turn on the Message Content intent in the
     Developer Portal. Without it, Discord sends the bot empty message text.
 - **Background Jobs**: `/admin/jobs` (Mission Control)
 - **Analytics**: `/admin/blazer`

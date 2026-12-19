@@ -687,6 +687,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_140000) do
     t.string "message_id"
     t.jsonb "observables", default: [], null: false
     t.datetime "replied_at"
+    t.datetime "reply_attempted_at"
     t.string "source", null: false
     t.string "status", null: false
     t.datetime "updated_at", null: false

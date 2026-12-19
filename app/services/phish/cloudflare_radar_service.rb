@@ -163,9 +163,7 @@ module Phish
     # User info, a query string or a fragment can hold a password, a magic
     # link or a reset token. The scanner's browser visit would use it up, and
     # Cloudflare would keep it. The path is still sent.
-    def scan_target(url)
-      url.split(/[?#]/, 2).first.sub(%r{\A([a-z][a-z0-9+.-]*://)[^/]*@}i, '\\1')
-    end
+    def scan_target(url) = Phish::Url.without_secrets(url)
 
     def query?(url) = url.to_s.split("#", 2).first.include?("?")
 

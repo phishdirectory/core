@@ -11,7 +11,13 @@ class Report::ObservableExtractor
   URL = %r{\bhttps?://[^\s<>"'`|\\^{}]+}i
   EMAIL = /\b[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}\b/i
   PHONE = /(?<![\w+])\+[1-9]\d{1,14}\b/
-  DOMAIN = /\b(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\b/i
+  # A bare domain is a whole word. One right after "/", ".", "-" or "@" is a
+  # piece of a path or a longer name ("example.com/files/report.pdf").
+  DOMAIN = %r{(?<![\w./@\-])(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\b}i
+
+  # A "domain" that ends in one of these is a file name ("invoice.pdf"), not
+  # a host.
+  FILE_EXTENSIONS = %w[php html htm js css pdf png jpg jpeg gif txt json xml zip exe aspx asp jsp].to_set.freeze
 
   # Characters a sentence puts after a link that are not part of it.
   TRAILING = /[.,;:!?)\]}*_~]+\z/
@@ -44,7 +50,10 @@ class Report::ObservableExtractor
       " "
     end
     rest.scan(PHONE) { |phone| add.call("phone_number", phone) }
-    rest.scan(DOMAIN) { add.call("domain", Regexp.last_match[0]) }
+    rest.scan(DOMAIN) do
+      candidate = Regexp.last_match[0]
+      add.call("domain", candidate) unless FILE_EXTENSIONS.include?(candidate.rpartition(".").last.downcase)
+    end
 
     found.uniq.first(limit)
   end

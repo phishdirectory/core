@@ -46,6 +46,20 @@ class Report::ObservableExtractorTest < ActiveSupport::TestCase
     assert_equal 1, found.count { |entry| entry["value"] == "evil.example" }
   end
 
+  test "does not take a path piece after a slash as a domain" do
+    found = extract("It was at evil.example/files/invoice.example.com and then /home/user.example.net")
+
+    assert_equal [ "evil.example" ], found.map { |entry| entry["value"] }
+  end
+
+  test "does not take a file name as a domain" do
+    names = %w[login.php index.html page.htm app.js site.css invoice.pdf logo.png photo.jpg photo.jpeg
+               anim.gif notes.txt data.json feed.xml files.zip setup.exe default.aspx default.asp page.jsp]
+
+    assert_empty extract("Open #{names.join(" ")} now")
+    assert_equal [ "evil-bank.com" ], extract("Open INVOICE.PDF from evil-bank.com").map { |entry| entry["value"] }
+  end
+
   test "finds nothing in plain words" do
     assert_empty extract("I got a weird call, e.g. somebody asked for my password.")
   end

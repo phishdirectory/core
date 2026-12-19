@@ -17,14 +17,32 @@
 class DiscordReportIntakeJob < ApplicationJob
   queue_as QUEUE_LOW_PRIORITY
 
+  # Two runs at once could take the same post or send a reply twice. A run
+  # that finds another run busy is dropped: the next scheduled run continues.
+  limits_concurrency to: 1, key: name, duration: 10.minutes, on_conflict: :discard
+
   FLAG = :discord_report_intake
   SOURCE = "discord"
 
   POSTS_PER_RUN = 5
   REPLIES_PER_RUN = 5
+  # Posts that wait for a reply and are looked at in one run. Posts whose
+  # checks are not done are passed over, so this is more than REPLIES_PER_RUN.
+  AWAITING_PER_RUN = 50
   # After this, a post gets its reply even when a check is not done.
   MAX_WAIT = 15.minutes
+  # A post older than this is not answered. When the flag goes on, the
+  # backlog of old posts is recorded as ignored.
+  MAX_POST_AGE = 24.hours
+  # Posts of one author that are checked in an hour. The rest are ignored.
+  POSTS_PER_AUTHOR_PER_HOUR = 3
   MAX_SHOWN_LENGTH = 200
+  # Discord takes 2000 characters in a message. This leaves room.
+  MAX_REPLY_LENGTH = 1900
+  # Discord accepts a nonce of at most 25 characters.
+  NONCE_LENGTH = 25
+  # Discord snowflakes count milliseconds from the start of 2015.
+  DISCORD_EPOCH_MS = 1_420_070_400_000
 
   KIND_NAMES = {
     "domain" => "domain",
@@ -43,6 +61,11 @@ class DiscordReportIntakeJob < ApplicationJob
     settings if settings.size == 3 && settings.values.all?
   end
 
+  # The time Discord created the object with this snowflake id.
+  def self.snowflake_time(id)
+    Time.zone.at(((id.to_i >> 22) + DISCORD_EPOCH_MS) / 1000.0)
+  end
+
   def perform
     return unless Flipper.enabled?(FLAG)
 
@@ -50,15 +73,28 @@ class DiscordReportIntakeJob < ApplicationJob
     return if @settings.nil?
 
     @bot = DiscordBot.new(token: @settings[:bot_token])
-    take_new_posts
+
+    # A failure while taking posts must not stop the replies that are owed.
+    begin
+      take_new_posts
+    rescue DiscordBot::Error => e
+      log_error(e)
+    end
+
     send_replies
-  rescue DiscordBot::RateLimited => e
-    Rails.logger.warn("[DiscordReportIntake] #{e.message}, retry after #{e.retry_after}s. The next run continues.")
   rescue DiscordBot::Error => e
-    Rails.logger.error("[DiscordReportIntake] #{e.message}")
+    log_error(e)
   end
 
   private
+
+  def log_error(error)
+    if error.is_a?(DiscordBot::RateLimited)
+      Rails.logger.warn("[DiscordReportIntake] #{error.message}, retry after #{error.retry_after}s. The next run continues.")
+    else
+      Rails.logger.error("[DiscordReportIntake] #{error.message}")
+    end
+  end
 
   def take_new_posts
     threads = @bot.get("/guilds/#{@settings[:guild_id]}/threads/active").fetch("threads", [])
@@ -73,12 +109,24 @@ class DiscordReportIntakeJob < ApplicationJob
   end
 
   # The first message of a forum post has the id of the post's thread.
+  # A rate limit stops the run of posts. Any other Discord error only skips
+  # this post.
   def take_post(thread)
     thread_id = thread["id"].to_s
+
+    if self.class.snowflake_time(thread_id) < MAX_POST_AGE.ago
+      Rails.logger.info("[DiscordReportIntake] Ignoring post #{thread_id}: it is older than #{MAX_POST_AGE.inspect}")
+      return record(thread, nil, status: "ignored")
+    end
+
     message = @bot.get("/channels/#{thread_id}/messages/#{thread_id}")
     author = message["author"] || {}
 
-    if author["bot"]
+    return record(thread, message, status: "ignored") if author["bot"]
+
+    if author_over_limit?(author["id"])
+      Rails.logger.info("[DiscordReportIntake] Ignoring post #{thread_id}: author #{author["id"]} sent more than " \
+                        "#{POSTS_PER_AUTHOR_PER_HOUR} posts in an hour")
       return record(thread, message, status: "ignored")
     end
 
@@ -87,11 +135,33 @@ class DiscordReportIntakeJob < ApplicationJob
     intake = record(thread, message, status: observables.any? ? "checking" : "empty", body: text, observables: observables)
     return unless intake
 
-    observables.each do |entry|
-      Phish::Observable.kind(entry["kind"]).observe(entry["value"])
-    end
+    observables.each { |entry| observe(thread_id, entry) }
   rescue DiscordBot::NotFound
     record(thread, nil, status: "ignored")
+  rescue DiscordBot::RateLimited
+    raise
+  rescue DiscordBot::Error => e
+    if e.status == 403
+      record(thread, nil, status: "ignored")
+    else
+      Rails.logger.error("[DiscordReportIntake] Could not read post #{thread_id}, the next run tries again: #{e.message}")
+    end
+  end
+
+  def author_over_limit?(author_id)
+    return false if author_id.blank?
+
+    Report::Intake
+      .where(source: SOURCE, author_id: author_id.to_s, created_at: 1.hour.ago..)
+      .where.not(status: "ignored")
+      .count >= POSTS_PER_AUTHOR_PER_HOUR
+  end
+
+  # One value that fails to go in must not stop the others.
+  def observe(thread_id, entry)
+    Phish::Observable.kind(entry["kind"]).observe(entry["value"])
+  rescue StandardError => e
+    Rails.logger.error("[DiscordReportIntake] Could not check a #{entry["kind"]} from post #{thread_id}: #{e.class}: #{e.message}")
   end
 
   # Returns nil when another run recorded the post first.
@@ -111,25 +181,46 @@ class DiscordReportIntakeJob < ApplicationJob
     nil
   end
 
+  # A post whose last reply failed for a reason that can pass goes behind
+  # the posts that were not tried yet.
   def send_replies
-    Report::Intake.where(source: SOURCE).awaiting_reply.order(:created_at).limit(REPLIES_PER_RUN).each do |intake|
-      records = intake.records
-      next unless intake.status == "empty" || records.none?(&:stale?) || intake.created_at <= MAX_WAIT.ago
+    sent = 0
+    Report::Intake.where(source: SOURCE).awaiting_reply
+      .order(Arel.sql("reply_attempted_at ASC NULLS FIRST"), :created_at)
+      .limit(AWAITING_PER_RUN)
+      .each do |intake|
+        break if sent >= REPLIES_PER_RUN
 
-      reply(intake, records)
-    end
+        records = intake.records
+        next unless intake.status == "empty" || records.none?(&:stale?) || intake.created_at <= MAX_WAIT.ago
+
+        reply(intake, records)
+        sent += 1
+      end
   end
 
   def reply(intake, records)
-    @bot.post("/channels/#{intake.external_id}/messages", { content: reply_text(intake, records), allowed_mentions: { parse: [] } })
+    @bot.post("/channels/#{intake.external_id}/messages", {
+      content: reply_text(intake, records),
+      allowed_mentions: { parse: [] },
+      # A second send with the same nonce within a few minutes gets the first
+      # message back, so a retried request does not reply twice.
+      nonce: intake.id.delete("-").first(NONCE_LENGTH),
+      enforce_nonce: true
+    })
     intake.update!(replied_at: Time.current, status: intake.status == "empty" ? "empty" : "answered")
   rescue DiscordBot::RateLimited
     raise
   rescue DiscordBot::Error => e
-    Rails.logger.error("[DiscordReportIntake] Could not reply in thread #{intake.external_id}: #{e.message}")
-    # A post that is gone or closed to us does not get a reply on the next
-    # run either, so it is not tried again.
-    intake.update!(replied_at: Time.current) if e.status.in?([ 403, 404 ])
+    if e.status.to_i.between?(400, 499)
+      # Discord will refuse this reply again (the post is gone, closed to us
+      # or the request is bad), so it is not tried again.
+      Rails.logger.error("[DiscordReportIntake] Could not reply in thread #{intake.external_id}, giving up: #{e.message}")
+      intake.update!(replied_at: Time.current)
+    else
+      Rails.logger.error("[DiscordReportIntake] Could not reply in thread #{intake.external_id}, the next run tries again: #{e.message}")
+      intake.update!(reply_attempted_at: Time.current)
+    end
   end
 
   def reply_text(intake, records)
@@ -138,8 +229,24 @@ class DiscordReportIntakeJob < ApplicationJob
              "so I checked nothing."
     end
 
-    lines = records.map { |record| reply_line(record) }
-    [ "**phish.directory checked this post**", *lines ].join("\n")
+    if records.empty?
+      return "I found values in this post, but I could not check them."
+    end
+
+    fit("**phish.directory checked this post**", records.map { |record| reply_line(record) })
+  end
+
+  # Drops lines from the end until the reply fits in one Discord message, and
+  # says how many it dropped.
+  def fit(header, lines)
+    shown = lines.dup
+    loop do
+      hidden = lines.size - shown.size
+      text = [ header, *shown, ("and #{hidden} more" if hidden.positive?) ].compact.join("\n")
+      return text if text.length <= MAX_REPLY_LENGTH || shown.empty?
+
+      shown.pop
+    end
   end
 
   def reply_line(record)

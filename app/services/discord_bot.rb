@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # A small client for the Discord REST API (v10), signed in as our bot.
-# Only what the report intake needs: read threads and messages, send a
-# message. It does not wait out a rate limit: it raises RateLimited, and the
+# Only what the report intake and the phishing feed need: read threads and
+# messages, send a message and crosspost it. It does not wait out a rate limit: it raises RateLimited, and the
 # caller stops until its next run.
 class DiscordBot
   API = "https://discord.com/api/v10"
@@ -41,7 +41,13 @@ class DiscordBot
 
   def request(method, path, body = nil)
     response = connection.public_send(method, "#{API}#{path}") { |req| req.body = body if body }
-    return response.body if response.success?
+    if response.success?
+      # Every call here answers with a JSON object or list. Anything else
+      # (an HTML error page from a proxy) is not an answer we can use.
+      return response.body if response.body.is_a?(Hash) || response.body.is_a?(Array)
+
+      raise Error.new("Discord answered #{method.upcase} #{path} without JSON", status: response.status)
+    end
 
     case response.status
     when 429

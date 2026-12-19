@@ -18,6 +18,9 @@ class CreateReportIntakes < ActiveRecord::Migration[8.1]
       t.jsonb    :observables, default: [], null: false
       t.string   :status, null: false
       t.datetime :replied_at
+      # The last reply that failed for a reason that can pass. Such a post
+      # goes behind the others, so it cannot take every reply of a run.
+      t.datetime :reply_attempted_at
 
       t.timestamps
     end
