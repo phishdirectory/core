@@ -8,10 +8,15 @@ class MakeScamSkipsUnique < ActiveRecord::Migration[8.1]
 
   COLUMNS = %i[user_id classifiable_type classifiable_id].freeze
 
+  # Safe to run again. A skip that the old release saves during the build can
+  # make the concurrent build fail and leave an invalid index. The next run
+  # drops it, removes the duplicates again and builds it again.
   def up
+    remove_index :scam_skips, name: "index_scam_skips_unique_per_user", if_exists: true, algorithm: :concurrently
     remove_duplicates
     add_index :scam_skips, COLUMNS, unique: true, name: "index_scam_skips_unique_per_user", algorithm: :concurrently
-    remove_index :scam_skips, name: "index_scam_skips_on_user_and_classifiable", algorithm: :concurrently
+    remove_index :scam_skips, name: "index_scam_skips_on_user_and_classifiable", if_exists: true,
+                              algorithm: :concurrently
   end
 
   def down
