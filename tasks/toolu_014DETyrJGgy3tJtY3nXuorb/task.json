@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_014DETyrJGgy3tJtY3nXuorb",
+  "agent_id": "aac890d5b44b94843",
+  "subagent_type": "general-purpose",
+  "task_description": "Opus review of MCP PR 5",
+  "token_usage": {
+    "input_tokens": 42,
+    "cache_creation_tokens": 120467,
+    "cache_read_tokens": 2286051,
+    "output_tokens": 12878,
+    "api_call_count": 21
+  },
+  "started_at": "2026-12-19T17:24:35.3343-05:00",
+  "completed_at": "2026-12-19T17:26:44.571245-05:00"
+}

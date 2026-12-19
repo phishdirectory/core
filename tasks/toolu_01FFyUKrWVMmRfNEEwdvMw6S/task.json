@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01FFyUKrWVMmRfNEEwdvMw6S",
+  "agent_id": "a6f3ccc0c0149015a",
+  "subagent_type": "general-purpose",
+  "task_description": "Sonnet review of MCP PR 5",
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 96910,
+    "cache_read_tokens": 1161855,
+    "output_tokens": 10169,
+    "api_call_count": 13
+  },
+  "started_at": "2026-12-19T17:24:35.333822-05:00",
+  "completed_at": "2026-12-19T17:26:05.875544-05:00"
+}

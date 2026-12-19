@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_014ESMSBaWAstuE7oeV7Favv",
+  "agent_id": "a4f834c919e4ce385",
+  "subagent_type": "general-purpose",
+  "task_description": "Build MCP PR 5 review tools",
+  "token_usage": {
+    "input_tokens": 132,
+    "cache_creation_tokens": 219094,
+    "cache_read_tokens": 11887127,
+    "output_tokens": 51714,
+    "api_call_count": 65
+  },
+  "started_at": "2026-12-19T17:14:13.563654-05:00",
+  "completed_at": "2026-12-19T17:23:29.19381-05:00"
+}
