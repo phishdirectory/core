@@ -201,7 +201,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
       raw_rpc(body)
     end
 
-    assert_response :payload_too_large
+    assert_response :content_too_large
     row = ApiRequest.order(:created_at).last
     assert_nil row.mcp_tool
     assert_nil row.mcp_intent
