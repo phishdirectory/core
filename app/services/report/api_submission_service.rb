@@ -195,6 +195,12 @@ module Report
       response["uuid"] if response.is_a?(Hash)
     end
 
+    # The Discord thread yuri posts our reports in. Yuri opens a thread with
+    # this name when it finds none, so a new name gives a new thread. The old
+    # "Phish.Directory Automation" thread was archived, yuri did not look in
+    # archived threads, and reports went to a private thread nobody saw.
+    YURI_THREAD = "phish.directory"
+
     # FishFish takes community reports through Lilly's yuri bot.
     def submit_fishfish
       if payload.domain.present? && domain_already_on_fishfish?(payload.domain)
@@ -206,7 +212,7 @@ module Report
       # Yuri takes the key bare, with no Bearer prefix.
       conn = connection(base_url: "https://yuri.bots.lostluma.dev", headers: { "Authorization" => api_key_for(:yuri, :fishfish) })
       response = post(conn, "/phish/report", {
-        thread: "Phish.Directory Automation",
+        thread: YURI_THREAD,
         url: payload.target_url,
         reason: yuri_reason
       })
