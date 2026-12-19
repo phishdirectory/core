@@ -62,6 +62,65 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
     assert_match "invalid urls", error.message
   end
 
+  test "a contact we hold no key for is skipped, not retried" do
+    submission = submission_for(name: "Spamhaus", api_key: nil)
+
+    assert_equal :skipped, Report::ApiSubmissionService.new(submission).deliver
+  end
+
+  test "a Netcraft report needs no key and keeps the uuid" do
+    submission = submission_for(name: "Netcraft", api_key: nil)
+    target = submission.report_payload.target_url
+    request = stub_request(:post, "https://report.netcraft.com/api/v3/report/urls")
+      .with { |req| JSON.parse(req.body)["urls"] == [ { "url" => target } ] }
+      .to_return(status: 200, body: { message: "Successfully reported", uuid: "nc-1" }.to_json,
+                 headers: { "Content-Type" => "application/json" })
+
+    assert_equal :sent, Report::ApiSubmissionService.new(submission).deliver
+    assert_requested request
+    assert_equal "nc-1", submission.reload.submission_reference
+  end
+
+  test "a Spamhaus report uses the phishing threat code Spamhaus lists" do
+    stub_request(:get, "https://submit.spamhaus.org/portal/api/v1/lookup/threats-types")
+      .to_return(status: 200, body: [ { code: "source-of-spam", type: "*" }, { code: "phishing-site", type: "*" } ].to_json,
+                 headers: { "Content-Type" => "application/json" })
+    request = stub_request(:post, %r{\Ahttps://submit\.spamhaus\.org/portal/api/v1/submissions/add/(url|domain)\z})
+      .with(headers: { "Authorization" => "Bearer secret" }) { |req| JSON.parse(req.body)["threat_type"] == "phishing-site" }
+      .to_return(status: 200, body: { id: "sh-1" }.to_json, headers: { "Content-Type" => "application/json" })
+    submission = submission_for(name: "Spamhaus")
+
+    Report::ApiSubmissionService.new(submission).deliver
+
+    assert_requested request
+    assert_equal "sh-1", submission.reload.submission_reference
+  end
+
+  test "a CRDF report sends an idempotency key and keeps the reference" do
+    submission = submission_for(name: "CRDF ThreatCenter")
+    request = stub_request(:post, "https://threatcenter.crdf.fr/api/v2/submissions")
+      .with(headers: { "Authorization" => "Bearer secret", "Idempotency-Key" => "pd-#{submission.id}" })
+      .to_return(status: 202, body: { error: false, data: { ref: "crdf-1" } }.to_json,
+                 headers: { "Content-Type" => "application/json" })
+
+    Report::ApiSubmissionService.new(submission).deliver
+
+    assert_requested request
+    assert_equal "crdf-1", submission.reload.submission_reference
+  end
+
+  test "a ChainPatrol report blocks the target URL" do
+    request = stub_request(:post, "https://app.chainpatrol.io/api/v2/report/create")
+      .with(headers: { "X-API-KEY" => "secret" }) { |req| JSON.parse(req.body).dig("assets", 0, "status") == "BLOCKED" }
+      .to_return(status: 200, body: { id: 1679208 }.to_json, headers: { "Content-Type" => "application/json" })
+    submission = submission_for(name: "ChainPatrol")
+
+    Report::ApiSubmissionService.new(submission).deliver
+
+    assert_requested request
+    assert_equal "1679208", submission.reload.submission_reference
+  end
+
   test "urlscan and Google Safe Browsing reports go to the vendor API paths" do
     urlscan = stub_request(:post, "https://urlscan.io/api/v1/scan/")
       .to_return(status: 200, body: { uuid: "scan-1" }.to_json, headers: { "Content-Type" => "application/json" })

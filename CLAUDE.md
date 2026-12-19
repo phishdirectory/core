@@ -201,7 +201,8 @@ apivoid:
 # Optional - Cloudflare. One custom token serves the URL scanner, the domain
 # ranking and abuse reports, so it needs "Account > URL Scanner: Edit",
 # "Account > Radar: Read" and "Account > Trust and Safety: Edit". Abuse
-# reports go out as this account and show under "Submitted by your account". The scanner needs both keys. Every checked domain
+# reports go out as this account and show under "Submitted by your account".
+# The scanner and abuse reports need both keys. Every checked domain
 # and URL goes to Cloudflare as an Unlisted scan. A URL keeps its path, but
 # loses its user info, query string and fragment, and a clean scan of a URL
 # that had a query counts as unknown.
@@ -211,6 +212,14 @@ apivoid:
 cloudflare:
   api_token: <token>
   account_id: <account id>
+
+# Optional - abuse report APIs. A contact without its key is skipped.
+spamhaus:
+  api_key: <bearer token from auth.spamhaus.org/account>
+crdf:
+  api_key: <token>
+chainpatrol:
+  api_key: <read and write key>
 
 # Optional - scoring weights (see credentials for values)
 scoring:
