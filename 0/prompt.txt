@@ -1,0 +1,4 @@
+Why no new domains are coming in
+1. The Sinking Yachts feed is blocked by our own quota. SinkingYachtsService has one 1,000-requests-per-day window. The 10-minute feed sync shares it with every domain check, and every check asks Sinking Yachts too. The checks that ran earlier today (about 6,800, before the restore) used the whole window, which opened at 04:00 UTC. Since then, every 10-minute sync has failed with "rate limit exceeded" (53 failures). It stays blocked until about 04:00 UTC tomorrow, and it will block again on any day with more than about 1,000 checks.
+
+oh yea thats not great
