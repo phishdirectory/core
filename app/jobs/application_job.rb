@@ -21,10 +21,12 @@ class ApplicationJob < ActiveJob::Base
   QUEUE_REPORTS      = :reports
   QUEUE_LOW_PRIORITY = :low_priority
 
-  # The other worker takes every queue, by priority and then age.
-  # PhishServiceRetryJob runs at this priority, so a day of rate-limited vendor
-  # retries cannot hold up reports. Bulk imports keep the default, because a
+  # The other worker takes every queue, by priority and then age (a smaller
+  # number runs first). A feed sync can queue thousands of checks at once, so
+  # checks run at CHECK_PRIORITY, after reports, and vendor retries run at
+  # LOW_PRIORITY, after the checks. Bulk imports keep the default, because a
   # user waits on them.
+  CHECK_PRIORITY = 5
   LOW_PRIORITY = 10
 
   retry_on ActiveRecord::Deadlocked, wait: :polynomially_longer, attempts: 5

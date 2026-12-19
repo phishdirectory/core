@@ -4,6 +4,7 @@
 # kind is a key of Phish::Observable.kinds.
 class PhishCheckJob < ApplicationJob
   queue_as QUEUE_DEFAULT
+  queue_with_priority CHECK_PRIORITY
 
   discard_on ActiveRecord::RecordNotFound
 

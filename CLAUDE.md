@@ -111,8 +111,8 @@ survives.
 1. `critical` - Security incidents, ops alerts
 2. `webhooks` - External notifications
 3. `emails` - Mail that users wait for
-4. `default` - Phish checks
-5. `maintenance` - Feed syncs, cleanup jobs
+4. `maintenance` - Feed syncs, cleanup jobs
+5. `default` - Phish checks (`PhishCheckJob` runs at priority 5)
 6. `reports` - Report cases, submissions, PDFs (slow)
 7. `low_priority` - Retries, background processing (`PhishServiceRetryJob` runs at priority 10)
 
