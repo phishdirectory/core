@@ -46,37 +46,18 @@ class Phish::Protection < ApplicationRecord
       saved_change_to_protectable_type?
   end
 
-  # The records this protection covers now and, after an edit, the ones it
-  # covered before: the record of the value, and for a URL the shortened URLs
-  # that lead to it. A value that nobody has checked has no record to change.
-  # perform_later and not enqueue_once: a check that ran a moment ago still
-  # holds the enqueue_once key, and this change must not wait for it. A queue
-  # that is down does not undo the protection: the record changes at its next
-  # check instead.
+  # Queues a check of the records this protection covers now and, after an
+  # edit, the ones it covered before. A queue that is down does not undo the
+  # protection: the records change at their next check instead.
   def check_protected_records
     targets = [ [ protectable_type, protectable_value ] ]
     if !previously_new_record? && (saved_change_to_protectable_value? || saved_change_to_protectable_type?)
       targets << [ protectable_type_previously_was, protectable_value_previously_was ]
     end
 
-    targets.uniq.each { |type, value| covered_records(type, value).each { |record| queue_check(record) } }
-  end
-
-  # Matched without case, as protection_for matches: older rows were stored
-  # lower case.
-  def covered_records(type, value)
-    model = type.safe_constantize if PROTECTABLE_TYPES.include?(type)
-    return [] unless model && value.present?
-
-    records = model.where("LOWER(#{model.observed_attribute}) = ?", value.downcase).to_a
-    records += model.where("LOWER(expanded_url) = ?", value.downcase).to_a if model == Phish::Url
-    records.uniq
-  end
-
-  def queue_check(record)
-    PhishCheckJob.perform_later(record.class.kind, record.id)
+    ProtectionRefreshJob.perform_later(targets.uniq)
   rescue StandardError => e
-    Rails.error.report(e, handled: true, context: { protection: public_id, record: record.id })
+    Rails.error.report(e, handled: true, context: { protection: public_id })
   end
 
   def protected_model

@@ -166,7 +166,7 @@ module Phish::Observable
     return if verdict&.trusted_source
 
     late_scan = !answer.nil?
-    if protected?
+    if current_protection
       return if late_scan
 
       return rescore!(service_name, nil, late_scan: false, aggregator: aggregator)
@@ -298,8 +298,15 @@ module Phish::Observable
     return if answer && already_recorded?(previous_results, answer)
 
     before = verdict&.classification
-    outcome = aggregator.recheck(self.class, checked_value, service_name, previous_results: previous_results, answer: answer)
+    # The protection as it is now decides, as in apply_check!.
+    protection = current_protection
+    outcome = if protection
+      aggregator.protected_outcome(self.class, observed_value, protection)
+    else
+      aggregator.recheck(self.class, checked_value, service_name, previous_results: previous_results, answer: answer)
+    end
     return unless outcome
+    return if protection.nil? && outcome[:verdict] == "protected"
     return if late_scan && SEVERITY.fetch(outcome[:verdict], 0) < SEVERITY.fetch(before, 0)
 
     record_check!(outcome)
