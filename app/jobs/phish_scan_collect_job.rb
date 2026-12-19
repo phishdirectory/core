@@ -9,6 +9,7 @@
 # the finished one, so this job is the only way that verdict arrives.
 class PhishScanCollectJob < ApplicationJob
   queue_as QUEUE_LOW_PRIORITY
+  queue_with_priority LOW_PRIORITY
 
   # Anything shorter than the 142 seconds above mostly reschedules itself.
   COLLECT_AFTER = 3.minutes

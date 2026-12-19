@@ -8,7 +8,7 @@ module Report
   # outcome. A failed attempt is retried on the submission's own schedule,
   # not ActiveJob's, so the wait survives in the database.
   class SubmitReportJob < ApplicationJob
-    queue_as QUEUE_DEFAULT
+    queue_as QUEUE_REPORTS
 
     CHANNELS = {
       "email" => Report::EmailSubmissionService,

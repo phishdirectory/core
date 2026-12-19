@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# A backlog of report jobs or vendor retries once held up checks and feed
+# syncs, because one worker ran every queue in order of age.
+class QueueLanesTest < ActiveSupport::TestCase
+  setup do
+    config = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))
+    @fast_lane, @catch_all = config.fetch("production").fetch("workers")
+  end
+
+  test "the first worker runs checks and feed syncs and never reports or retries" do
+    assert_equal %w[critical webhooks emails default maintenance], @fast_lane["queues"]
+    assert_includes @fast_lane["queues"], PhishCheckJob.new.queue_name
+    assert_includes @fast_lane["queues"], SinkingYachtsSyncJob.new.queue_name
+    assert_includes @fast_lane["queues"], FishFishSyncJob.new.queue_name
+  end
+
+  test "the second worker runs every queue" do
+    assert_equal "*", @catch_all["queues"]
+  end
+
+  test "report jobs run in the reports queue" do
+    [ Report::CreateCaseJob, Report::ProcessCaseJob, Report::SubmitReportJob,
+      Report::GeneratePdfJob, Report::CheckCleandnsStatusJob ].each do |job|
+      assert_equal "reports", job.new.queue_name, job.name
+    end
+  end
+
+  test "low priority jobs go after everything else in the second worker" do
+    [ PhishServiceRetryJob, PhishScanCollectJob, BulkDomainImportJob ].each do |job|
+      assert_equal ApplicationJob::LOW_PRIORITY, job.new.priority, job.name
+    end
+    assert_nil Report::SubmitReportJob.new.priority
+  end
+end

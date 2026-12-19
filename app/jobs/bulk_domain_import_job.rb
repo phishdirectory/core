@@ -2,6 +2,7 @@
 
 class BulkDomainImportJob < ApplicationJob
   queue_as QUEUE_LOW_PRIORITY
+  queue_with_priority LOW_PRIORITY
 
   def perform(domains, user_id)
     user = User.find(user_id)

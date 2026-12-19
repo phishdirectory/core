@@ -4,6 +4,7 @@
 # its answer together with the answers that check stored.
 class PhishServiceRetryJob < ApplicationJob
   queue_as QUEUE_LOW_PRIORITY
+  queue_with_priority LOW_PRIORITY
 
   retry_on Phish::BaseService::RateLimitError, wait: :polynomially_longer, attempts: 3
 

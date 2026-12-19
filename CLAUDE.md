@@ -107,12 +107,18 @@ identification rule must never produce a verdict on its own. Severity is
 recomputed on every sync; an admin correction lives in `severity_override` and
 survives.
 
-**Job Queue Priorities** (`config/solid_queue.yml`):
+**Job Queues** (`ApplicationJob`, workers in `config/queue.yml`):
 1. `critical` - Security incidents, ops alerts
 2. `webhooks` - External notifications
-3. `default` - Normal operations (phish checks, emails)
-4. `maintenance` - Cleanup jobs
-5. `low_priority` - Retries, background processing
+3. `emails` - Mail that users wait for
+4. `default` - Phish checks
+5. `maintenance` - Feed syncs, cleanup jobs
+6. `reports` - Report cases, submissions, PDFs (slow)
+7. `low_priority` - Retries, background processing (job priority 10)
+
+Two workers run them. The first takes only queues 1 to 5, in that order, so a
+report or retry backlog cannot hold up checks and feed syncs. The second takes
+every queue by priority and then age, and runs `JOB_CONCURRENCY` processes.
 
 ### Directory Structure
 
