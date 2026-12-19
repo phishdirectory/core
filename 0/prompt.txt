@@ -1,0 +1,206 @@
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summary:
+1. Primary Request and Intent:
+   - Earlier in the session the user asked "can we design an mcp server for this app?" The app is phish.directory core, a Rails 8.1 app at `/Users/jsp/dev/projects/phishdirectory/core`. The design was approved, the EGM review was done, and the PR 1 build plan was written. The fix for `/oauth/authorize` (NameError on `current_user`) became PR #145. The user merged #145.
+   - The user's latest request: "i merged 145, can we do the mcp stuff too". This means: build MCP PR 1 (OAuth for MCP clients) from the plan at `/Users/jsp/dev/projects/phishdirectory/core/.worktrees/docs-mcp-server-design/docs/superpowers/plans/2026-12-19-mcp-pr1-oauth.md`. The spec is `docs/designs/mcp-server.md` (revision 3) in that same worktree.
+   - The build method is native (superpowers:executing-plans), as I recommended. The user did not object.
+   - Plan Task 13 step 5 is "Run the adversarial-review skill on the branch before a PR". Earlier I told the user I would push and open the PR after the review.
+   - The design choices from before are still in force:
+     - Audience: "All, by scope". The server is built inside the Rails app.
+     - D1: phase the staff tools (flag `mcp_staff_tools`).
+     - D2: in-house `pd_feedback`, stored in the `mcp_feedbacks` table, plus `intent` on every tool.
+     - D3: refuse a write when the client cannot confirm.
+
+2. Key Technical Concepts:
+   - Doorkeeper 5.9.10 is the OAuth server:
+     - `base_controller "ApplicationController"` comes from #145.
+     - PKCE S256 with `force_pkce`. It applies only to non-confidential clients.
+     - `scopes_by_grant_type`.
+     - `reuse_access_token` and its `reusable?` hook.
+     - `ScopeChecker` uses `app_scopes.presence || server_scopes`.
+     - Token endpoints use `base_metal_controller`.
+   - RFC 7591 dynamic registration, client ID metadata documents, RFC 8414/9728 discovery, RFC 8707 `resource`.
+   - Five MCP scopes: `check` (user, phase 1), `review` (trusted), `cases`, `protections`, `iok` (admin). Phase 2 needs the Flipper flag `mcp_staff_tools`. The MCP rules apply only to `dynamic` applications.
+   - Rack::Attack:
+     - `mcp/unauthenticated/ip` 30/min, `oauth_register/ip` 10/min, `mcp/platform` 3000/min. The platform range is 160.79.104.0/21.
+     - `req/ip` skips platform unauthenticated requests.
+   - rack-cors: `origins "*"` and `credentials: false` for the MCP paths.
+   - Minitest, WebMock and minitest-mock are in use. The UI follows the Seamrail design in DESIGN.md.
+   - Worktree test env, in `.superpowers/sdd/2026-12-19-mcp-pr1-oauth/env.sh`:
+     - `DATABASE_URL=postgresql:///phish_directory_test_mcp_oauth`
+     - `LOCKBOX_MASTER_KEY` = 64 zeros, `BLIND_INDEX_MASTER_KEY` = 64 ones.
+     - Tests need `dangerouslyDisableSandbox` because of the Postgres socket.
+   - Lint: `bin/rubocop --cache-root $TMPDIR/rcache`. Security: `bundle exec brakeman --quiet --no-pager`.
+
+3. Files and Code Sections (worktree `/Users/jsp/dev/projects/phishdirectory/core/.worktrees/feat-mcp-oauth`, branch `feat/mcp-oauth`, from origin/main 480ee06):
+   - Commits:
+     - 8c60743 migration (Task 1)
+     - f2371d7 RedirectUris (2)
+     - 5c015d1 scopes and Doorkeeper config (3)
+     - b856f81 discovery (4)
+     - 095adb0 registration (5)
+     - 70ac583 metadata documents (6)
+     - d799bc1 ConsentScopes (7)
+     - fdb524e consent page (8)
+     - 52a0c84 Connected apps (9)
+     - 04694f3 cleanup job (10)
+     - 8112015 CORS and rate limits (11)
+     - 448696d docs (12)
+     - 434368e "fix: close the mcp oauth gaps the review found"
+     - Round-2 fixes are UNCOMMITTED (see Current Work).
+   - `db/migrate/20261219200000_prepare_oauth_for_mcp_clients.rb`:
+     - Adds `dynamic` (boolean, default false, not null) to `oauth_applications`, and makes `secret` nullable.
+     - Adds `code_challenge` and `code_challenge_method` to `oauth_access_grants`.
+     - `down` raises IrreversibleMigration when a null secret exists. `db/schema.rb` was regenerated.
+   - `app/services/mcp_tools/scopes.rb`:
+     - `Scope = Data.define(:name,:label,:description,:min_level,:phase)`, then `ALL`, `NAMES`, `BY_NAME`, `ALWAYS="check"`, `STAFF_FLAG=:mcp_staff_tools`.
+     - Methods: `expand`, `consentable_for(user)`, `label`.
+     - The check description is "Checks links, emails, phone numbers and domains".
+   - `app/services/oauth/`:
+     - `redirect_uris.rb`: a port.
+     - `metadata.rb`: resource is `"#{issuer}/mcp"`, resource_name is "phish.directory", docs URL is `docs_page_url(page: "oauth")`.
+     - `client_registration.rb`: `call` sets `secret` to nil after create.
+     - `invalid_client_metadata_error.rb`.
+     - `metadata_document_client.rb`:
+       - Uses Net::HTTP, with a comment on why. It takes `initialize(timeout: TIMEOUT)`.
+       - `Timeout.timeout(@timeout) { request(uri, public_address(uri.host)) }` covers the whole fetch, and `max_retries = 0`.
+     - `client_metadata_document.rb`: clears the secret after save.
+     - `consent_scopes.rb`: `new(user:, requested:, previous:)` with `requested_scope`, `items` (an `Item(scope, checked)`) and `granted_scope`.
+   - `app/controllers/oauth/`:
+     - `metadata_controller.rb` and `registrations_controller.rb` are ports; the Yabeda call was removed.
+     - `authorizations_controller.rb`:
+       - It is `< Doorkeeper::AuthorizationsController` with `layout "application"`.
+       - Before actions: `load_client_metadata_document`, `check_resource` (new, create), `normalize_scope` (new, create, destroy), `drop_unapproved_scopes` (create).
+       - Helpers: `consent_scopes`, `mcp_application?`. `previous_token_scopes` reads the last unrevoked token.
+       - It has no CSP block.
+   - `app/views/oauth/authorizations/`: `_card`, `_fields`, `_scope`, `new`, `error`, `unavailable`. They use Seamrail classes and link to Connected apps.
+   - `app/views/doorkeeper/authorized_applications/index.html.erb`: the Connected apps table with scope tags, a Connected date and a Revoke button (`btn-danger btn-sm`).
+   - `app/helpers/navigation_helper.rb`: adds `nav_item("Connected apps", oauth_authorized_applications_path, :link, ..., controller: "doorkeeper/authorized_applications")` after API keys.
+   - `app/jobs/oauth_unused_clients_cleanup_job.rb` runs on the `maintenance` queue. `config/recurring.yml` runs `oauth_unused_clients_cleanup` every day at 4:30am.
+   - `app/models/concerns/oauth/mcp_application_rules.rb`: a validation that a non-dynamic app cannot list an MCP scope.
+   - `app/models/concerns/oauth/mcp_token_rules.rb`: `reusable?` returns false for a dynamic app.
+   - `config/initializers/doorkeeper.rb`:
+     - `optional_scopes :write, :admin, :check, :review, :cases, :protections, :iok`
+     - `scopes_by_grant_type client_credentials: %i[read write admin]`
+     - `force_ssl_in_redirect_uri { |uri| !Oauth::RedirectUris.loopback?(uri) }`
+     - `pkce_code_challenge_methods %w[S256]`, `force_pkce`
+     - A `to_prepare` block sets the AuthorizedApplicationsController layout to "dashboard" and includes/prepends the two modules. The uncommitted version guards by module name.
+   - `config/routes.rb`:
+     - `use_doorkeeper { controllers authorizations: "oauth/authorizations"; skip_controllers :applications, :token_info }`
+     - `post "/oauth/register" ... format: false`
+     - Two `.well-known` GET routes. Protected-resource is `(/:resource_path)` with `constraints: { resource_path: "mcp" }`.
+   - `config/initializers/cors.rb`: a new `allow` block, `origins "*"`, for `/mcp`, `/.well-known/*`, `/oauth/token`, `/oauth/register` and `/oauth/revoke`. It exposes `WWW-Authenticate`, `Mcp-Protocol-Version` and `Mcp-Session-Id`, with `credentials: false`.
+   - `config/initializers/rack_attack.rb`:
+     - Constants `MCP_OAUTH_PATHS`, `MCP_REGISTER_PATH` and `MCP_PLATFORM_RANGE`.
+     - Methods `mcp_path`, `mcp_unauthenticated?`, `confidential_client?`, `mcp_platform?`. The uncommitted version adds `rails_params` and `basic_secret?`.
+     - The three throttles above, and the `req/ip` skip.
+   - `app/views/docs/oauth.html.erb`: an "MCP scopes" table (`#mcp-scopes`) and the text "Only an MCP client can get these scopes".
+   - Tests:
+     - `test/models/oauth_application_test.rb`
+     - `test/services/oauth/{redirect_uris,client_registration,metadata_document_client,client_metadata_document,consent_scopes}_test.rb`
+     - `test/services/mcp_tools/scopes_test.rb`
+     - `test/integration/{oauth_scopes_config,oauth_discovery,oauth_registration,oauth_mcp_flow,connected_apps,oauth_cors}_test.rb`
+     - `test/jobs/oauth_unused_clients_cleanup_job_test.rb`
+     - Modified: `rate_limiting_test.rb`, `docs_pages_test.rb`, `navigation_helper_test.rb`
+   - Ledger: `.superpowers/sdd/2026-12-19-mcp-pr1-oauth/progress.md`, git-ignored. It holds the Task 1–12 completion lines and all Ruling and Final lines. The helper script `done.sh` commits and runs task-done.
+
+4. Errors and fixes:
+   - A `cd` outside the worktree reset the cwd. I fixed this by always using absolute paths.
+   - The test env vars were wrong at first. I used the memory note instead: `DATABASE_URL` plus the two dummy keys.
+   - `oauth_authorized_applications_path` was used in Task 8 before Task 9 drew its route. I took the link out, then added it back in Task 9.
+   - The stub of `find_by` in the race test also broke `find_by!`. I changed it to stub only the first call.
+   - In the timeout test, `sleep 1 && [...]` parsed as `sleep([...])`. I changed it to `sleep(1) && [...]`.
+   - `cp -i` prompted and did not restore a file. I restored it with `git checkout`.
+   - A git stash was used once, by SHA, then applied and dropped.
+   - Free council seats failed every time:
+     - The opencode pool was out of quota.
+     - Gemini 3.6 and 3.8 hit quota or retry errors.
+     - nemotron-ultra was degraded.
+     - flint stopped at the step cap with no score.
+
+5. Problem Solving and checks run:
+   - Every task's TDD RED and GREEN passed, and all are recorded in the ledger.
+   - Full suite after Task 12: 1536 runs, 0 failures. RuboCop found no offenses (495 files). Brakeman: 0 warnings.
+   - Manual run on a test-env server at port 3917 with a separate DB, which I dropped afterwards:
+     - Registration gave 201. A signed-out authorize went to /auth/login. The magic link came back to authorize.
+     - The consent page showed 4 boxes for an admin with the flag. Approving with `scopes[]=cases` redirected with code and state. The token had scope "check cases".
+     - Screenshots of the consent page and Connected apps page were good.
+   - Council round 1 scores: Opus 5/10, Sonnet 6/10.
+   - Fixed in 434368e, each with a RED→GREEN test:
+     - client_credentials could get MCP scopes (high).
+     - The metadata fetch had no total deadline (high).
+     - A `.json` suffix skipped the limits.
+     - Confidential token and revoke requests were limited.
+     - Two installs shared a token through reuse.
+     - The resource suffix was not checked.
+   - After those fixes: full suite 1545 runs, 0 failures; RuboCop no offenses (497 files); Brakeman 0.
+   - Round 2 scores: Sonnet 6/10, Opus 8/10.
+     - Sonnet, medium: any format suffix such as `.x-y` still skipped the limits.
+     - Opus, low: a Basic header with an empty secret, and a query/body grant_type mismatch, both skipped the limit.
+     - Both, low: modules stack on dev reload.
+     - Opus, low: `/oauth/authorize` counted toward 30/min for confidential partner users behind one NAT IP. This is a ruling to make: accept it.
+   - Rulings I made: no CSP block; Task 4 drew the register route; secret cleared in ClientMetadataDocument; no MCP docs link (PR 3); test-env server, not bin/dev; council used as the final review; `/oauth/token/info` removed per spec; host-header discovery left as is; cleanup after revoke per spec; stale `session[:return_to]` not changed. Deferred minor: Connected apps lists the scopes of expired tokens that are not revoked.
+
+6. All user messages:
+   - "can we design an mcp server for this app?"
+   - AskUserQuestion answer: Audience = "All, by scope"
+   - "yea lets do it inside the rails app"
+   - "(you can look at how we did witcalendar's mcp if thats useful)"
+   - AskUserQuestion answers: Tool list = "By account level"; Scopes = "MCP area scopes"
+   - "I approve"; "i approve"; "approved"; "approved"
+   - "yes" (run egm-review)
+   - "i guess thats fine" (D1)
+   - "we could do something in house on server?"; "Also keep intent"; "i want something thatll be live now regardless of wical"
+   - "Refuse the call" (D3)
+   - "write and fix"
+   - "yes please" (push the fix branch and open a PR, which became #145)
+   - "i merged 145, can we do the mcp stuff too"
+   - Standing security instructions from the user's CLAUDE.md, still in effect:
+     - Never read secret values (.env, credentials, *.age, command output that prints one) without explicit permission. Permission covers one file, one operation and one purpose. Never log, echo or commit a secret value.
+     - `nrs`, `darwin-rebuild`, `nixos-rebuild`, `home-manager switch`, `deploy` and `scripts/deploy` need explicit permission for each run.
+     - Never add Co-Authored-By, Claude session trailers, claude.ai links or "Generated with" footers to commits, PRs or comments.
+     - Commit or push only when asked. Branch first if on the default branch.
+     - Do not route around a locked 1Password agent.
+     - Report checks honestly: list failed, skipped or not-run checks.
+     - Never delete production volumes, databases or backups. alastor and production serve real data.
+     - Write in Simplified Technical English with no em dashes. Use Conventional Commits.
+     - Add the `migration` label to a PR that has migrations, if the repo has that label.
+     - After the adversarial-review skill runs, write the review marker to `$(git rev-parse --path-format=absolute --git-common-dir)/adversarial-review/<branch with / replaced by __>` = HEAD sha, to unblock `gh pr create`.
+
+7. Pending Tasks:
+   - Commit the round-2 fixes and run the full suite, RuboCop and Brakeman.
+   - Append ledger lines:
+     - Final fixes for the suffix, the Basic/param mismatch and dev reload.
+     - A ruling that the `/oauth/authorize` NAT limit is accepted.
+     - Note that the round-2 fixes are "not reviewed by the council" (own check only, per the skill after 2 rounds).
+   - Write the adversarial-review marker. Push `feat/mcp-oauth` with `git push -u origin feat/mcp-oauth`; the worktree was made with `--no-track`.
+   - Open the PR:
+     - Conventional title, for example "feat: oauth for mcp clients".
+     - Body with a mermaid flow, the score table (round 1: Opus 5, Sonnet 6, seats failed; round 2: Opus 8, Sonnet 6), the `/oauth/token/info` removal, the rulings and the deferred minor.
+     - Add the `migration` label if it exists.
+   - Then delete the plan workspace `.superpowers/sdd/2026-12-19-mcp-pr1-oauth/`, keeping what is needed, and use finishing-a-development-branch.
+   - Final message to the user:
+     - "Rulings I made", with costs, and "Deferred minors".
+     - Tell them the free council seats keep failing, so the roster needs a change.
+     - The docs branch `docs/mcp-server-design` (design doc and plan) is still local only and not pushed.
+
+8. Current Work:
+   I was applying the round-2 fixes, which are uncommitted in the worktree. New tests are in `test/integration/rate_limiting_test.rb`: "any format suffix on token or authorize does not skip the unauthenticated limit", "a basic header with no secret does not skip the unauthenticated limit" and "a client_credentials body under another query grant does not skip the unauthenticated limit". All three failed RED.
+   Then I changed `config/initializers/rack_attack.rb`:
+   - `mcp_path` now uses `req.path.sub(%r{\.[^/.]+\z}, "").chomp("/")`.
+   - `confidential_client?` now uses `rails_params(req)` (`ActionDispatch::Request.new(req.env).parameters`, rescuing BadRequest and ParseError to `{}`), and `basic_secret?(req)` (decodes Basic and requires a non-empty secret after the colon).
+   I also changed `config/initializers/doorkeeper.rb`: the to_prepare guard compares names, `added = ->(klass, mod) { klass.ancestors.any? { |ancestor| ancestor.name == mod.name } }`.
+   The last run: `bin/rails test test/integration/rate_limiting_test.rb` gave 24 runs, 428 assertions, 0 failures, 0 errors.
+
+9. Optional Next Step:
+   1. Run the full suite, RuboCop and Brakeman on the round-2 fixes.
+   2. Commit with a message like "fix: close the round 2 rate limit gaps".
+   3. Update the ledger.
+   4. Write the review marker, push `feat/mcp-oauth`, and open the PR with the score table. This follows my earlier statement to the user: "When round 2 is back, I will push `feat/mcp-oauth` and open the PR with the score table, unless round 2 finds a new high problem. The PR has a migration, so I will add the `migration` label if the repo has it." Round 2 found no new high problem; it found one medium (Sonnet) and lows, and those are now fixed locally.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /Users/jsp/.claude/projects/-Users-jsp-dev-projects-phishdirectory-core/5c6da5fe-e85e-4ead-81de-2fcc8721ebe1.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
