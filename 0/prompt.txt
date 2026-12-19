@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bxt07dkpn</task-id>
+<tool-use-id>toolu_01LSN6hF67fXcvAXtR7vAgKW</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/8f475dd6-b270-4ff7-a971-ee2ac80b35a6/tasks/bxt07dkpn.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the fallback models for both free seats" completed (exit code 0)</summary>
+</task-notification>
