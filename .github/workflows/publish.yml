@@ -38,10 +38,22 @@ on:
   workflow_dispatch:
 
 # One publish of main at a time, never cancelled once it runs. GitHub keeps
-# only the newest waiting run, so an older commit cannot deploy after a newer
-# one. Pull requests get a group each and cancel their older builds.
+# only the newest waiting run of a group, so only a run that can publish
+# joins publish-main: a hand run on main, or a green CI run of a push to main.
+# Any other workflow_run (a failed CI run, a CI run of another event) gets a
+# group of its own, so it cannot take the place of a waiting run.
+# A green run for an older commit can still take that place. The pick job
+# covers it: it publishes the tip of main when the tip's CI passed.
+# Pull requests get a group each and cancel their older builds.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('publish-pr-{0}', github.event.pull_request.number) || 'publish-main' }}
+  group: >-
+    ${{
+      github.event_name == 'pull_request' && format('publish-pr-{0}', github.event.pull_request.number) ||
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')) && 'publish-main' ||
+      format('publish-skip-{0}', github.run_id)
+    }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -82,6 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     outputs:
       go: ${{ steps.sha.outputs.go }}
       sha: ${{ steps.sha.outputs.sha }}
@@ -95,13 +108,26 @@ jobs:
           # CI runs can finish out of order. Publish only the tip of main, so an
           # older commit never replaces a newer one.
           tip=$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)
-          if [ "$SHA" != "$tip" ]; then
-            echo "::notice::$SHA is no longer the tip of main ($tip). Skipping; the tip's own run publishes it."
-            echo "go=false" >> "$GITHUB_OUTPUT"
-          else
+          if [ "$SHA" = "$tip" ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          # This run is for an older commit. It may have taken the place of
+          # the tip's waiting run (see concurrency above), so publish the tip
+          # here if the tip's CI passed. If the tip's CI has not finished, its
+          # own run publishes it later.
+          ci=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$tip&event=push&branch=main" \
+            --jq '[.workflow_runs[] | select(.status == "completed")] | sort_by(.run_number) | last | .conclusion // ""')
+          if [ "$ci" = "success" ]; then
+            echo "::notice::$SHA is no longer the tip of main. Publishing the tip $tip, whose CI passed."
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "sha=$tip" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$SHA is no longer the tip of main ($tip, CI: ${ci:-not finished}). Skipping."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          fi
 
   image:
     needs: pick
