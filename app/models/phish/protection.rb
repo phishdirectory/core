@@ -9,6 +9,8 @@ class Phish::Protection < ApplicationRecord
 
   PROTECTABLE_TYPES = %w[Phish::Domain Phish::Url].freeze
 
+  has_paper_trail
+
   belongs_to :protected_by, class_name: "User"
 
   validates :protectable_type, presence: true, inclusion: { in: PROTECTABLE_TYPES }
@@ -23,6 +25,7 @@ class Phish::Protection < ApplicationRecord
   scope :for_domains, -> { where(protectable_type: "Phish::Domain") }
   scope :for_urls, -> { where(protectable_type: "Phish::Url") }
   scope :recent, -> { order(created_at: :desc) }
+  scope :search, ->(query) { where("protectable_value ILIKE ?", "%#{sanitize_sql_like(query.to_s.strip)}%") }
 
   class << self
     # value is already normalized by the protected model. Older rows were

@@ -12,7 +12,7 @@ module Admin
     def index
       indicators = Iok::Indicator.kept.order(:title)
       indicators = indicators.tagged(params[:tag]) if params[:tag].present?
-      indicators = search(indicators, params[:q]) if params[:q].present?
+      indicators = indicators.search(params[:q]) if params[:q].present?
       @indicators = indicators.page(params[:page])
 
       @tag = params[:tag]
@@ -61,10 +61,6 @@ module Admin
 
     def set_indicator
       @indicator = Iok::Indicator.find_by_public_id!(params[:id])
-    end
-
-    def search(scope, query)
-      scope.where("title ILIKE :q OR slug ILIKE :q", q: "%#{Iok::Indicator.sanitize_sql_like(query.strip)}%")
     end
   end
 end
