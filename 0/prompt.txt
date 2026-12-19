@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>btf8lwkbi</task-id>
+<tool-use-id>toolu_018jqqouFE2jqKqKhWnGuTAc</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/4cf86b0c-d20b-4d3d-8f55-01d3ea901ecf/tasks/btf8lwkbi.output</output-file>
+<status>completed</status>
+<summary>Background command "Run Seat A on the round 2 fixes" completed (exit code 0)</summary>
+</task-notification>
