@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 class ApiRequest < ApplicationRecord
-  # A UserApiKey or a Service::Key.
+  # A UserApiKey, a Service::Key, or the Doorkeeper::Application of an MCP
+  # client (McpController).
   belongs_to :authenticatable, polymorphic: true
   belongs_to :user, optional: true
 
@@ -12,6 +13,7 @@ class ApiRequest < ApplicationRecord
   scope :server_errors, -> { where(response_code: 500..599) }
   scope :for_user_keys, -> { where(authenticatable_type: UserApiKey.name) }
   scope :for_service_keys, -> { where(authenticatable_type: Service::Key.name) }
+  scope :for_oauth_applications, -> { where(authenticatable_type: "Doorkeeper::Application") }
   scope :today, -> { where(requested_at: Time.current.beginning_of_day..) }
   scope :this_week, -> { where(requested_at: 1.week.ago..) }
   scope :by_path, ->(path) { where(request_path: path) }
@@ -27,6 +29,10 @@ class ApiRequest < ApplicationRecord
 
   def service_key?
     authenticatable_type == Service::Key.name
+  end
+
+  def oauth_application?
+    authenticatable_type == "Doorkeeper::Application"
   end
 
   def service

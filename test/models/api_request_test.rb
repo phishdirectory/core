@@ -86,4 +86,16 @@ class ApiRequestTest < ActiveSupport::TestCase
 
     assert_equal({}, request.parsed_request_headers)
   end
+  test "an oauth application request is found by its scope and says so" do
+    application = Doorkeeper::Application.create!(name: "Claude", redirect_uri: "https://claude.ai/cb",
+                                                  confidential: false, dynamic: true, scopes: "check")
+    oauth = ApiRequest.create!(authenticatable: application, user: @user, request_path: "/mcp", request_method: "POST",
+                               requested_at: Time.current, mcp_tool: "pd_check", mcp_intent: "Is this link safe?")
+    key = ApiRequest.create!(authenticatable: @api_key, request_path: "/api/v1/domain/check", request_method: "GET",
+                             requested_at: Time.current)
+
+    assert oauth.oauth_application?
+    assert_not key.oauth_application?
+    assert_equal [ oauth ], ApiRequest.for_oauth_applications.to_a
+  end
 end

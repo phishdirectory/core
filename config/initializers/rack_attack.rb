@@ -24,12 +24,13 @@ class Rack::Attack
   ### Throttle Spammy Clients ###
   # If any single client IP is making tons of requests, then they're
   # having a problem that we can help with. (Alarm bells ring)
-  # Anthropic's servers send the sign-in and discovery requests of every
+  # Anthropic's servers send the sign-in, discovery and MCP requests of every
   # claude.ai user from one small range, so they skip this rule (see the MCP
-  # rules below).
+  # rules below). A /mcp call with a token from there is limited per token,
+  # and all of them together by mcp/platform/token.
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
     next if req.path.start_with?("/assets")
-    next if mcp_platform?(req) && mcp_unauthenticated?(req)
+    next if mcp_platform?(req) && (mcp_unauthenticated?(req) || mcp_token_request?(req))
 
     req.remote_ip
   end
@@ -212,6 +213,65 @@ class Rack::Attack
 
   throttle("oauth_register/ip", limit: 10, period: 1.minute) do |req|
     req.remote_ip if mcp_path(req) == MCP_REGISTER_PATH && req.post? && !mcp_platform?(req)
+  end
+
+  ### MCP tokens ###
+  #
+  # A request to /mcp with a token gets the limits of the JSON API, per
+  # person. One request is one tool call, so a pd_check_bulk of 100 values
+  # counts once, as a bulk API request does. A request without a token is
+  # limited by the MCP OAuth rules above. GET and DELETE count the same as
+  # POST, so the rules for one method are the rules for all.
+
+  def self.mcp_token_request?(req)
+    mcp_path(req) == "/mcp" && req.get_header("HTTP_AUTHORIZATION").present?
+  end
+
+  # How long the owner of a token is kept in the cache. A token is refreshed
+  # every 2 hours, so a short time costs one query a minute for each token.
+  MCP_TOKEN_OWNER_TTL = 1.minute
+
+  # The bucket of a request to /mcp with a token. A valid token counts for
+  # its person ("user:<id>"), so a refreshed token keeps the counts of the
+  # old one. Any other token counts for a digest of itself, so the plaintext
+  # token never becomes part of a cache key.
+  def self.mcp_token_bucket(req)
+    return unless mcp_token_request?(req)
+
+    digest = SecretDigest.call(req.get_header("HTTP_AUTHORIZATION").to_s.sub(/\ABearer\s+/i, ""))
+    owner = Rails.cache.fetch("rack_attack/mcp_token_owner/#{digest}", expires_in: MCP_TOKEN_OWNER_TTL) do
+      mcp_token_owner(req).to_s
+    end
+    owner.present? ? "user:#{owner}" : digest
+  end
+
+  # The person of a valid bearer token, or nil. It only reads: unlike
+  # Doorkeeper::OAuth::Token.authenticate, by_token does not revoke the
+  # previous refresh token.
+  def self.mcp_token_owner(req)
+    plaintext = Doorkeeper::OAuth::Token.from_bearer_authorization(ActionDispatch::Request.new(req.env))
+    token = Doorkeeper.config.access_token_model.by_token(plaintext) if plaintext.present?
+    token.resource_owner_id if token&.accessible?
+  end
+
+  # mcp_token_bucket gives a new bucket for each token that is not valid, so
+  # a caller in the claude.ai range that sends a new made-up token each time
+  # skips req/ip and every per-token limit. This limit holds all of the
+  # requests with a token from there, sized like mcp/platform.
+  throttle("mcp/platform/token", limit: 3_000, period: 1.minute) do |req|
+    "platform" if mcp_platform?(req) && mcp_token_request?(req)
+  end
+
+  throttle("mcp/burst", limit: 60, period: 10.seconds) do |req|
+    mcp_token_bucket(req)
+  end
+
+  throttle("mcp/minute", limit: 200, period: 1.minute) do |req|
+    mcp_token_bucket(req)
+  end
+
+  throttle("mcp/hour", limit: 1000, period: 1.hour) do |req|
+    mcp_token_bucket(req)
   end
 
   ### Public XARF Utility ###

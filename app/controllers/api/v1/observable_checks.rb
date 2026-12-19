@@ -39,34 +39,17 @@ module Api
         return bad_request("Missing required parameter: #{bulk_param}") if inputs.empty?
         return bad_request("Maximum #{MAX_BULK} #{bulk_label} per request") if inputs.size > MAX_BULK
 
-        values = inputs.index_with { |input| observable_model.normalize(input) }
-        invalid = values.reject { |_input, value| observable_model.valid_value?(value) }.keys
-        if invalid.any?
-          return render json: { error: invalid_message, "invalid_#{bulk_param}": invalid.first(10) }, status: :bad_request
+        checked = Phish::BulkObserve.validate(observable_model, inputs)
+        if checked[:invalid].any?
+          return render json: { error: invalid_message, "invalid_#{bulk_param}": checked[:invalid].first(10) }, status: :bad_request
         end
 
-        records = find_or_create_all(values.values.uniq)
-        records.each_value do |record|
-          record.enqueue_check if record.stale?
-        end
-
-        results = records.values.map(&:as_api_json)
+        records = Phish::BulkObserve.observe(observable_model, checked[:values])
+        results = records.map(&:as_api_json)
         render json: { results: results, count: results.size }
       end
 
       private
-
-      # Returns the records keyed by value, in the order of values.
-      def find_or_create_all(values)
-        attribute = observable_model.observed_attribute
-        existing = observable_model.where(attribute => values).pluck(attribute)
-        (values - existing).each { |value| observable_model.find_or_create_for(value) }
-
-        scope = observable_model.where(attribute => values)
-        scope.update_all(last_seen_at: Time.current)
-        found = scope.includes(*observable_model.api_includes).index_by(&:observed_value)
-        values.index_with { |value| found.fetch(value) }
-      end
 
       def bad_request(message)
         render json: { error: message }, status: :bad_request

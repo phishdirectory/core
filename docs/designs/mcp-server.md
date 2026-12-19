@@ -495,7 +495,7 @@ same data as text):
 | --- | --- |
 | `pd_check` | the fields of `as_api_json` for the kind, `kind`, `check_status` (`done` or `running`), `retry_after_seconds` (null when done) |
 | `pd_check_bulk` | `results` (a list of `pd_check` results, in input order), `invalid` (a list of `{ value, reason }`) |
-| `pd_get_verdict` | `verdict_id`, `value`, `kind`, `classification`, `confidence`, `checked_at`, `sources` (a list of `{ service, verdict, confidence, evidence_url }`), `iok_matches` (a list of `{ slug, title, tags, severity, reference_urls }`, or null for older verdicts), `protection` (`{ protection_id, reason }` or null), `trusted_source` (name or null) |
+| `pd_get_verdict` | `verdict_id`, `value`, `kind`, `classification`, `confidence`, `checked_at`, `sources` (a list of `{ service, verdict, confidence, evidence_url }`), `iok_matches` (a list of `{ slug, severity, untrusted_content: { title, tags, reference_urls } }`, or null for older verdicts; the rule text comes from the community corpus), `protection` (`{ protection_id, reason }` or null), `trusted_source` (name, or "Trusted partner feed" for an account below `trusted`, or null). A `sources` entry of a trusted partner shows the same label below `trusted`. |
 | `pd_whois` | `domain`, `source` (`rdap` or `whois`), `registered_at`, `updated_at_registry`, `expires_at`, `dnssec`, and `untrusted_content` with the text fields that the registry or registrar wrote: `registrar`, `registrar_url`, `nameservers`, `status` |
 | `pd_feedback` | `feedback_id`, `fingerprint`, `status` (`open`) |
 | `pd_get_next_review` | `item_id`, `kind`, `value`, `verdict` (as in `pd_get_verdict`), `scam_categories` (a list of `{ key, label, subcategories }`), `queue_remaining` |
@@ -591,17 +591,21 @@ A tool with "Confirmation: yes" asks the person before it changes anything.
 
 *   A bad argument, a missing scope, a low account level, a record that is not
     found, or a guard that fails is a tool result with `isError: true`. The text
-    says the cause and the next call that helps.
+    says the cause and the next call that helps. An error result has only
+    text, no `structuredContent`: a strict client checks `structuredContent`
+    against the success `output_schema`, also on an error.
 *   A record that the person cannot see gives the same "not found" as a record
     that does not exist.
 *   An `item_id` with a prefix other than `dom_` or `url_` gives "not found".
 *   `pd_whois` maps the errors of `Phish::DomainExpiryService`:
     `DomainNotFoundError` gives "not found", `UnavailableError` gives "WHOIS is
-    not available now, try later", and `RateLimitError` gives a tool error with
-    `retry_after_seconds`.
+    not available now, try later", and `RateLimitError` gives a tool error
+    whose text says "Try again in N seconds."
 *   `ActiveRecord::RecordInvalid` (for example a scam category that is not in
     the taxonomy) and the `ArgumentError` of `mark_as_clean!` become tool errors
-    with the model's message.
+    with the model's message. The tool rescues that `ArgumentError` where it
+    calls `mark_as_clean!` and raises a `ToolError`. Any other `ArgumentError`
+    is a bug and is an internal error.
 *   No stack trace, token, host name or SQL goes into a result. Any other
     exception goes to the error reporter and gives "Internal error. Try again
     later."
@@ -1136,14 +1140,13 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
         `intent` from the arguments before `perform` runs.
     *   An argument that is not in the schema gives a tool error.
     *   A missing scope gives a tool error with the label and the fix.
-    *   `ToolError`, `ActiveRecord::RecordNotFound`,
-        `ActiveRecord::RecordInvalid` and `ArgumentError` become `isError`
-        results. Other exceptions go to the error reporter
+    *   `ToolError`, `ActiveRecord::RecordNotFound` and
+        `ActiveRecord::RecordInvalid` become `isError` results with text only. Other exceptions go to the error reporter
         (`Rails.error.report`, as in WIT) and give "Internal error. Try again
         later."
     *   Each tool returns `structuredContent` that matches its `output_schema`,
         and a short text form.
-*   `Schemas`: the verdict, the source entry, the IOK match and the error.
+*   `Schemas`: the verdict, the source entry and the IOK match.
 
 #### 24. `app/services/phish/bulk_observe.rb` (Create) and `app/controllers/api/v1/observable_checks.rb` (Modify)
 

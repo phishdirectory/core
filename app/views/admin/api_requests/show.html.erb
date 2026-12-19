@@ -114,6 +114,8 @@
               <%= render "shared/badge", label: "User API key", tone: :accent %>
             <% elsif @request.service_key? %>
               <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium <%= tone_classes(:info) %>">Service key</span>
+            <% elsif @request.oauth_application? %>
+              <%= render "shared/badge", label: "OAuth application", tone: :neutral %>
             <% else %>
               <span class="text-secondary">Unknown</span>
             <% end %>
@@ -125,6 +127,25 @@
                 <%= @request.user.full_name %>
               <% end %>
               <div class="text-xs text-secondary font-mono"><%= @request.user.public_id %></div>
+            </div>
+          <% end %>
+          <% if @request.oauth_application? && @request.authenticatable %>
+            <div>
+              <div class="label-mono mb-1">OAuth application</div>
+              <div class="text-sm"><%= @request.authenticatable.name %></div>
+              <div class="text-xs text-secondary font-mono break-all"><%= @request.authenticatable.uid %></div>
+            </div>
+          <% end %>
+          <% if @request.mcp_tool.present? %>
+            <div>
+              <div class="label-mono mb-1">MCP tool</div>
+              <code class="text-sm font-mono"><%= @request.mcp_tool %></code>
+            </div>
+          <% end %>
+          <% if @request.mcp_intent.present? %>
+            <div>
+              <div class="label-mono mb-1">Intent</div>
+              <p class="text-sm whitespace-pre-wrap break-words"><%= @request.mcp_intent %></p>
             </div>
           <% end %>
           <% if @request.service_key? && @request.service %>

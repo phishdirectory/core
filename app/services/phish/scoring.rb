@@ -166,7 +166,19 @@ module Phish
         service: result[:service], details: result[:details], domain: context[:domain], url: context[:url]
       )
 
-      { service: result[:service], verdict: result[:verdict], confidence: result[:confidence], **link.to_h }
+      entry = { service: result[:service], verdict: result[:verdict], confidence: result[:confidence], **link.to_h }
+      matches = iok_matches(result)
+      matches.present? ? entry.merge(matched_indicators: matches) : entry
+    end
+
+    # The rules that the IOK service matched, so a verdict can say why
+    # (McpTools::GetVerdict). The page snapshot is not kept. A result read
+    # back from a stored verdict (a recheck) keeps the matches it was stored with.
+    def iok_matches(result)
+      return unless result[:service].to_s == "iok"
+      return result[:matched_indicators] if result[:matched_indicators].present?
+
+      result[:details][:matched_indicators] if result[:details].is_a?(Hash)
     end
 
     def unknown(context, reason)

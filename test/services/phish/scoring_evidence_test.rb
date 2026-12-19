@@ -65,4 +65,26 @@ class Phish::ScoringEvidenceTest < ActiveSupport::TestCase
     assert_equal "https://urlscan.io/result/scan-4/", urlscan.url
     assert_equal "exact", urlscan.link_kind
   end
+  # The stored iok answer has no details left, so only the stored matches
+  # can say which rules matched.
+  test "a recheck of another vendor keeps the stored iok matches" do
+    match = { "id" => "iok_1", "slug" => "kit-a", "title" => "Kit A" }
+    domain = Phish::Domain.create!(domain: "recheck-iok-#{SecureRandom.hex(4)}.com")
+    domain.record_check!(
+      verdict: "phishing", confidence: 0.9,
+      details: { service_results: [
+        { service: "iok", verdict: "phishing", confidence: 0.9, matched_indicators: [ match ] }
+      ] }
+    )
+    virustotal = Object.new
+    def virustotal.service_name = "virustotal"
+    def virustotal.check_domain(_) = { service: "virustotal", verdict: "phishing", confidence: 0.8, details: {} }
+
+    Phish::ServiceFactory.stub(:build, virustotal) do
+      domain.reload.recheck!("virustotal", aggregator: Phish::AggregatorService.new(scoring: Phish::Scoring.new(SCORING)))
+    end
+
+    iok = domain.reload.verdict.sources.find { |source| source["service"] == "iok" }
+    assert_equal [ match ], iok["matched_indicators"]
+  end
 end

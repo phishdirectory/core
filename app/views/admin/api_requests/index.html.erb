@@ -17,7 +17,7 @@
     <%= render "admin/shared/filter_tabs", param: :time,
           options: [ [ "All time", nil ], [ "Today", "today" ], [ "This week", "week" ] ] %>
     <%= render "admin/shared/filter_tabs", param: :auth_type,
-          options: [ [ "All keys", nil ], [ "User", "user" ], [ "Service", "service" ] ] %>
+          options: [ [ "All keys", nil ], [ "User", "user" ], [ "Service", "service" ], [ "OAuth", "oauth" ] ] %>
     <%= render "admin/shared/filter_toggle", param: :slow, label: "Slow (>#{number_with_precision(@slow_threshold_ms / 1000.0, strip_insignificant_zeros: true)}s)",
           icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" %>
   </div>
@@ -45,6 +45,9 @@
                 </td>
                 <td>
                   <code class="text-sm font-mono"><%= truncate(api_request.request_path, length: 50) %></code>
+                  <% if api_request.mcp_tool.present? %>
+                    <span class="text-xs text-secondary font-mono"><%= api_request.mcp_tool %></span>
+                  <% end %>
                 </td>
                 <td>
                   <% if api_request.response_code %>
@@ -66,6 +69,8 @@
                     <%= render "shared/badge", label: "User", tone: :accent %>
                   <% elsif api_request.service_key? %>
                     <%= render "shared/badge", label: "Service", tone: :info %>
+                  <% elsif api_request.oauth_application? %>
+                    <%= render "shared/badge", label: "OAuth application", tone: :neutral %>
                   <% else %>
                     <span class="text-secondary">—</span>
                   <% end %>

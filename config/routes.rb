@@ -35,6 +35,11 @@ Rails.application.routes.draw do
                                                                as: :oauth_protected_resource_metadata, format: false,
                                                                constraints: { resource_path: "mcp" }
 
+  # The MCP server (McpController). No format suffix: the per-token rate
+  # limits in config/initializers/rack_attack.rb match the path /mcp.
+  post "/mcp", to: "mcp#create", as: :mcp, format: false
+  match "/mcp", to: "mcp#method_not_allowed", via: [ :get, :delete ], format: false
+
   # ===========================================
   # Development Tools (unauthenticated)
   # ===========================================

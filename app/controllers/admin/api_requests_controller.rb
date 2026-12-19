@@ -6,7 +6,7 @@ module Admin
     SCOPE_FILTERS = {
       status: { "success" => :successful, "client_error" => :client_errors, "server_error" => :server_errors },
       time: { "today" => :today, "week" => :this_week },
-      auth_type: { "user" => :for_user_keys, "service" => :for_service_keys }
+      auth_type: { "user" => :for_user_keys, "service" => :for_service_keys, "oauth" => :for_oauth_applications }
     }.freeze
 
     DEFAULT_SLOW_THRESHOLD_MS = 1000
