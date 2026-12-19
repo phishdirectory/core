@@ -86,4 +86,12 @@ class Report::AbuseReportMailerTest < ActionMailer::TestCase
     end
     assert_equal 2, ActionMailer::Base.deliveries.size
   end
+
+  test "every report asks the abuse desk for an API it would rather use" do
+    mail = deliver_to(create_test_abuse_contact)
+
+    assert_includes mail.text_part.body.decoded, "If you have an API you would rather we send these reports to"
+    assert_includes mail.text_part.body.decoded, "jasper@phish.directory"
+    assert_includes mail.html_part.body.decoded, "mailto:jasper@phish.directory"
+  end
 end
