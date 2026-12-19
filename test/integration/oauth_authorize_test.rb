@@ -40,4 +40,29 @@ class OauthAuthorizeTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Authorize Test App"
   end
+
+  test "a signed-in person who approves is sent back with a code" do
+    sign_in create_test_user
+
+    post oauth_authorization_path, params: authorize_params
+
+    assert_response :redirect
+    assert_match %r{\Ahttps://example\.com/callback\?code=[^&]+\z}, response.location
+  end
+
+  # The token endpoint inherits base_metal_controller, not base_controller, so
+  # it must keep working without a session or a CSRF token.
+  test "the token endpoint answers a client_credentials request without a session" do
+    ActionController::Base.allow_forgery_protection = true
+
+    post oauth_token_path, params: {
+      grant_type: "client_credentials", client_id: @application.uid,
+      client_secret: @application.plaintext_secret || @application.secret, scope: "read"
+    }
+
+    assert_response :success
+    assert response.parsed_body["access_token"].present?
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
 end
