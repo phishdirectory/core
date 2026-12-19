@@ -42,6 +42,7 @@
           <tbody>
             <% @groups.each do |group| %>
               <% report = @newest[group.fingerprint] %>
+              <% next unless report %>
               <tr data-fingerprint="<%= group.fingerprint %>">
                 <td>
                   <div class="flex items-center gap-2">

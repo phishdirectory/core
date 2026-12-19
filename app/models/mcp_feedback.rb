@@ -42,8 +42,26 @@ class McpFeedback < ApplicationRecord
   # digits and single spaces, so a change of case or punctuation gives the
   # same group.
   def self.fingerprint_for(category, tool, summary)
-    plain = summary.to_s.downcase.gsub(/[^\p{L}\p{N}]+/, " ").strip
-    Digest::SHA256.hexdigest("#{category}|#{tool}|#{plain}").first(8)
+    Digest::SHA256.hexdigest("#{category}|#{tool}|#{plain_summary(summary)}").first(8)
+  end
+
+  # The summary in lowercase, with only letters, digits and single spaces.
+  # It is empty for a summary of only punctuation.
+  def self.plain_summary(summary)
+    summary.to_s.downcase.gsub(/[^\p{L}\p{N}]+/, " ").strip
+  end
+
+  # Counts the recent reports of the person and creates the new one in one
+  # transaction. A lock for the person, held until the transaction ends, makes
+  # parallel calls wait, so they cannot all pass the limit. The lock does not
+  # block other writes to the user row. Returns nil when the limit is reached.
+  def self.create_within_limit!(user, **attributes)
+    transaction do
+      connection.execute("SELECT pg_advisory_xact_lock(hashtext(#{connection.quote("mcp_feedback:#{user.id}")}))")
+      next if limit_reached?(user)
+
+      create!(user: user, **attributes)
+    end
   end
 
   # The person sent DAILY_LIMIT reports or more in the last 24 hours.

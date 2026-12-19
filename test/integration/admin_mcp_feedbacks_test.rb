@@ -43,6 +43,27 @@ class AdminMcpFeedbacksTest < ActionDispatch::IntegrationTest
     assert_includes row_for(other.fingerprint).text, "WHOIS failed."
   end
 
+  test "a group resolved while the page loads is left out and the page still renders" do
+    gone = feedback(summary: "Gone by the time the rows load.")
+    kept = feedback(category: "error", tool: "pd_whois", summary: "WHOIS failed.")
+    race = Module.new do
+      define_method(:newest_reports) do |fingerprints|
+        McpFeedback.resolve_group!(gone.fingerprint, by: gone.user)
+        super(fingerprints)
+      end
+    end
+    Admin::McpFeedbacksController.prepend(race)
+    sign_in(@admin)
+
+    get admin_mcp_feedbacks_path
+
+    assert_response :success
+    assert_nil row_for(gone.fingerprint)
+    assert row_for(kept.fingerprint)
+  ensure
+    race&.send(:remove_method, :newest_reports)
+  end
+
   test "the counts cover open reports only" do
     resolved = feedback(resolved_at: 1.day.ago, resolved_by: @admin)
     feedback

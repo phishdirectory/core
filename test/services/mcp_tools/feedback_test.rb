@@ -125,6 +125,46 @@ class McpTools::FeedbackTest < ActiveSupport::TestCase
     assert report(summary: "  ").error?
   end
 
+  test "the limit check and the insert run in one transaction under a per-user advisory lock" do
+    # This proves the lock is held when the count is read. It cannot prove
+    # that parallel calls are serialised: that needs real threads.
+    held = nil
+    original = McpFeedback.method(:limit_reached?)
+    McpFeedback.stub(:limit_reached?, lambda { |user|
+      held = McpFeedback.connection.select_value(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()"
+      ).to_i
+      original.call(user)
+    }) do
+      assert_not report.error?
+    end
+
+    assert_equal 1, held
+  end
+
+  test "a summary of only punctuation is a tool error" do
+    result = report(summary: "???")
+
+    assert result.error?
+    assert_includes mcp_text(result), "letter"
+    assert_equal 0, McpFeedback.count
+  end
+
+  test "missing_tool accepts the name of the tool that the agent wants" do
+    result = report(category: "missing_tool", tool: "pd_list_checks", summary: "List my past checks.")
+
+    assert_not result.error?, mcp_text(result)
+    feedback = McpFeedback.last
+    assert_nil feedback.tool
+    assert_equal "Wants pd_list_checks: List my past checks.", feedback.summary
+  end
+
+  test "the tool argument says what to put there for each category" do
+    description = McpTools::Feedback.input_schema_value.to_h.dig(:properties, :tool, :description)
+
+    assert_includes description, "missing_tool"
+  end
+
   test "pd_feedback is not read-only and not destructive" do
     annotations = McpTools::Feedback.annotations_value
 
