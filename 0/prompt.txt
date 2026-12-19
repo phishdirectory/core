@@ -1,0 +1,33 @@
+Base directory for this skill: /Users/jsp/.claude/skills/file-pr
+
+# File PR
+
+Before you file, check whether a PR for this branch already exists. Review the diff locally against the base branch (usually `origin/main`), and check that its contents match the goal.
+
+PR titles usually become commit messages, so follow the repo's title format. Read recent merged PRs and the git history for examples. Use a short title that a person can read and that says why the change matters:
+
+BAD
+
+> ❌ perf(server): negotiate permessage-deflate on the websocket
+
+GOOD
+
+> ✅ perf(server): cut websocket frame size by 70%+ with gzipping
+
+Open the description with the problem, in the words of the user's request, then explain the solution in brief. Do not open with a list of what the code changed:
+
+BAD
+
+> ❌ Removed implicit workspace carry-over from every "new thread" entry point (cmd+n / cmd+shift+o, sidebar v1/v2 buttons, command palette). New threads inherit only the project from context; branch, worktree, and env mode always come from the configured defaults.
+
+GOOD
+
+> ✅ My "new worktree" default was ignored when starting new threads on existing worktrees. Now your preferences always apply.
+
+**No attribution.** Never add a model or harness name, a "Created with" or "Generated with" line, a Co-Authored-By trailer for a bot or model, or a session link, in the PR or in any commit message on the branch. This rule has no exceptions.
+
+Before you submit, check the title, description, quotes and attachments for secrets and private details.
+
+Open a real PR, not a draft, so that review bots run. If `gh pr create` fails because the GraphQL rate limit is used up, and only then, open it through REST with `gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`. Never use the REST route after a hook or a permission refusal: a refusal is an answer. If the user also asked you to babysit it, continue with the `babysit-pr` skill.
+
+Do not post a follow-up PR comment unless it serves the user's request. When a comment is needed, use the `leaving-pr-comments` skill.
