@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bqxzftzop</task-id>
+<tool-use-id>toolu_01Ps78pLQ4SKnSmbM8ufzpp7</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/ed89d5b4-6a4c-49f1-8d17-aab4cb874092/tasks/bqxzftzop.output</output-file>
+<status>failed</status>
+<summary>Background command "Upload the remaining emojis through the editor" failed with exit code 1</summary>
+</task-notification>
