@@ -88,12 +88,17 @@ module Report
     # The error text vendors put in a JSON body: Cloudflare's errors[].message,
     # or a message or error field.
     def vendor_errors(body)
+      # raise_error runs before the JSON parser, so a refusal's body is
+      # still a string here.
+      body = JSON.parse(body) if body.is_a?(String)
       return body.to_s.truncate(300) unless body.is_a?(Hash)
 
       messages = Array(body["errors"] || body["details"]).map { |error| error.is_a?(Hash) ? error["message"] : error }
       messages << body["message"] if messages.empty?
       messages << body["error"] if messages.compact_blank.empty?
       messages.compact_blank.join(", ").presence || "no reason given"
+    rescue JSON::ParserError
+      body.to_s.truncate(300)
     end
 
     # Accepts trusted reporter reports in its X-ARF dialect and forwards them

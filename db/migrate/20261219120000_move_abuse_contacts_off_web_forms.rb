@@ -18,7 +18,7 @@ class MoveAbuseContactsOffWebForms < ActiveRecord::Migration[8.1]
     "Hostinger" => [ "web_form", { method: "email", email: "abuse@hostinger.com" } ],
     "NameSilo" => [ "web_form", { method: "email", email: "abuse@namesilo.com" } ],
     "Porkbun" => [ "web_form", { method: "email", email: "abuse@porkbun.com" } ],
-    "Registrar.eu" => [ "web_form", { method: "email" } ],
+    "Registrar.eu" => [ "web_form", { method: "email", email: "support@openprovider.zendesk.com" } ],
     "Tucows" => [ "web_form", { method: "email", email: "domainabuse@tucows.com" } ],
     "Vercel" => [ "web_form", { method: "email", email: "abuse@vercel.com" } ],
     "is.gd" => [ "web_form", { method: "email", email: "abuse@is.gd" } ],

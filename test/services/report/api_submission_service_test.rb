@@ -77,6 +77,7 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
     error = assert_raises(Report::BaseService::ServiceError) { CloudflareAccountSubmission.new(submission).deliver }
     assert_match "403", error.message
     assert_match "Authentication error", error.message
+    assert_no_match "errors", error.message
     assert_equal 403, submission.reload.response_status_code
   end
 
