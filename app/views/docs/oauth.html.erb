@@ -65,8 +65,9 @@
 
   <h2 class="text-xl font-medium mt-10 mb-3">Scopes</h2>
   <p class="text-secondary mb-4">
-    A request that names any other scope is refused. When you name no scope, you get
-    <code class="text-ink font-medium">read</code>.
+    An application that we registered for you can use the three scopes below. A request that
+    names any other scope is refused, and an MCP scope (see below) is removed from it. When you
+    name no scope, you get <code class="text-ink font-medium">read</code>.
   </p>
   <div class="overflow-x-auto mb-8">
     <table class="data-table">
@@ -89,6 +90,37 @@
           <td class="font-mono">admin</td>
           <td>The access claims, as well as the claims of the scopes in the same token.</td>
         </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">MCP scopes</h2>
+  <p class="text-secondary mb-4">
+    Only an MCP client can get these scopes. An MCP client is an application that registers
+    itself at <code class="text-ink font-medium">/oauth/register</code>, or that uses a client ID
+    metadata document. It gets only these scopes, and it must use PKCE with
+    <code class="text-ink font-medium">S256</code>. The person who signs in always grants
+    <code class="text-ink font-medium">check</code>, and selects the others on the consent page.
+    A scope above the person's account level is not shown. The four staff scopes are off
+    until we turn them on for the account.
+  </p>
+  <div class="overflow-x-auto mb-8">
+    <table class="data-table" id="mcp-scopes">
+      <thead>
+        <tr>
+          <th>Scope</th>
+          <th>It allows</th>
+          <th>Minimum level</th>
+        </tr>
+      </thead>
+      <tbody class="text-sm">
+        <% McpTools::Scopes::ALL.each do |scope| %>
+          <tr>
+            <td class="font-mono"><%= scope.name %></td>
+            <td><%= scope.description %>.</td>
+            <td><%= scope.min_level %></td>
+          </tr>
+        <% end %>
       </tbody>
     </table>
   </div>

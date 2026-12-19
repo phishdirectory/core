@@ -51,4 +51,13 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, event, "#{event} is missing from the webhooks docs"
     end
   end
+
+  test "the oauth page lists the mcp scopes and says who gets them" do
+    get docs_page_path(page: "oauth")
+
+    assert_response :success
+    table = css_select("#mcp-scopes").text
+    McpTools::Scopes::NAMES.each { |name| assert_includes table, name }
+    assert_includes response.body, "Only an MCP client can get these scopes"
+  end
 end
