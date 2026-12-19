@@ -24,12 +24,12 @@ class Rack::Attack
   ### Throttle Spammy Clients ###
   # If any single client IP is making tons of requests, then they're
   # having a problem that we can help with. (Alarm bells ring)
-  # Anthropic's servers send the sign-in and discovery requests of every
+  # Anthropic's servers send the sign-in, discovery and MCP requests of every
   # claude.ai user from one small range, so they skip this rule (see the MCP
-  # rules below).
+  # rules below). A /mcp call with a token from there is limited per token.
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
     next if req.path.start_with?("/assets")
-    next if mcp_platform?(req) && mcp_unauthenticated?(req)
+    next if mcp_platform?(req) && (mcp_unauthenticated?(req) || mcp_token_bucket(req))
 
     req.remote_ip
   end
@@ -212,6 +212,36 @@ class Rack::Attack
 
   throttle("oauth_register/ip", limit: 10, period: 1.minute) do |req|
     req.remote_ip if mcp_path(req) == MCP_REGISTER_PATH && req.post? && !mcp_platform?(req)
+  end
+
+  ### MCP tokens ###
+  #
+  # A POST to /mcp with a token gets the limits of the JSON API, per token.
+  # One request is one tool call, so a pd_check_bulk of 100 values counts
+  # once, as a bulk API request does. A request without a token is limited
+  # by the MCP OAuth rules above.
+
+  # A digest of the token in the Authorization header, so the plaintext token
+  # never becomes part of a cache key.
+  def self.mcp_token_bucket(req)
+    return unless req.post? && mcp_path(req) == "/mcp"
+
+    header = req.get_header("HTTP_AUTHORIZATION").to_s
+    return if header.blank?
+
+    SecretDigest.call(header.sub(/\ABearer\s+/i, ""))
+  end
+
+  throttle("mcp/burst", limit: 60, period: 10.seconds) do |req|
+    mcp_token_bucket(req)
+  end
+
+  throttle("mcp/minute", limit: 200, period: 1.minute) do |req|
+    mcp_token_bucket(req)
+  end
+
+  throttle("mcp/hour", limit: 1000, period: 1.hour) do |req|
+    mcp_token_bucket(req)
   end
 
   ### Public XARF Utility ###
