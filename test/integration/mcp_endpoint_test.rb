@@ -137,6 +137,9 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
 
   CHECK_TOOLS = %w[pd_check pd_check_bulk pd_feedback pd_get_verdict pd_whois].freeze
   REVIEW_TOOLS = %w[pd_classify pd_get_next_review pd_mark_clean pd_skip_review].freeze
+  ADMIN_TOOLS = %w[pd_search_cases pd_get_case pd_escalate_case pd_resolve_case pd_retry_submission
+                   pd_list_protections pd_add_protection pd_remove_protection
+                   pd_search_iok_indicators pd_update_iok_indicator].freeze
 
   def tool_names_by_level
     %i[user trusted admin].to_h do |level|
@@ -152,13 +155,14 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     assert_equal({ user: CHECK_TOOLS, trusted: CHECK_TOOLS, admin: CHECK_TOOLS }, tool_names_by_level)
   end
 
-  test "with the staff flag on, tools/list gives 5, 9 and 9 names" do
+  test "with the staff flag on, tools/list gives 5, 9 and 19 names" do
     Flipper.enable(McpTools::Scopes::STAFF_FLAG)
     names = tool_names_by_level
 
     assert_equal CHECK_TOOLS, names[:user]
     assert_equal (CHECK_TOOLS + REVIEW_TOOLS).sort, names[:trusted]
-    assert_equal (CHECK_TOOLS + REVIEW_TOOLS).sort, names[:admin]
+    assert_equal (CHECK_TOOLS + REVIEW_TOOLS + ADMIN_TOOLS).sort, names[:admin]
+    assert_equal [ 5, 9, 19 ], names.values.map(&:size)
   end
 
   # The confirmation round trip of a review tool on the 2026-07-28 protocol,

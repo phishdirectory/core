@@ -60,6 +60,19 @@ class McpTools::SkillsTest < ActiveSupport::TestCase
     assert_match(/do not call `pd_check`/i, body)
   end
 
+  test "triage-report-cases is for admins in phase 2 and names the case tools" do
+    skill = McpTools::Skills.all.find { |entry| entry.name == "triage-report-cases" }
+
+    assert skill, "triage-report-cases is missing"
+    assert_equal "admin", skill.frontmatter["min_level"]
+    assert_equal 2, skill.frontmatter["phase"]
+    body = McpTools::Skills.body(skill)
+    %w[pd_search_cases pd_get_case pd_escalate_case pd_resolve_case pd_retry_submission].each do |tool|
+      assert_includes body, "`#{tool}`"
+    end
+    assert_includes body, "untrusted_content"
+  end
+
   test "every skill has a level that exists and a phase of 1 or 2" do
     McpTools::Skills.all.each do |skill|
       assert_includes AccessLevel::NAMES, skill.frontmatter.fetch("min_level"), skill.name

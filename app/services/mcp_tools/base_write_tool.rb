@@ -61,10 +61,14 @@ module McpTools
     # version: a value that the change itself alters ("Confirmation" in
     # docs/designs/mcp-server.md). It binds the answer to the state of the
     # target, so one answer cannot make the change twice.
+    #
+    # The block runs with the person's pd_id as the PaperTrail whodunnit,
+    # as a change on the web does. McpController sets it for each request
+    # too; this also covers a call that does not come through it.
     def with_confirmation(message, unchanged:, version:, target: nil)
       outcome = Confirmation.new(server_context, user: user).call(message, version: version)
       case outcome
-      when :accept then yield
+      when :accept then PaperTrail.request(whodunnit: user.pd_id) { yield }
       when :unsupported then raise ToolError.new(format(REFUSAL, refusal_url(target)), code: "confirmation_unsupported")
       when MCP::Server::InputRequiredResult then outcome
       else unchanged.call.merge(changed: false, not_changed: outcome == :decline ? "declined" : "cancelled")

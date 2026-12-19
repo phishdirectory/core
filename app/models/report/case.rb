@@ -139,6 +139,22 @@ class Report::Case < ApplicationRecord
     true
   end
 
+  # Resolves the case for a staff member. The caller sets
+  # PaperTrail.request.whodunnit.
+  #
+  # The case row is locked, so a resolve and an escalation at the same time
+  # do not overwrite each other, and two calls resolve the case once.
+  #
+  # @return [Boolean] false when the case cannot be resolved
+  def resolve_with_lock!
+    with_lock do
+      next false unless may_resolve?
+
+      resolve!
+      true
+    end
+  end
+
   # Sends a failed submission of this case again. The caller sets
   # PaperTrail.request.whodunnit, so the version records who asked for it.
   #
