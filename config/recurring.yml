@@ -35,6 +35,12 @@ api_request_prune:
   queue: maintenance
   schedule: every day at 4:15am
 
+# MCP clients that registered themselves and never got a token
+oauth_unused_clients_cleanup:
+  class: OauthUnusedClientsCleanupJob
+  queue: maintenance
+  schedule: every day at 4:30am
+
 heartbeat:
   class: HeartbeatJob
   schedule: every 5 minutes

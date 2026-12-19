@@ -155,4 +155,124 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
       assert route[:controller].present?, "#{path} matches no POST route"
     end
   end
+
+  # ===========================================
+  # MCP OAuth
+  # ===========================================
+
+  PLATFORM_IP = "160.79.105.1"
+
+  test "the throttled post paths have not changed" do
+    assert_equal %w[/auth/password_login /auth/login /auth/password/forgot /signup], Rack::Attack::THROTTLED_POST_PATHS
+  end
+
+  test "unauthenticated mcp oauth requests are bounded by source" do
+    30.times { get "/.well-known/oauth-authorization-server", headers: from }
+    assert_response :success
+
+    get "/.well-known/oauth-authorization-server", headers: from
+
+    assert_response :too_many_requests
+  end
+
+  test "client registration is bounded by source" do
+    10.times { post "/oauth/register", params: "{}", headers: from.merge("Content-Type" => "application/json") }
+    assert_response :bad_request
+
+    post "/oauth/register", params: "{}", headers: from.merge("Content-Type" => "application/json")
+
+    assert_response :too_many_requests
+  end
+
+  test "a format suffix does not skip the registration limit" do
+    10.times { post "/oauth/register.json", params: "{}", headers: from.merge("Content-Type" => "application/json") }
+
+    post "/oauth/register.json", params: "{}", headers: from.merge("Content-Type" => "application/json")
+
+    assert_response :too_many_requests
+  end
+
+  test "a format suffix does not skip the unauthenticated limit" do
+    30.times { post "/oauth/token.json", params: { grant_type: "authorization_code", code: "x" }, headers: from }
+
+    post "/oauth/token.json", params: { grant_type: "authorization_code", code: "x" }, headers: from
+
+    assert_response :too_many_requests
+  end
+
+  test "any format suffix on token or authorize does not skip the unauthenticated limit" do
+    30.times { post "/oauth/token.x-y", params: { grant_type: "authorization_code", code: "x" }, headers: from }
+    post "/oauth/token.x-y", params: { grant_type: "authorization_code", code: "x" }, headers: from
+    assert_response :too_many_requests
+
+    get "/oauth/authorize.x-y", headers: from
+    assert_response :too_many_requests
+  end
+
+  test "a basic header with no secret does not skip the unauthenticated limit" do
+    application = Doorkeeper::Application.create!(name: "Pub", redirect_uri: "https://example.com/cb",
+                                                  confidential: false, dynamic: true, scopes: "check")
+    basic = ActionController::HttpAuthentication::Basic.encode_credentials(application.uid, "")
+
+    31.times { post "/oauth/token", params: { grant_type: "authorization_code", code: "x" }, headers: from.merge("Authorization" => basic) }
+
+    assert_response :too_many_requests
+  end
+
+  test "a client_credentials body under another query grant does not skip the unauthenticated limit" do
+    31.times do
+      post "/oauth/token?grant_type=authorization_code", params: { grant_type: "client_credentials", code: "x" }, headers: from
+    end
+
+    assert_response :too_many_requests
+  end
+
+  test "a confidential client that authenticates is not limited by the mcp rules" do
+    application = Doorkeeper::Application.create!(name: "Partner", redirect_uri: "https://example.com/cb", scopes: "read")
+
+    31.times do
+      post "/oauth/token", params: { grant_type: "refresh_token", refresh_token: "unknown", client_id: application.uid,
+                                     client_secret: application.secret }, headers: from
+      assert_not_equal 429, response.status
+    end
+
+    basic = ActionController::HttpAuthentication::Basic.encode_credentials(application.uid, application.secret)
+    31.times do
+      post "/oauth/revoke", params: { token: "unknown" }, headers: from.merge("Authorization" => basic)
+      assert_not_equal 429, response.status
+    end
+  end
+
+  test "the claude platform range is not throttled and does not count toward req/ip" do
+    301.times do
+      get "/.well-known/oauth-protected-resource", headers: from(PLATFORM_IP)
+      assert_response :success
+    end
+  end
+
+  test "client_credentials token requests are not limited by the mcp rules" do
+    application = Doorkeeper::Application.create!(name: "Partner", redirect_uri: "https://example.com/cb", scopes: "read")
+
+    31.times do
+      post "/oauth/token", params: { grant_type: "client_credentials", client_id: application.uid,
+                                     client_secret: application.secret }, headers: from
+      assert_response :success
+    end
+  end
+
+  test "an mcp request with a token is not an unauthenticated request" do
+    request = Rack::Attack::Request.new(Rack::MockRequest.env_for("/mcp", method: "POST", "HTTP_AUTHORIZATION" => "Bearer x"))
+    assert_not Rack::Attack.mcp_unauthenticated?(request)
+
+    request = Rack::Attack::Request.new(Rack::MockRequest.env_for("/mcp", method: "POST"))
+    assert Rack::Attack.mcp_unauthenticated?(request)
+  end
+
+  test "every mcp oauth path is a real route" do
+    Rack::Attack::MCP_OAUTH_PATHS.each do |path|
+      method = path == "/oauth/authorize" ? :get : :post
+      route = Rails.application.routes.recognize_path(path, method: method)
+      assert route[:controller].present?, "#{path} matches no route"
+    end
+  end
 end

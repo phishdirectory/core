@@ -24,8 +24,14 @@ class Rack::Attack
   ### Throttle Spammy Clients ###
   # If any single client IP is making tons of requests, then they're
   # having a problem that we can help with. (Alarm bells ring)
+  # Anthropic's servers send the sign-in and discovery requests of every
+  # claude.ai user from one small range, so they skip this rule (see the MCP
+  # rules below).
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    req.remote_ip unless req.path.start_with?("/assets")
+    next if req.path.start_with?("/assets")
+    next if mcp_platform?(req) && mcp_unauthenticated?(req)
+
+    req.remote_ip
   end
 
   ### Prevent Brute-Force Login Attacks ###
@@ -133,6 +139,79 @@ class Rack::Attack
   # bounds unauthenticated API traffic by source instead.
   throttle("api/unauthenticated/ip", limit: 30, period: 1.minute) do |req|
     req.remote_ip if api_request?(req) && ApiCredential.from(req).blank?
+  end
+
+  ### MCP OAuth ###
+  #
+  # MCP clients discover, register and sign in without a credential, so these
+  # requests are bounded by source. A token request with the
+  # client_credentials grant comes from a confidential client with its own
+  # secret, and is not one of them.
+  MCP_OAUTH_PATHS = %w[/oauth/register /oauth/authorize /oauth/token /oauth/revoke].freeze
+  MCP_REGISTER_PATH = "/oauth/register"
+  # Where claude.ai's servers send their requests from.
+  MCP_PLATFORM_RANGE = IPAddr.new("160.79.104.0/21")
+
+  # The path without a format suffix or a trailing slash. Rails serves
+  # /oauth/token.json (and any other suffix) from the same action, so a rule
+  # that compares the raw path would miss it.
+  def self.mcp_path(req)
+    req.path.sub(%r{\.[^/.]+\z}, "").chomp("/")
+  end
+
+  def self.mcp_unauthenticated?(req)
+    path = mcp_path(req)
+    return req.get_header("HTTP_AUTHORIZATION").blank? if path == "/mcp"
+    return true if req.path.start_with?("/.well-known/")
+    return false unless MCP_OAUTH_PATHS.include?(path)
+
+    !confidential_client?(req, path)
+  end
+
+  # A token or revoke request that carries a client secret comes from a
+  # confidential client, which keeps the limits it had before (req/ip).
+  # The parameters are read the way Rails reads them (the query string wins
+  # over the body), so a request cannot show Rack::Attack one grant and
+  # Doorkeeper another. A Basic header counts only when it holds a secret.
+  def self.confidential_client?(req, path)
+    return false unless path == "/oauth/token" || path == "/oauth/revoke"
+
+    params = rails_params(req)
+    return true if params["grant_type"] == "client_credentials"
+
+    params["client_secret"].present? || basic_secret?(req)
+  end
+
+  def self.rails_params(req)
+    ActionDispatch::Request.new(req.env).parameters
+  rescue ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError
+    {}
+  end
+
+  def self.basic_secret?(req)
+    header = req.get_header("HTTP_AUTHORIZATION").to_s
+    return false unless header.start_with?("Basic ")
+
+    _id, secret = Base64.decode64(header.delete_prefix("Basic ")).split(":", 2)
+    secret.present?
+  end
+
+  def self.mcp_platform?(req)
+    MCP_PLATFORM_RANGE.include?(req.remote_ip)
+  rescue IPAddr::InvalidAddressError
+    false
+  end
+
+  throttle("mcp/platform", limit: 3_000, period: 1.minute) do |req|
+    "platform" if mcp_platform?(req) && mcp_unauthenticated?(req)
+  end
+
+  throttle("mcp/unauthenticated/ip", limit: 30, period: 1.minute) do |req|
+    req.remote_ip if !mcp_platform?(req) && mcp_unauthenticated?(req)
+  end
+
+  throttle("oauth_register/ip", limit: 10, period: 1.minute) do |req|
+    req.remote_ip if mcp_path(req) == MCP_REGISTER_PATH && req.post? && !mcp_platform?(req)
   end
 
   ### Public XARF Utility ###

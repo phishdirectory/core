@@ -36,6 +36,15 @@ class NavigationHelperTest < ActionView::TestCase
     assert_equal :info, entry[:role_tone]
   end
 
+  test "a user has connected apps in the developer section" do
+    sign_in_as(:user)
+
+    developer = user_navigation.find { |section| section[:title] == "Developer" }
+    labels = developer[:items].map { |item| item[:label] }
+
+    assert_equal labels.index("API keys") + 1, labels.index("Connected apps")
+  end
+
   test "palette urls are unique" do
     sign_in_as(:admin)
 

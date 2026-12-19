@@ -1,0 +1,50 @@
+<% content_for :title, "Connected apps" %>
+
+<header class="px-7 py-6 border-b border-line-solid">
+  <h1 class="text-2xl font-medium tracking-tight">Connected apps</h1>
+  <p class="text-secondary mt-0.5">Apps that you allowed to use your account, such as MCP clients</p>
+</header>
+
+<div class="p-7">
+  <div class="panel overflow-hidden">
+    <% if @applications.any? %>
+      <div class="overflow-x-auto">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>App</th>
+              <th>It can</th>
+              <th>Connected</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @applications.each do |application| %>
+              <% tokens = Doorkeeper::AccessToken.where(application: application, resource_owner_id: current_resource_owner.id) %>
+              <% scopes = tokens.where(revoked_at: nil).pluck(:scopes).flat_map { |s| s.to_s.split }.uniq %>
+              <% scopes = McpTools::Scopes::NAMES.select { |name| scopes.include?(name) } + (scopes - McpTools::Scopes::NAMES) %>
+              <tr>
+                <td><span class="font-medium"><%= application.name %></span></td>
+                <td>
+                  <div class="flex flex-wrap gap-1.5">
+                    <% scopes.each do |scope| %>
+                      <span class="tag"><%= McpTools::Scopes.label(scope) %></span>
+                    <% end %>
+                  </div>
+                </td>
+                <td><%= tokens.minimum(:created_at)&.strftime("%b %d, %Y") %></td>
+                <td>
+                  <%= button_to "Revoke", oauth_authorized_application_path(application), method: :delete,
+                        class: "btn btn-danger btn-sm",
+                        data: { turbo_confirm: "#{application.name} loses access to your account. Continue?" } %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="p-5 text-secondary">No app is connected to your account.</p>
+    <% end %>
+  </div>
+</div>

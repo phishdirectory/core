@@ -1,0 +1,7 @@
+<label class="flex items-start gap-3 px-4 py-3 cursor-pointer" for="scope_<%= item.scope.name %>">
+  <%= check_box_tag "scopes[]", item.scope.name, item.checked, id: "scope_#{item.scope.name}", class: "mt-0.5 w-4 h-4 shrink-0" %>
+  <span class="block flex-1">
+    <span class="block text-ink"><%= item.scope.label %></span>
+    <span class="block text-xs text-secondary"><%= item.scope.description %></span>
+  </span>
+</label>
