@@ -1,0 +1,1 @@
+<bash-input> cd /Users/jsp/dev/infra/.worktrees/feature-phishdirectory-vm && deploy --skip-checks .#alastor</bash-input>
