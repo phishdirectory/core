@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>ba06rpxj1</task-id>
+<tool-use-id>toolu_016xvDWLS18aGJPJatiRYmGk</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/ed89d5b4-6a4c-49f1-8d17-aab4cb874092/tasks/ba06rpxj1.output</output-file>
+<status>failed</status>
+<summary>Background command "Upload remaining emojis one by one with retry" failed with exit code 1</summary>
+</task-notification>
