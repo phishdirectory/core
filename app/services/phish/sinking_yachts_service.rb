@@ -10,9 +10,12 @@ module Phish
   class SinkingYachtsService < BaseService
     BASE_URL = "https://phish.sinking.yachts"
 
-    # Conservative rate limits for HTTP API
+    # Sinking Yachts sets no rate limit (see the "Rate Limiting" section of
+    # https://phish.sinking.yachts/docs), so this cap only keeps us polite.
+    # It has no daily window: a daily cap of 1,000 stopped Sinking Yachts
+    # answering checks on any busy day. The feed sync counts against its own
+    # window (action :sync), so a burst of checks can never stop it.
     rate_limit :minute, requests: 30, period: 1.minute
-    rate_limit :daily, requests: 1000, period: 1.day
 
     def check_domain(domain)
       normalized = normalize_domain(domain)
@@ -50,7 +53,7 @@ module Phish
     def sync_all
       log_info("Syncing full Sinking Yachts domain list...")
 
-      with_rate_limit do
+      with_rate_limit(action: :sync) do
         conn = connection_with_identity
         response = get(conn, "/v2/all")
         process_full_list(response)
@@ -61,7 +64,7 @@ module Phish
     def sync_recent(seconds: 600)
       log_info("Syncing Sinking Yachts changes from last #{seconds}s...")
 
-      with_rate_limit do
+      with_rate_limit(action: :sync) do
         conn = connection_with_identity
         response = get(conn, "/v2/recent/#{seconds}")
         process_changes(response)
