@@ -81,4 +81,22 @@ namespace :report do
   task backfill_all: [ :backfill_verdicts, :backfill_payloads ] do
     puts "\nAll backfills complete!"
   end
+
+  desc "Report open cases on platform hosts (x.vercel.app) to the platform they missed"
+  task rematch_platform_tenants: :environment do
+    service = Report::HostingRematchService.new(logger: Logger.new($stdout))
+    cases = 0
+    added = 0
+    failed = 0
+
+    Report::HostingRematchService.each_platform_tenant_case do |report_case|
+      cases += 1
+      added += service.rematch!(report_case).size
+    rescue StandardError => e
+      failed += 1
+      puts "  [FAILED] Case #{report_case.case_number}: #{e.class}: #{e.message}"
+    end
+
+    puts "Done! Cases checked: #{cases}, submissions added: #{added}, failed: #{failed}"
+  end
 end

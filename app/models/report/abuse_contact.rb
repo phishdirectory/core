@@ -82,11 +82,11 @@ class Report::AbuseContact < ApplicationRecord
     #
     # @param hostnames [Array<String>] hostnames from the zone
     # @return [Report::AbuseContact, nil]
-    def find_for_hostnames(hostnames)
+    def find_for_hostnames(hostnames, globs: true)
       hostnames = Array(hostnames).compact_blank
       return nil if hostnames.empty?
 
-      active.by_priority.find { |contact| contact.matches_hostname?(hostnames) }
+      active.by_priority.find { |contact| contact.matches_hostname?(hostnames, globs: globs) }
     end
 
     # Find contact whose published IP ranges cover any of the given addresses
@@ -128,9 +128,14 @@ class Report::AbuseContact < ApplicationRecord
   # A bare pattern also matches its own subdomains, so "digitalocean.com"
   # covers "ns1.digitalocean.com" without every entry needing a glob.
   #
+  # A site's own name is chosen by whoever registered it, so for it pass
+  # globs: false. Then "*awsdns-*" does not match "awsdns-login.com", and
+  # only a pattern and its subdomains match.
+  #
   # @param hostnames [Array<String>] hostnames from the zone
+  # @param globs [Boolean] whether glob patterns may match
   # @return [Boolean]
-  def matches_hostname?(hostnames)
+  def matches_hostname?(hostnames, globs: true)
     patterns = Report::Network.hostnames(hostname_patterns)
     return false if patterns.empty?
 
@@ -138,7 +143,7 @@ class Report::AbuseContact < ApplicationRecord
 
     patterns.any? do |pattern|
       names.any? do |name|
-        File.fnmatch?(pattern, name, File::FNM_CASEFOLD) ||
+        (globs && File.fnmatch?(pattern, name, File::FNM_CASEFOLD)) ||
           name == pattern ||
           name.end_with?(".#{pattern}")
       end

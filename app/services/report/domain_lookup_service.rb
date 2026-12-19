@@ -10,20 +10,27 @@ module Report
       cached = Report::DomainLookup.for_domain(domain)
       return cached if cached&.fresh?
 
-      result = lookup_rdap(domain) || lookup_whois(domain)
+      result = registration(domain) || {}
 
-      if result
-        # The hosting provider is named by the zone, not by the registration
-        # record, so sweep it here.
-        result[:dns_records] = DnsSweepService.new(logger: logger).sweep(domain)
-        save_lookup(domain, result)
-      else
-        log_info("No lookup data found for #{domain}")
-        nil
-      end
+      # The hosting provider is named by the zone, not by the registration
+      # record, so sweep the full host, even when the registry had nothing.
+      result[:dns_records] = DnsSweepService.new(logger: logger).sweep(domain)
+      save_lookup(domain, result)
     end
 
     private
+
+    # The registry only knows the registered domain, so "a.b.example.com" is
+    # looked up as "example.com". A host under a private suffix is looked up
+    # as itself: "x.us.com" is a real registration, while "x.vercel.app" is
+    # unknown to the registry and gets nothing, never the record of Vercel's
+    # own "vercel.app".
+    def registration(domain)
+      registered = Report::DomainLookup.registered_domain(domain)
+      result = lookup_rdap(registered) || lookup_whois(registered)
+      log_info("No registration data found for #{registered}") unless result
+      result
+    end
 
     def lookup_rdap(domain)
       log_info("Looking up #{domain} via RDAP")
@@ -122,8 +129,13 @@ module Report
         dns_records: result[:dns_records] || {},
         lookup_source: result[:lookup_source],
         looked_up_at: Time.current,
-        expires_at: Phish::DomainRegistration::CACHE_TTL.from_now
+        # Without registry data the lookup is not kept: the next case asks again.
+        expires_at: result[:lookup_source] ? Phish::DomainRegistration::CACHE_TTL.from_now : Time.current
       }
+
+      # A registry that did not answer this time leaves what an earlier
+      # lookup learned in place.
+      attrs = attrs.slice(:dns_records, :looked_up_at, :expires_at) unless result[:lookup_source]
 
       if result[:lookup_source] == "rdap"
         attrs[:raw_rdap] = result[:raw_rdap]
@@ -132,7 +144,16 @@ module Report
       end
 
       lookup.assign_attributes(attrs)
-      lookup.match_contacts!
+      begin
+        lookup.match_contacts!
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+        raise if e.is_a?(ActiveRecord::RecordInvalid) && !e.record.errors.of_kind?(:domain, :taken)
+
+        # Another job saved this domain first: update its row instead.
+        lookup = Report::DomainLookup.find_by!(domain: domain)
+        lookup.assign_attributes(attrs)
+        lookup.match_contacts!
+      end
 
       log_info("Saved lookup for #{domain} (registrar: #{lookup.registrar_name})")
 

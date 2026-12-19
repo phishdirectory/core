@@ -59,7 +59,7 @@ module Report
 
       @decline_reason =
         if verdict&.classification != "phishing" then :not_phishing
-        elsif verdict.confidence_score.to_f < confidence_threshold then :low_confidence
+        elsif verdict.confidence_score.to_f < self.class.confidence_threshold then :low_confidence
         elsif !Flipper.enabled?(:auto_reporting) then :reporting_disabled
         elsif existing_case then :existing_case
         end
@@ -70,11 +70,12 @@ module Report
       Report::Case.unresolved.find_by(reportable: reportable)
     end
 
-    private
-
-    def confidence_threshold
+    # The lowest confidence a phishing verdict needs to be reported.
+    def self.confidence_threshold
       Rails.application.credentials.dig(:reporting, :confidence_threshold) || DEFAULT_CONFIDENCE_THRESHOLD
     end
+
+    private
 
     # The case keeps the verdict as it stood when the report went out.
     def create_verdict_snapshot
