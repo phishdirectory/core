@@ -247,7 +247,7 @@ module Report
     rescue Phish::ClefService::NotConfigured => e
       raise ServiceError, "FishFish scope check failed: #{e.message}"
     rescue Phish::BaseService::AuthenticationError => e
-      raise ServiceError, "FishFish scope check failed: #{e.message}. The Cloudflare token needs Account > Workers AI: Read"
+      raise ServiceError, "FishFish scope check failed: #{e.message}. The Cloudflare token is not valid, or it needs Account > Workers AI: Read and Edit"
     end
 
     # Yuri shows this after "Reason:" in the FishFish review channel, where a

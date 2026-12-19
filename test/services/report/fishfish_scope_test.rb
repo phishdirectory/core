@@ -195,7 +195,7 @@ class Report::FishfishScopeTest < ActiveSupport::TestCase
     stub_request(:post, CLEF_URL).to_return(status: 401)
 
     error = assert_raises(Report::BaseService::ServiceError) { deliver }
-    assert_includes error.message, "Workers AI: Read"
+    assert_includes error.message, "Workers AI: Read and Edit"
     assert_not_requested @yuri
   end
 

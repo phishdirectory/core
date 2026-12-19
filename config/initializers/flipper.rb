@@ -47,6 +47,6 @@ Rails.application.config.after_initialize do
   Flipper.add(:auto_reporting) unless Flipper.exist?(:auto_reporting)
 
   # Sends FishFish only the reports in its scope. Added disabled: the
-  # Cloudflare token needs "Account > Workers AI: Read" first.
+  # Cloudflare token needs "Account > Workers AI: Read" and "Edit" first.
   Flipper.add(:fishfish_scope) unless Flipper.exist?(:fishfish_scope)
 end
