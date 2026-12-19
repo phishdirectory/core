@@ -367,6 +367,274 @@
   animation: slideDown 0.2s var(--ease-state);
 }
 
+/*
+  Marketing pieces, from Seamrail's component kit (bundle.css): rails, seam,
+  hatch frame, ribbon, spectrum bars, ticker, the grid behind the closing call
+  to action and the footer. Only the home page uses them.
+
+  Every entrance animation fills "both" and runs from its start state, so
+  when reduced motion sets animation to none, the element is at rest.
+*/
+@layer components {
+  .sr-frame {
+    position: relative;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: 16px;
+  }
+  @media (min-width: 900px) { .sr-frame { padding-inline: 64px; } }
+  @media (min-width: 1200px) { .sr-frame { max-width: 1380px; padding-inline: 72px; } }
+
+  /* Rails: two dashed rules at the gutter, a dot strip outside each, and a
+     square node at every corner. They draw in from the top. */
+  .sr-rails { display: none; }
+  @media (min-width: 900px) {
+    .sr-rails {
+      display: block;
+      position: absolute;
+      inset: 0;
+      max-width: 1240px;
+      margin-inline: auto;
+      pointer-events: none;
+      color: var(--color-line);
+    }
+  }
+  @media (min-width: 1200px) { .sr-rails { max-width: 1380px; } }
+  .sr-rails--band { color: color-mix(in srgb, var(--color-seafoam) 20%, transparent); }
+  .sr-rails__rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px dashed;
+    transform-origin: top;
+    animation: sr-rail-draw 0.7s cubic-bezier(0, 0, .2, 1) 0.1s both;
+  }
+  .sr-rails__rail--l { left: 32px; }
+  .sr-rails__rail--r { right: 32px; }
+  .sr-rails__dots {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 32px;
+    opacity: 0.3;
+    background-image:
+      linear-gradient(currentColor 0.5px, transparent 0.5px),
+      linear-gradient(90deg, currentColor 0.5px, transparent 0.5px);
+    background-size: 6px 6px;
+  }
+  .sr-rails__dots--l { left: 0; }
+  .sr-rails__dots--r { right: 0; }
+  .sr-rails__node {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: var(--color-paper);
+    border: 1px solid var(--color-node);
+  }
+  .sr-rails--band .sr-rails__node { background: var(--color-band); }
+  .sr-rails__node--tl { top: -4px; left: 28px; }
+  .sr-rails__node--tr { top: -4px; right: 28px; }
+  .sr-rails__node--bl { bottom: -4px; left: 28px; }
+  .sr-rails__node--br { bottom: -4px; right: 28px; }
+
+  /* Seam: where one band meets the next. Ink ground, seafoam stripes. */
+  .sr-seam {
+    height: 22px;
+    opacity: 0.4;
+    background-color: var(--color-ink);
+    background-image: repeating-linear-gradient(to bottom, var(--color-seafoam) 0 1px, transparent 1px 5px);
+    mask-image: linear-gradient(transparent, #000);
+  }
+  .sr-seam--out { mask-image: linear-gradient(#000, transparent); }
+
+  /* Hatch band: 155deg stripes in ink at 15%. */
+  .sr-hatch {
+    height: 120px;
+    border-block: 1px solid var(--color-silver);
+    background: repeating-linear-gradient(155deg, transparent 0 7px, color-mix(in srgb, var(--color-ink) 15%, transparent) 7px 8px);
+  }
+
+  /* Ticker: one line of wide uppercase mono between two dashed rules. */
+  .sr-ticker {
+    border-block: 1px dashed var(--color-line);
+    padding-block: 14px;
+    font-family: var(--font-mono);
+    font-size: 12.4px;
+    line-height: 15px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--color-secondary);
+  }
+
+  /* Ribbon: a mono label over a ribbon wash that wipes in from the left. */
+  .sr-ribbon {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    font-family: var(--font-mono);
+    font-size: 12.4px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-ink);
+  }
+  .sr-ribbon::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--color-ribbon);
+    opacity: 0.15;
+    transform-origin: left;
+    animation: sr-wipe 0.6s cubic-bezier(.22, 1, .36, 1) var(--sr-delay, 0.3s) both;
+  }
+
+  /* Step card: a hatched 5px frame around a figure. */
+  .sr-step__frame { position: relative; padding: 20px; }
+  .sr-step__frame::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.3;
+    color: var(--color-ink);
+    background: repeating-linear-gradient(155deg, currentColor 0 1px, transparent 1px 4px);
+    mask:
+      linear-gradient(#000 0 0) top / 100% 5px no-repeat,
+      linear-gradient(#000 0 0) bottom / 100% 5px no-repeat,
+      linear-gradient(#000 0 0) left / 5px 100% no-repeat,
+      linear-gradient(#000 0 0) right / 5px 100% no-repeat;
+  }
+  .sr-step__shot {
+    position: relative;
+    aspect-ratio: 3 / 2;
+    padding: 18px;
+    background: var(--color-nav);
+    overflow: hidden;
+  }
+
+  /* Spectrum bars: grow from the floor, 90ms apart. */
+  .sr-chart { display: flex; align-items: flex-end; gap: 6px; height: 100%; }
+  .sr-chart__bar {
+    flex: 1;
+    height: var(--h);
+    transform-origin: bottom;
+  }
+  .reveal-ready [data-reveal] .sr-chart__bar { transform: scaleY(0); }
+  .reveal-ready [data-reveal].is-in .sr-chart__bar {
+    transform: none;
+    animation: sr-grow 1s cubic-bezier(.22, 1, .36, 1) calc(var(--i) * 90ms + 0.2s) both;
+  }
+
+  /* A source swatch: agent hues tell one vendor from another, and every
+     swatch has the vendor's name beside it. */
+  .sr-swatch { width: 10px; height: 10px; flex-shrink: 0; }
+
+  /* Code panel: periwinkle dashed frame. */
+  .sr-code {
+    border: 1px dashed var(--color-periwinkle);
+    border-radius: var(--radius-panel);
+    background: var(--color-card);
+  }
+  .reveal-ready [data-reveal] .sr-code__line { opacity: 0; }
+  .reveal-ready [data-reveal].is-in .sr-code__line {
+    opacity: 1;
+    animation: sr-line 0.4s var(--ease-state) calc(var(--i) * 70ms + 0.15s) both;
+  }
+
+  /* Statement mark and the brand phrase in a quote. */
+  .sr-statement__mark {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px dashed var(--color-ink);
+    font-family: var(--font-mono);
+  }
+
+  /* The 48px grid behind the closing call to action. */
+  .sr-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--color-grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--color-grid-line) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-position: top;
+  }
+
+  /* Larger buttons for marketing: Seamrail md. */
+  .btn-md { height: 44px; padding: 0 20px; font-size: 17.4px; font-weight: 300; }
+  .btn-tint { background: var(--color-seafoam); color: var(--color-ink-solid); }
+  .btn-tint:hover { background: var(--color-pink); }
+
+  /* Navigation link: fills with hover on hover. */
+  .sr-navlink {
+    padding: 7px 8px;
+    color: var(--color-ink);
+    transition: background-color 0.15s var(--ease-state), color 0.15s;
+  }
+  .sr-navlink:hover { background: var(--color-hover); color: var(--color-on-hover); }
+
+  /* Arrow link: the arrow slides 2px on hover. */
+  .sr-arrow-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.02em;
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .sr-arrow-link > span:last-child { transition: transform 0.2s var(--ease-state); }
+  .sr-arrow-link:hover > span:last-child { transform: translateX(2px); }
+
+  /* Hero entrance: each piece settles in turn, once. */
+  .sr-enter { animation: sr-reveal 0.6s cubic-bezier(0, 0, .2, 1) var(--d, 0s) both; }
+
+  /* Reveal on scroll, one per block. Only once the controller is running,
+     so a page without JavaScript shows everything. */
+  .reveal-ready [data-reveal] {
+    transition:
+      opacity 0.5s cubic-bezier(0, 0, .2, 1),
+      filter 0.5s cubic-bezier(0, 0, .2, 1),
+      scale 0.5s cubic-bezier(0, 0, .2, 1);
+  }
+  .reveal-ready [data-reveal]:not(.is-in) { opacity: 0.15; filter: blur(6px); scale: 0.98; }
+
+  /* A ribbon wipe or a rail inside a block that has not come into view yet
+     waits at its start state, and plays when the block arrives. */
+  .reveal-ready [data-reveal]:not(.is-in) .sr-ribbon::before,
+  .reveal-ready [data-reveal-trigger]:not(.is-in) .sr-rails__rail {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes sr-rail-draw { from { transform: scaleY(0); } }
+@keyframes sr-wipe { from { transform: scaleX(0); } }
+@keyframes sr-grow { from { transform: scaleY(0); } }
+@keyframes sr-line { from { opacity: 0; transform: translateY(4px); } }
+@keyframes sr-reveal { from { opacity: 0.15; filter: blur(6px); transform: scale(0.98); } }
+
+@media print, (prefers-reduced-motion: reduce) {
+  .reveal-ready [data-reveal]:not(.is-in),
+  .reveal-ready [data-reveal] .sr-code__line,
+  .reveal-ready [data-reveal] .sr-chart__bar {
+    opacity: 1;
+    filter: none;
+    scale: 1;
+    transform: none;
+  }
+}
+
+@media print {
+  .sr-enter, .sr-ribbon::before, .sr-rails__rail { animation: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

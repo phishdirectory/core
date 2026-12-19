@@ -32,4 +32,26 @@ class HomePageTest < ActionDispatch::IntegrationTest
 
     assert_select "aside a[href=?]", xarf_path, text: "Report abuse"
   end
+
+  test "the home page names every feed a web check asks" do
+    get root_path
+
+    names = Phish::AggregatorService::WEB_SERVICES.map { |name| Phish::ServiceFactory.display_name(name) }
+    names.each { |name| assert_select "li", text: name }
+    assert_match "goes to #{names.size} sources at once", response.body
+  end
+
+  test "the sample request sends JSON, so a copied curl works" do
+    get root_path
+
+    assert_match "curl -X POST", response.body
+    assert_match '-H "Content-Type: application/json"', response.body
+  end
+
+  test "the home page reveals blocks only through the reveal controller" do
+    get root_path
+
+    assert_select "[data-controller=reveal] [data-reveal]"
+    assert_select "[data-controller=reveal] [data-reveal-trigger]"
+  end
 end
