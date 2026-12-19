@@ -26,8 +26,13 @@ module McpTools
                           code: "not_found")
     end
 
-    # A display name of the item for a question: the value and its ID.
-    def item_label(item) = "#{item.observed_value} (#{item.public_id})"
+    # The most characters of the value that a question shows. A question
+    # puts its action first, so a long URL cannot hide the action.
+    LABEL_VALUE_LENGTH = 80
+
+    # A display name of the item for a question: the value, cut to
+    # LABEL_VALUE_LENGTH characters, and its ID.
+    def item_label(item) = "#{item.observed_value.truncate(LABEL_VALUE_LENGTH)} (#{item.public_id})"
 
     def item_page_url(item)
       site_url(Rails.application.routes.url_helpers.dashboard_classification_path(type: item.class.kind, id: item.public_id))

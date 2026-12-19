@@ -6,6 +6,9 @@ module McpTools
   class Classify < BaseWriteTool
     include ReviewItem
 
+    # The most characters of the notes that the question shows.
+    NOTES_PREVIEW_LENGTH = 80
+
     tool_name "pd_classify"
     title "Classify a review item"
     description "Adds your scam category to an item from pd_get_next_review, as a vote: the category that most " \
@@ -33,7 +36,7 @@ module McpTools
       check_taxonomy!(scam_category, scam_subcategory)
       refuse!(item.classification_refusal_for(user))
 
-      with_confirmation(question(item, scam_category, scam_subcategory),
+      with_confirmation(question(item, scam_category, scam_subcategory, notes.presence),
                         unchanged: -> { { item_id: item.public_id } },
                         version: item.scam_classifications.where(user: user).count,
                         target: item) do
@@ -65,10 +68,14 @@ module McpTools
       raise ToolError, "#{Classifiable::REFUSAL_MESSAGES.fetch(refusal)}. Call pd_get_next_review for the next item." if refusal
     end
 
-    def question(item, category, subcategory)
+    # The action comes first, then the item, then a cut preview of the notes.
+    # The full notes are in the arguments, which the request state binds.
+    def question(item, category, subcategory, notes)
       label = Scam.category_name(category)
       label += " (#{subcategory})" if subcategory
-      "Classify #{item_label(item)} as #{label}?"
+      text = "Classify as #{label}: #{item_label(item)}?"
+      text += " Notes: #{notes.squish.truncate(NOTES_PREVIEW_LENGTH)}" if notes
+      text
     end
   end
 end

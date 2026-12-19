@@ -48,7 +48,7 @@ class McpTools::GetNextReviewTest < ActiveSupport::TestCase
 
     data = next_review.structured_content
 
-    assert_equal %i[item_id kind value verdict scam_categories queue_remaining].sort, data.keys.sort
+    assert_equal %i[item_id kind value verdict scam_categories queue_remaining skipped].sort, data.keys.sort
     assert_equal McpTools::Schemas::VERDICT[:properties].keys.sort, data[:verdict].keys.sort
   end
 
@@ -74,5 +74,34 @@ class McpTools::GetNextReviewTest < ActiveSupport::TestCase
 
     assert result.error?
     assert_includes mcp_text(result), "account level"
+  end
+
+  test "an item that the reviewer did not skip has skipped false" do
+    pending(Phish::Domain, "fresh-#{SecureRandom.hex(3)}.com")
+
+    result = next_review
+
+    assert_equal false, result.structured_content[:skipped]
+    assert_not result.content.any? { |part| part[:text] == McpTools::GetNextReview::SKIPPED }
+  end
+
+  # Skipped items stay in the queue, at its end. When the next item is one
+  # that the reviewer skipped, only skipped items are left, so the agent
+  # must stop and not show the same item again and again.
+  test "an item that the reviewer skipped already has skipped true and a note to stop" do
+    domain = pending(Phish::Domain, "skipped-#{SecureRandom.hex(3)}.com")
+    domain.record_skip!(@user)
+
+    result = next_review
+
+    data = result.structured_content
+    assert_equal domain.public_id, data[:item_id]
+    assert_equal true, data[:skipped]
+    assert_equal 1, data[:queue_remaining]
+    assert_equal McpTools::GetNextReview::SKIPPED, result.content.last[:text]
+  end
+
+  test "an empty queue has skipped false" do
+    assert_equal false, next_review.structured_content[:skipped]
   end
 end

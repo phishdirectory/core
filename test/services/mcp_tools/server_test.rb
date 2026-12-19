@@ -123,9 +123,9 @@ class McpTools::ServerTest < ActiveSupport::TestCase
     hints = ->(name) { tools.fetch(name)[:annotations].slice(:readOnlyHint, :destructiveHint, :idempotentHint) }
 
     assert_equal({ readOnlyHint: true, destructiveHint: false, idempotentHint: true }, hints.call("pd_get_next_review"))
-    %w[pd_classify pd_mark_clean].each do |name|
-      assert_equal({ readOnlyHint: false, destructiveHint: false, idempotentHint: false }, hints.call(name), name)
-    end
+    assert_equal({ readOnlyHint: false, destructiveHint: false, idempotentHint: false }, hints.call("pd_classify"))
+    # No tool and no page undoes a clean mark.
+    assert_equal({ readOnlyHint: false, destructiveHint: true, idempotentHint: false }, hints.call("pd_mark_clean"))
     assert_equal({ readOnlyHint: false, destructiveHint: false, idempotentHint: true }, hints.call("pd_skip_review"))
     %w[pd_get_next_review pd_classify pd_mark_clean pd_skip_review].each do |name|
       assert tools.fetch(name)[:description].end_with?("Needs the Review queue scope."), name

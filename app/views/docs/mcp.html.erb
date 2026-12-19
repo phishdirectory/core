@@ -103,8 +103,8 @@
     <p class="text-secondary mb-4">
       A tool that changes data, such as <code class="<%= code %>">pd_classify</code> or
       <code class="<%= code %>">pd_mark_clean</code>, asks you to confirm before it changes
-      anything. The AI client shows the question, for example "Classify example.com (dom_...) as
-      Impersonation Scams?", with a box to check. If you do not check the box, or you cancel,
+      anything. The AI client shows the question, for example "Classify as Impersonation Scams:
+      example.com (dom_...)?", with a box to check. If you do not check the box, or you cancel,
       nothing changes. <code class="<%= code %>">pd_skip_review</code> does not ask, because it
       changes only the order of your own queue.
     </p>
@@ -115,8 +115,10 @@
       that you did not confirm, because text from another party could tell the AI client to call it.
     </p>
     <p class="text-secondary mb-8">
-      Your answer is good for 10 minutes and for that one change. If the item changes before you
-      answer, the tool does not use the answer.
+      Your answer is good for 10 minutes and for that one change. When you answer, the tool
+      checks the item again. If the change is no longer allowed, for example because another
+      reviewer marked the item clean, the tool refuses and changes nothing. A long value is cut
+      in the question: the item ID names the item.
     </p>
   </section>
 

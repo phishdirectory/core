@@ -90,4 +90,17 @@ class McpTools::MarkCleanTest < ActiveSupport::TestCase
     assert replay.error?
     assert_equal marked_at, @item.reload.marked_clean_at
   end
+
+  test "the question puts the action first and cuts a very long value" do
+    long = Phish::Url.create!(url: "https://long.example/#{"a" * 2_000}",
+                              verdict: Verdict.create!(classification: "suspicious", confidence_score: 0.5))
+
+    question = McpTools::MarkClean.call(server_context: mcp_modern_context(@user), item_id: long.public_id)
+
+    message = question.input_requests.fetch(McpTools::Confirmation::KEY).dig(:params, :message)
+    assert message.start_with?("Mark as clean"), message
+    assert_includes message, "It leaves the review queue of every reviewer."
+    assert_includes message, long.public_id
+    assert_operator message.length, :<, 300
+  end
 end

@@ -6,6 +6,10 @@ module McpTools
   class MarkClean < BaseWriteTool
     include ReviewItem
 
+    # No tool and no page undoes a clean mark, so clients must treat it as
+    # destructive.
+    write_hints(destructive: true)
+
     tool_name "pd_mark_clean"
     title "Mark a review item clean"
     description "Marks a suspicious item from pd_get_next_review as clean, so it leaves the review queue of " \
@@ -23,7 +27,7 @@ module McpTools
       refusal = item.mark_clean_refusal
       raise ToolError, "#{Classifiable::REFUSAL_MESSAGES.fetch(refusal)}. Call pd_get_next_review for the next item." if refusal
 
-      with_confirmation("Mark #{item_label(item)} as clean? It leaves the review queue of every reviewer.",
+      with_confirmation("Mark as clean: #{item_label(item)}? It leaves the review queue of every reviewer.",
                         unchanged: -> { { item_id: item.public_id } },
                         version: item.marked_clean_at&.utc&.iso8601(6),
                         target: item) do

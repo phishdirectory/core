@@ -123,4 +123,49 @@ class McpTools::ClassifyTest < ActiveSupport::TestCase
     assert result.error?
     assert_includes mcp_text(result), Classifiable::REFUSAL_MESSAGES[:marked_clean]
   end
+
+  test "the question puts the action first and cuts a very long value" do
+    long = Phish::Url.create!(url: "https://long.example/#{"a" * 2_000}",
+                              verdict: Verdict.create!(classification: "phishing", confidence_score: 0.9))
+
+    question = McpTools::Classify.call(server_context: mcp_modern_context(@user),
+                                       item_id: long.public_id, scam_category: @category)
+
+    message = question.input_requests.fetch(McpTools::Confirmation::KEY).dig(:params, :message)
+    assert message.start_with?("Classify as Impersonation Scams"), message
+    assert_includes message, long.public_id
+    assert_operator message.length, :<, 300
+    assert_not @item.classified_by?(@user)
+  end
+
+  test "the question shows a cut preview of the notes" do
+    notes = "A fake bank login. #{"x" * 500}"
+    question = McpTools::Classify.call(server_context: mcp_modern_context(@user), item_id: @item.public_id,
+                                       scam_category: @category, notes: notes)
+
+    message = question.input_requests.fetch(McpTools::Confirmation::KEY).dig(:params, :message)
+    assert_includes message, "Notes: A fake bank login."
+    assert_not_includes message, "x" * 200
+  end
+
+  test "the question has no notes line when there are no notes" do
+    question = McpTools::Classify.call(server_context: mcp_modern_context(@user),
+                                       item_id: @item.public_id, scam_category: @category)
+
+    assert_not_includes question.input_requests.fetch(McpTools::Confirmation::KEY).dig(:params, :message), "Notes"
+  end
+
+  test "an answer used again after the change is refused and adds no second classification" do
+    arguments = { item_id: @item.public_id, scam_category: @category }
+    question = McpTools::Classify.call(server_context: mcp_modern_context(@user), **arguments)
+    context = -> { mcp_modern_context(@user, input_responses: mcp_confirmation("accept"), request_state: question.request_state) }
+
+    first = McpTools::Classify.call(server_context: context.call, **arguments)
+    replay = McpTools::Classify.call(server_context: context.call, **arguments)
+
+    assert_not first.error?, mcp_text(first)
+    assert replay.error?
+    assert_includes mcp_text(replay), Classifiable::REFUSAL_MESSAGES[:already_classified]
+    assert_equal 1, Scam::Classification.where(classifiable: @item).count
+  end
 end

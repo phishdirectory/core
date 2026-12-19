@@ -81,6 +81,8 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
     assert_includes confirmation, "confirm"
     assert_includes confirmation, "form elicitation"
     assert_includes confirmation, "pd_skip_review"
+    assert_includes confirmation, "checks the item again"
+    assert_not_includes confirmation, "does not use the answer"
     assert_not_includes response.body, "come later"
 
     McpTools::Scopes::NAMES.each { |name| assert_includes css_select("#scopes").text, name }

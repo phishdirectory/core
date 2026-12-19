@@ -11,6 +11,9 @@ module McpTools
 
     EMPTY = "The review queue is empty. Tell the person that nothing waits for review."
 
+    SKIPPED = "The reviewer skipped this item already. Skipped items come last, so every item left is one that " \
+              "the reviewer skipped. Stop, and tell the person. Continue with skipped items only if the person asks."
+
     CATEGORY = Schemas.object(
       key: Schemas::STRING,
       label: Schemas::STRING,
@@ -24,8 +27,9 @@ module McpTools
                 "pd_get_verdict gives it), the scam category and subcategory keys to choose from, and how many " \
                 "items wait, this one included. Then call pd_classify with a category, pd_mark_clean if a " \
                 "suspicious item is safe, or pd_skip_review to see it later. Do not call pd_check on the item " \
-                "first: the verdict is here. It does not show the classifications of other reviewers. When the " \
-                "queue is empty, item_id is null."
+                "first: the verdict is here. It does not show the classifications of other reviewers. Skipped items " \
+                "stay in the queue, at its end: skipped is true when the reviewer skipped this item already, " \
+                "and then only skipped items are left. When the queue is empty, item_id is null."
     input_schema(properties: {})
     output_schema Schemas.object(
       item_id: Schemas.nullable(Schemas::STRING),
@@ -33,7 +37,8 @@ module McpTools
       value: Schemas.nullable(Schemas::STRING),
       verdict: Schemas.nullable(Schemas::VERDICT),
       scam_categories: Schemas.array(CATEGORY),
-      queue_remaining: Schemas::INTEGER
+      queue_remaining: Schemas::INTEGER,
+      skipped: Schemas::BOOLEAN
     )
     requires_scope "review"
     min_level :trusted
@@ -47,12 +52,16 @@ module McpTools
         value: item&.observed_value,
         verdict: item && GetVerdict.new(user).describe(item.class.kind, item),
         scam_categories: scam_categories,
-        queue_remaining: queue.count
+        queue_remaining: queue.count,
+        skipped: item.present? && item.scam_skips.exists?(user: user)
       }
     end
 
     def notes(data)
-      data[:item_id].nil? ? [ EMPTY ] : []
+      if data[:item_id].nil? then [ EMPTY ]
+      elsif data[:skipped] then [ SKIPPED ]
+      else []
+      end
     end
 
     private
