@@ -28,7 +28,7 @@ module McpTools
       protection = Phish::Protection.kept.find_by_public_id(protection_id.to_s.strip)
       not_found!(protection_id) unless protection
 
-      with_confirmation("Remove the protection of #{protection.protectable_value} (#{protection.public_id})? " \
+      with_confirmation("Remove the protection of #{label_value(protection.protectable_value)} (#{protection.public_id})? " \
                         "Later checks can flag it again.",
                         unchanged: -> { { protection_id: protection.public_id, value: protection.protectable_value } },
                         version: protection.kept?, target: protection) do

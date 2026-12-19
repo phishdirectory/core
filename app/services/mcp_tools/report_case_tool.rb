@@ -35,8 +35,8 @@ module McpTools
     end
 
     # A display name of the case for a question: the case number and the
-    # reported value.
-    def case_label(kase) = "#{kase.case_number} (#{kase.reportable&.observed_value})"
+    # reported value, cut to BaseWriteTool::LABEL_VALUE_LENGTH characters.
+    def case_label(kase) = "#{kase.case_number} (#{label_value(kase.reportable&.observed_value)})"
 
     def case_page_url(kase) = site_url(url_helpers.admin_report_case_path(kase.public_id))
 

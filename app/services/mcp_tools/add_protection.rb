@@ -32,7 +32,7 @@ module McpTools
       _, normalized = kind_and_value(value, kind_name)
       refuse_existing!(type, normalized)
 
-      with_confirmation("Protect #{normalized}? Every later check of it gives protected.",
+      with_confirmation("Protect #{label_value(normalized)}? Every later check of it gives protected.",
                         unchanged: -> { { protection_id: nil, value: normalized } },
                         version: protection_count(type, normalized), target: nil) do
         protection = create(type, normalized, reason.presence)

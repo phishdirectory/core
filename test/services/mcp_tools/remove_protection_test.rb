@@ -79,6 +79,18 @@ class McpTools::RemoveProtectionTest < ActiveSupport::TestCase
     assert_equal 2, versions, "one version for the create and one for the removal of the other admin"
   end
 
+  test "the question cuts a long value and keeps the protection ID" do
+    long = Phish::Protection.create!(protectable_type: "Phish::Url", protectable_value: "https://example.org/#{"a" * 2_000}",
+                                     protected_by: @admin)
+
+    question = McpTools::RemoveProtection.call(server_context: mcp_modern_context(@admin),
+                                               protection_id: long.public_id)
+    message = question.input_requests.fetch(McpTools::Confirmation::KEY).dig(:params, :message)
+
+    assert_includes message, long.public_id
+    assert_operator message.length, :<, 250
+  end
+
   test "a cancel changes nothing" do
     result = remove(answer: mcp_confirmation("cancel"))
 

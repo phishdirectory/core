@@ -22,6 +22,10 @@ module McpTools
 
     REFUSAL = "This client cannot ask you to confirm changes. Make this change on this page: %s."
 
+    # The most characters of a value that a question shows. A question puts
+    # its action first and keeps the ID, so a long URL cannot hide either.
+    LABEL_VALUE_LENGTH = 80
+
     NOT_CHANGED = "Nothing changed. The person did not confirm the change. Do not call the tool again unless " \
                   "the person asks for the change again."
 
@@ -74,6 +78,9 @@ module McpTools
       else unchanged.call.merge(changed: false, not_changed: outcome == :decline ? "declined" : "cancelled")
       end
     end
+
+    # A value for a question, cut to LABEL_VALUE_LENGTH characters.
+    def label_value(value) = value.to_s.truncate(LABEL_VALUE_LENGTH)
 
     # A version for with_confirmation from a record's updated_at, with the
     # microseconds of the Postgres timestamp. Every write to the record moves

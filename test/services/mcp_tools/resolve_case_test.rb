@@ -51,6 +51,16 @@ class McpTools::ResolveCaseTest < ActiveSupport::TestCase
     assert_equal versions, @case.versions.count
   end
 
+  test "the question cuts a long reported value and keeps the case number" do
+    @case.reportable.update_columns(domain: "#{"a" * 2_000}.com")
+
+    question = McpTools::ResolveCase.call(server_context: mcp_modern_context(@admin), case_id: @case.public_id)
+    message = question.input_requests.fetch(McpTools::Confirmation::KEY).dig(:params, :message)
+
+    assert_includes message, @case.case_number
+    assert_operator message.length, :<, 200
+  end
+
   test "a case that the state machine does not let resolve gets its status" do
     @case.update_columns(status: "pending")
 

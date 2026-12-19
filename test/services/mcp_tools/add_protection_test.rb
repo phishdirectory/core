@@ -94,6 +94,16 @@ class McpTools::AddProtectionTest < ActiveSupport::TestCase
     assert_equal 1, Phish::Protection.with_discarded.count
   end
 
+  test "the question cuts a long value" do
+    value = "https://example.org/#{"a" * 2_000}"
+
+    question = McpTools::AddProtection.call(server_context: mcp_modern_context(@admin), value: value)
+    message = question.input_requests.fetch(McpTools::Confirmation::KEY).dig(:params, :message)
+
+    assert_includes message, "Protect https://example.org/aaa"
+    assert_operator message.length, :<, 200
+  end
+
   test "a decline changes nothing" do
     result = add(answer: mcp_confirmation("decline"))
 
