@@ -92,7 +92,7 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
 
     assert_requested request
     assert_equal "Phishing, 95% confidence. Flagged by Google Safe Browsing, OpenPhish, and IPQualityScore. " \
-                 "Case #{@case.case_number}", reason
+                 "Case #{@case.case_number}: #{@case.public_url}", reason
   end
 
   test "the Yuri reason names only the sources that flagged the site" do

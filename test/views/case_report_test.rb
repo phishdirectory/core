@@ -15,7 +15,7 @@ class CaseReportTest < ActiveSupport::TestCase
                  verdict: report_case.verdict_snapshot, domain_info: {}, generated_at: Time.current }
     )
 
-    assert_includes html, "Urlscan"
+    assert_includes html, "urlscan.io: Phishing, 90%"
     assert_includes html, "90%"
     assert_includes html, "https://urlscan.io/result/scan-1/"
     assert_not_includes html, "link_kind"
