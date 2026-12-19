@@ -12,7 +12,7 @@ module Report
   #   Report::DigitalOceanRangeService.new.sync
   #
   class DigitalOceanRangeService < BaseService
-    RANGES_URL = "https://digitalocean.com/geo/google.csv"
+    RANGES_URL = "https://www.digitalocean.com/geo/google.csv"
     CONTACT_NAME = "DigitalOcean"
 
     def sync
