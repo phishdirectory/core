@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -842,7 +842,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_230000) do
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
     t.index ["classifiable_type", "classifiable_id"], name: "index_scam_skips_on_classifiable"
-    t.index ["user_id", "classifiable_type", "classifiable_id"], name: "index_scam_skips_on_user_and_classifiable"
+    t.index ["user_id", "classifiable_type", "classifiable_id"], name: "index_scam_skips_unique_per_user", unique: true
   end
 
   create_table "service_key_usages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

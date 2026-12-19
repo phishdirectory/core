@@ -8,14 +8,12 @@ class Scam::Skip < ApplicationRecord
   belongs_to :classifiable, polymorphic: true
   belongs_to :user
 
-  # Creates the skip, or moves an existing one to the back of the queue.
+  # Creates the skip, or moves an existing one to the back of the queue. The
+  # unique index decides between two skips at the same moment: the second
+  # finds the row of the first and touches it.
   def self.record!(user:, classifiable:)
-    skip = find_or_initialize_by(user: user, classifiable: classifiable)
-    if skip.new_record?
-      skip.save!
-    else
-      skip.touch
-    end
+    skip = create_or_find_by!(user: user, classifiable: classifiable)
+    skip.touch unless skip.previously_new_record?
     skip
   end
 end
