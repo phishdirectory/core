@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -146,6 +146,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_200000) do
     t.datetime "updated_at", null: false
     t.text "user_agent"
     t.uuid "user_id"
+    t.string "mcp_tool"
+    t.text "mcp_intent"
     t.index ["authenticatable_type", "authenticatable_id", "requested_at"], name: "idx_api_requests_auth_time"
     t.index ["duration_ms"], name: "index_api_requests_on_duration_ms"
     t.index ["requested_at"], name: "index_api_requests_on_requested_at"
