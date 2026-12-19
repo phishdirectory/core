@@ -53,6 +53,8 @@ module McpTools
         website_url: base_url(request),
         instructions: INSTRUCTIONS,
         tools: McpTools.for(user),
+        prompts: Prompts.for(user),
+        skills: Skills.for(user),
         ttl_ms: CACHE_TTL_MS,
         cache_scope: CACHE_SCOPE,
         server_context: { user: user, scopes: scopes, application: application, request: request },

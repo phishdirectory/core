@@ -36,6 +36,24 @@ class McpTools::ServerTest < ActiveSupport::TestCase
     assert_equal %w[pd_check pd_check_bulk pd_feedback pd_get_verdict pd_whois], tools_list[:tools].map { |tool| tool[:name] }.sort
   end
 
+  test "skills/list gives check-suspicious-message, and its SKILL.md reads as a resource" do
+    list = handle("skills/list")[:result]
+    uri = "skill://check-suspicious-message/SKILL.md"
+
+    assert_equal [ uri ], list[:skills].map { |skill| skill[:uri] }
+    assert_equal "private", list[:cacheScope]
+    text = handle("resources/read", uri: uri)[:result][:contents].first[:text]
+    assert_includes text, "pd_check_bulk"
+  end
+
+  test "initialize declares the skills extension and prompts" do
+    capabilities = handle("initialize", protocolVersion: "2025-06-18", capabilities: {},
+                                        clientInfo: { name: "test", version: "1" })[:result][:capabilities]
+
+    assert capabilities[:prompts]
+    assert capabilities.dig(:extensions, MCP::Skill::EXTENSION_ID)
+  end
+
   test "tools/list has private cache hints of five minutes" do
     result = tools_list
 
