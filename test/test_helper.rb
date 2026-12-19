@@ -116,6 +116,16 @@ module ActiveSupport
     def create_test_submission(report_case, contact)
       report_case.add_submission!(contact)
     end
+
+    # Calls an MCP tool as the server does, for the user with these scopes.
+    def mcp_call(tool, user:, scopes: [ "check" ], **arguments)
+      tool.call(server_context: { user: user, scopes: scopes }, **arguments)
+    end
+
+    # The text of the first content item of a tool result.
+    def mcp_text(result)
+      result.content.first[:text]
+    end
   end
 end
 

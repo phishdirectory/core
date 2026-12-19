@@ -42,6 +42,7 @@ gem "active_storage_validations"
 # Authentication & Security
 # ============================================
 gem "doorkeeper"                    # OAuth 2.0 provider
+gem "mcp", "~> 1.11"                # Model Context Protocol server (/mcp)
 gem "lockbox"                       # Encryption
 gem "blind_index"                   # Searchable encrypted fields
 gem "rack-attack"                   # Rate limiting
