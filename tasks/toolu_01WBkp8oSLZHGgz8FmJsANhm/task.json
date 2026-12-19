@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01WBkp8oSLZHGgz8FmJsANhm",
+  "agent_id": "acd8452204929e998",
+  "subagent_type": "general-purpose",
+  "task_description": "Sonnet review round 2",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 91661,
+    "cache_read_tokens": 579310,
+    "output_tokens": 4318,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-19T16:29:33.770551-05:00",
+  "completed_at": "2026-12-19T16:30:11.327782-05:00"
+}
