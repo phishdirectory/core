@@ -1,0 +1,1 @@
+visiting phish.directory while signed in redirects to the dashboard and shouldnt
