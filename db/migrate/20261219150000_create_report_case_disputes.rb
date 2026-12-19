@@ -5,6 +5,8 @@ class CreateReportCaseDisputes < ActiveRecord::Migration[8.1]
     create_table :report_case_disputes, id: :uuid do |t|
       t.references :case, type: :uuid, null: false, foreign_key: { to_table: :report_cases }
       t.string :from_address, null: false
+      # SPF passed for the sender's domain. Only a verified sender is emailed.
+      t.boolean :sender_verified, null: false, default: false
       t.string :status, null: false, default: "under_review"
       t.references :resolved_by, type: :uuid, foreign_key: { to_table: :users }
       t.datetime :resolved_at

@@ -13,17 +13,17 @@ module Admin
         end
 
         close { @dispute.uphold_by!(current_user, note: note) }
-        back_to_case(notice: "Dispute upheld. Held reports are sent, and the sender has the reason.")
+        back_to_case(notice: "Dispute upheld. A verified sender gets your reason.")
       end
 
       def overturn
         close { @dispute.overturn_by!(current_user, note: params[:resolution_note]) }
-        back_to_case(notice: "Dispute accepted. The case is withdrawn, the site is protected and the sender is told.")
+        back_to_case(notice: "Dispute accepted. The case is withdrawn and the site is protected. A verified sender is told.")
       end
 
       def dismiss
         close { @dispute.dismiss_by!(current_user, note: params[:resolution_note]) }
-        back_to_case(notice: "Dispute dismissed. Held reports are sent. Nobody was emailed.")
+        back_to_case(notice: "Dispute dismissed. Nobody was emailed.")
       end
 
       private
@@ -40,6 +40,9 @@ module Admin
       rescue AASM::InvalidTransition
         # Someone else closed it between the page load and this request.
         back_to_case(alert: "This dispute is already closed.")
+      rescue ActiveRecord::RecordInvalid => e
+        # The site could not be protected, so nothing changed.
+        back_to_case(alert: "Could not close the dispute: #{e.record.errors.full_messages.to_sentence}")
       end
 
       def back_to_case(**flash)

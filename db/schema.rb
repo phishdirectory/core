@@ -607,6 +607,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_150002) do
     t.text "resolution_note"
     t.datetime "resolved_at"
     t.uuid "resolved_by_id"
+    t.boolean "sender_verified", default: false, null: false
     t.string "status", default: "under_review", null: false
     t.datetime "updated_at", null: false
     t.index ["case_id", "from_address"], name: "index_report_case_disputes_one_open_per_sender", unique: true, where: "((status)::text = 'under_review'::text)"

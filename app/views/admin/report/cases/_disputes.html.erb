@@ -14,11 +14,14 @@
             <div class="flex items-center gap-2 min-w-0">
               <%= dispute_status_badge(dispute) %>
               <span class="text-sm font-mono truncate"><%= dispute.from_address %></span>
+              <% unless dispute.sender_verified? %>
+                <%= render "shared/badge", label: "Sender not verified", tone: :neutral %>
+              <% end %>
             </div>
             <span class="text-xs text-secondary whitespace-nowrap">Opened <%= dispute.created_at.strftime("%b %d, %Y %H:%M") %></span>
           </div>
 
-          <% dispute.emails.sort_by { |email| email.received_at || email.created_at }.each do |email| %>
+          <% dispute.emails.sort_by(&:created_at).each do |email| %>
             <div class="mt-3 border-l-2 border-line pl-3">
               <div class="flex items-center gap-2 text-xs text-secondary">
                 <%= email_direction_badge(email) %>
@@ -30,13 +33,9 @@
           <% end %>
 
           <% if dispute.under_review? %>
-            <% if (held_until = report_case.reports_held_until) %>
-              <p class="text-xs text-secondary mt-3">New reports are held until <%= held_until.strftime("%b %d, %Y %H:%M") %>, or until you close this dispute.</p>
-            <% end %>
-
             <%= form_with url: uphold_admin_report_case_dispute_path(report_case, dispute), method: :post, class: "mt-4 space-y-3" do |f| %>
               <div>
-                <%= f.label :resolution_note, "Reply to the sender", class: "label-mono block mb-1.5", for: "resolution_note_#{dispute.public_id}" %>
+                <%= f.label :resolution_note, dispute.sender_verified? ? "Reply to the sender" : "Note (the sender is not verified and gets no email)", class: "label-mono block mb-1.5", for: "resolution_note_#{dispute.public_id}" %>
                 <%= f.text_area :resolution_note, rows: 3, class: "field w-full", id: "resolution_note_#{dispute.public_id}",
                       placeholder: "Why the classification stays. Required to uphold, optional otherwise." %>
               </div>
@@ -50,8 +49,8 @@
               </div>
               <p class="text-xs text-secondary">
                 Uphold: the classification stays and the sender gets your reply.
-                Overturn: the site is protected, unsent reports are cancelled and the sender is told.
-                Not a dispute: held reports go out and nobody is emailed.
+                Overturn: the site is protected, unsent reports are cancelled, the case is resolved and the sender is told.
+                Not a dispute: nothing changes and nobody is emailed.
               </p>
             <% end %>
           <% else %>

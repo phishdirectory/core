@@ -20,12 +20,11 @@ module Report
       submission = Report::Submission.find_by(id: submission_id)
       return unless submission&.undelivered?
 
-      # A person reviews a dispute first. Closing it sends the report, and so
-      # does the end of the hold.
-      if (held_until = submission.case.reports_held_until)
-        logger.info("[Report::SubmitReportJob] Holding #{submission.public_id} until #{held_until.iso8601}: case is disputed")
-        self.class.set(wait_until: held_until).perform_later(submission.id)
-        return
+      # A dispute overturned the case: the site is protected.
+      if submission.case.site_protected?
+        submission.skip!
+        logger.info("[Report::SubmitReportJob] Skipped #{submission.public_id}: the reported site is protected")
+        return release_dependents(submission)
       end
 
       # The dependency's own delivery enqueues this job again once it settles.

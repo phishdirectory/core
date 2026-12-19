@@ -2,20 +2,21 @@
 
 # Someone who says a case flagged their site by mistake. The evidence page
 # tells them to email the case address, and Report::CasesMailbox opens a
-# dispute for each sender that is not one of our abuse contacts.
+# dispute for each sender that is not an abuse desk we know.
 #
-# While a dispute is under review, the case holds its new reports, for
-# Report::Case::DISPUTE_HOLD at most (see Report::Case#reports_held_until).
-# A person closes it in one of three ways:
+# A dispute holds nothing: the case keeps reporting while the team reviews
+# it, so that a phishing operator cannot delay a takedown with one email. A
+# person closes it in one of three ways:
 #
-# - upheld: the classification stays, the held reports go out, and the
-#   sender gets the reason.
+# - upheld: the classification stays, and the sender gets the reason.
 # - overturned: the classification was wrong. The reported record is
-#   protected, unsent reports are dropped, the case is resolved and the
-#   sender is told.
+#   protected, reports not sent yet are skipped, the case is resolved, and
+#   the sender is told. Every other open dispute of the case closes with it.
 # - dismissed: the email was not a dispute (an abuse desk writing from an
-#   address we do not know, for example). The held reports go out and
-#   nobody is emailed.
+#   address we do not know, for example). Nobody is emailed.
+#
+# The From address of an email can be forged, so only a sender whose SPF
+# passed (sender_verified) gets mail from us.
 class Report::CaseDispute < ApplicationRecord
   self.table_name = "report_case_disputes"
 
@@ -25,6 +26,10 @@ class Report::CaseDispute < ApplicationRecord
   set_public_id_prefix "rcd"
 
   has_paper_trail
+
+  # A reply to a closed dispute within this time joins it, and does not
+  # open a new dispute.
+  FOLLOW_UP_WINDOW = 30.days
 
   belongs_to :case, class_name: "Report::Case", inverse_of: :disputes
   belongs_to :resolved_by, class_name: "User", optional: true
@@ -56,13 +61,17 @@ class Report::CaseDispute < ApplicationRecord
     end
   end
 
-  # The open dispute of this sender on the case, or a new one. Returns the
-  # dispute and true when it is new.
-  def self.open_or_continue!(report_case, email)
+  # Puts the email on the sender's dispute: the open one, else one closed
+  # in the last FOLLOW_UP_WINDOW, else a new one. Returns the dispute and
+  # true when it is new.
+  def self.open_or_continue!(report_case, email, verified: false)
     sender = email.from_address.to_s.strip.downcase
-    dispute = report_case.disputes.under_review.find_by(from_address: sender)
+    from_sender = report_case.disputes.where(from_address: sender)
+    dispute = from_sender.under_review.first ||
+              from_sender.where(resolved_at: FOLLOW_UP_WINDOW.ago..).order(resolved_at: :desc).first
     opened = dispute.nil?
-    dispute ||= report_case.disputes.create!(from_address: sender)
+    dispute ||= report_case.disputes.create!(from_address: sender, sender_verified: verified)
+    dispute.update!(sender_verified: true) if verified && !dispute.sender_verified?
     email.update!(dispute: dispute)
 
     [ dispute, opened ]
@@ -72,49 +81,53 @@ class Report::CaseDispute < ApplicationRecord
     retry
   end
 
-  # The classification stands. The held reports go out and the sender gets
-  # the reason.
+  # The classification stands. A verified sender gets the reason.
   def uphold_by!(user, note:)
-    transaction do
-      record_resolution!(user, note)
-      uphold!
-    end
-
-    self.case.release_held_submissions!
-    Report::DisputeMailer.with(dispute: self).upheld.deliver_later
+    close!(:uphold!, user, note)
+    Report::DisputeMailer.with(dispute: self).upheld.deliver_later if sender_verified?
   end
 
-  # The classification was wrong: the case is withdrawn and the sender is
-  # told. A new check records the protected verdict at once.
+  # The classification was wrong. The case is withdrawn, and every open
+  # dispute of the case closes as overturned.
   def overturn_by!(user, note: nil)
+    others = []
+
     transaction do
-      record_resolution!(user, note)
-      overturn!
-      self.case.withdraw!(user: user, reason: "Dispute #{public_id} from #{from_address} overturned case #{self.case.case_number}")
+      # Two people who overturn two disputes of one case at once would each
+      # lock their own dispute and wait for the other's. The case lock puts
+      # them in a row, and the second one finds its dispute closed.
+      self.case.lock!
+      close!(:overturn!, user, note)
+      others = self.case.disputes.under_review.where.not(id: id).to_a
+      others.each { |other| other.send(:close!, :overturn!, user, note) }
+      self.case.withdraw_after_dispute!(user: user, reason: "Dispute #{public_id} from #{from_address} overturned case #{self.case.case_number}")
     end
 
     self.case.reportable.enqueue_check
-    Report::DisputeMailer.with(dispute: self).overturned.deliver_later
-  end
-
-  # Not a dispute. The held reports go out and nobody is emailed.
-  def dismiss_by!(user, note: nil)
-    transaction do
-      record_resolution!(user, note)
-      dismiss!
+    [ self, *others ].select(&:sender_verified?).each do |dispute|
+      Report::DisputeMailer.with(dispute: dispute).overturned.deliver_later
     end
-
-    self.case.release_held_submissions!
   end
 
-  # The email that opened the dispute.
+  # Not a dispute. Nobody is emailed.
+  def dismiss_by!(user, note: nil)
+    close!(:dismiss!, user, note)
+  end
+
+  # The email that opened the dispute, in the order we received them: the
+  # sender's Date header can say anything.
   def first_email
-    emails.min_by { |email| email.received_at || email.created_at }
+    emails.min_by(&:created_at)
   end
 
   private
 
-  def record_resolution!(user, note)
-    update!(resolved_by: user, resolved_at: Time.current, resolution_note: note.presence)
+  # Locks the row first, so two people who close the same dispute at once
+  # cannot both succeed: the second one gets AASM::InvalidTransition.
+  def close!(event, user, note)
+    with_lock do
+      public_send(event)
+      update!(resolved_by: user, resolved_at: Time.current, resolution_note: note.presence)
+    end
   end
 end

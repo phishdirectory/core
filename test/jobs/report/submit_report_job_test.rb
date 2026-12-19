@@ -129,16 +129,14 @@ class Report::SubmitReportJobTest < ActiveJob::TestCase
     assert_equal 0, submission.reload.attempts
   end
 
-  test "a disputed case holds the report until the hold ends" do
+  test "a report about a protected site is skipped" do
     submission = create_test_submission(@case, create_test_abuse_contact)
-    email = @case.emails.create!(direction: "inbound", from_address: "owner@site.example")
-    Report::CaseDispute.open_or_continue!(@case, email)
+    Phish::Protection.create!(protectable_type: "Phish::Domain", protectable_value: @case.domain_name,
+                              protected_by: create_test_user, reason: "Dispute overturned")
 
-    assert_enqueued_with(job: Report::SubmitReportJob, args: [ submission.id ], at: @case.reports_held_until) do
-      Report::SubmitReportJob.perform_now(submission.id)
-    end
+    Report::SubmitReportJob.perform_now(submission.id)
 
-    assert submission.reload.pending?
+    assert submission.reload.skipped?
     assert_equal 0, submission.attempts
   end
 end

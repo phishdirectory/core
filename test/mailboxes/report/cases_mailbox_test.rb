@@ -68,33 +68,62 @@ class Report::CasesMailboxTest < ActionMailbox::TestCase
     end
   end
 
+  SPF_PASS = "Pass (sender SPF authorized) identity=mailfrom; client-ip=192.0.2.1; envelope-from=owner@site.example"
+
   def dispute_email(from: "owner@site.example", **headers)
     receive_inbound_email_from_mail(
       to: @case.email_address, from: from, subject: "This is my site", body: "My site is not phishing.", **headers
     )
   end
 
-  test "an email from someone who is not an abuse contact opens a dispute" do
+  test "a verified sender who is not an abuse desk opens a dispute and gets an answer" do
     assert_enqueued_emails 2 do
-      dispute_email
+      dispute_email("Received-SPF" => SPF_PASS)
     end
 
     dispute = @case.disputes.sole
     assert dispute.under_review?
+    assert dispute.sender_verified?
     assert_equal "owner@site.example", dispute.from_address
     assert_equal [ dispute ], @case.emails.where(direction: "inbound").map(&:dispute)
     assert @case.disputed?
   end
 
-  test "a second email from the same sender joins the open dispute and tells only the team" do
+  test "a forged sender opens a dispute but gets no mail" do
     dispute_email
+    dispute_email(from: "victim@other.example",
+                  "Received-SPF" => "Pass (sender SPF authorized) envelope-from=attacker@spammer.example")
+
+    mailers = enqueued_jobs.map { |job| job["arguments"].first }.grep(String)
+    assert_equal [ "Report::TeamNotificationMailer" ] * 2, mailers
+
+    assert_not @case.disputes.find_by(from_address: "owner@site.example").sender_verified?
+    assert_not @case.disputes.find_by(from_address: "victim@other.example").sender_verified?
+  end
+
+  test "a second email from the same sender joins the open dispute and tells only the team" do
+    dispute_email("Received-SPF" => SPF_PASS)
 
     assert_enqueued_emails 1 do
-      dispute_email(from: "Owner@Site.example")
+      dispute_email(from: "Owner@Site.example", "Received-SPF" => SPF_PASS)
     end
 
     assert_equal 1, @case.disputes.count
     assert_equal 2, @case.disputes.sole.emails.count
+  end
+
+  test "a reply to a closed dispute joins it and does not open a new one" do
+    dispute_email("Received-SPF" => SPF_PASS)
+    dispute = @case.disputes.sole
+    dispute.dismiss_by!(create_test_user(access_level: :admin))
+
+    assert_enqueued_emails 1 do
+      dispute_email("Received-SPF" => SPF_PASS)
+    end
+
+    assert_equal [ dispute ], @case.disputes.to_a
+    assert dispute.reload.dismissed?
+    assert_equal 2, dispute.emails.count
   end
 
   test "a reply from an abuse contact is not a dispute" do
@@ -107,6 +136,15 @@ class Report::CasesMailboxTest < ActionMailbox::TestCase
     create_test_abuse_contact(email: "abuse@other-registrar.example")
 
     reply("We are looking into it.", from: "abuse@other-registrar.example")
+
+    assert_empty @case.disputes
+  end
+
+  test "a desk we reported to by web form is not a dispute when it answers by mail" do
+    form = create_test_abuse_contact(method: :web_form, email: nil, web_form_url: "https://www.registrar.example/abuse")
+    create_test_submission(@case, form)
+
+    reply("Ticket 4411 opened.", from: "tickets@support.registrar.example")
 
     assert_empty @case.disputes
   end
@@ -126,5 +164,26 @@ class Report::CasesMailboxTest < ActionMailbox::TestCase
 
     assert_empty @case.disputes
     assert_equal 3, @case.emails.where(direction: "inbound").count
+  end
+
+  test "a flood of dispute mail stops emailing the team" do
+    limit = Report::CasesMailbox::TEAM_ALERT_LIMIT
+    limit.times { |i| dispute_email(from: "sender#{i}@site.example") }
+
+    assert_no_enqueued_emails do
+      dispute_email(from: "one-more@site.example")
+    end
+  end
+
+  test "Cloudflare naming the host of an overturned case adds no report" do
+    dispute_email("Received-SPF" => SPF_PASS)
+    @case.disputes.sole.overturn_by!(create_test_user(access_level: :admin))
+
+    assert_no_difference -> { @case.submissions.count } do
+      reply(
+        "IP Address: 192.0.2.10\nHosting Provider: Real Host Inc\nAbuse Email: abuse@realhost.example\n",
+        from: "abuse@cloudflare.com"
+      )
+    end
   end
 end

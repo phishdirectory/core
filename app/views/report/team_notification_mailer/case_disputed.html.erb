@@ -1,9 +1,9 @@
 <h1 style="margin: 0 0 20px; font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; color: #3d3b4f;"><%= @follow_up ? "Dispute follow-up" : "Case disputed" %></h1>
 
 <% if @follow_up %>
-<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">The sender of an open dispute wrote again.</p>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">The sender of this dispute wrote again. The dispute is <%= @dispute.status.humanize(capitalize: false) %>.</p>
 <% else %>
-<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">Someone disputes the classification of this case. The case holds its new reports for up to 3 days, or until you uphold, overturn or dismiss the dispute.</p>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">Someone disputes the classification of this case. The case keeps reporting until you overturn the dispute. Uphold, overturn or dismiss it on the case page.</p>
 <% end %>
 
 <h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Case details</h2>
@@ -18,7 +18,7 @@
 
 <h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Email</h2>
 <ul style="margin: 0 0 16px; padding-left: 20px; font-size: 14px; color: #3d3b4f;">
-  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">From:</strong> <%= @email.from_address %></li>
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">From:</strong> <%= @email.from_address %> (<%= @dispute.sender_verified? ? "SPF verified" : "not verified, we do not email this sender" %>)</li>
   <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Subject:</strong> <%= @email.subject %></li>
 </ul>
 <p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f; white-space: pre-wrap;"><%= @email.body_text.presence || strip_tags(@email.body_html.to_s) %></p>

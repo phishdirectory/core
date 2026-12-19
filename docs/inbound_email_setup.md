@@ -115,25 +115,32 @@ The public evidence page of a case tells site owners to email the case address t
 
 - A reply from an abuse contact of the case moves its submission forward.
 - A reply from Cloudflare can name the real host, which then gets a report.
-- Mail from our own domain, mail from any known abuse contact, and automatic mail (`Auto-Submitted`, `Precedence: bulk`, `noreply@`) is kept on the case and nothing more.
-- Mail from any other sender opens a `Report::CaseDispute`, or joins the open dispute of that sender.
+- Mail from our own domain, from any known abuse contact, from the domain of any contact of the case (email, web form or API host), and automatic mail (`Auto-Submitted`, `Precedence: bulk`, `noreply@`) is kept on the case and nothing more.
+- Mail from any other sender opens a `Report::CaseDispute`. A later email from the same sender joins the open dispute, or a dispute closed in the last 30 days.
 
 ```mermaid
 flowchart TD
     A[Email to case_x@cases.phish.directory] --> B{Sender}
     B -->|abuse contact of the case| C[Submission progress]
-    B -->|own domain, known contact, automatic| D[Kept on the case only]
-    B -->|anyone else| E{Open dispute from this sender?}
-    E -->|yes| F[Join it, tell the team]
-    E -->|no| G[Open a dispute, tell the team, acknowledge the sender]
-    G --> H[New reports held for up to 3 days]
-    H --> I{Admin decides on the case page}
-    I -->|Uphold| J[Held reports sent, sender gets the reason]
-    I -->|Overturn| K[Site protected, unsent reports skipped, case resolved, sender told]
-    I -->|Not a dispute| L[Held reports sent, nobody emailed]
+    B -->|own domain, known desk, automatic| D[Kept on the case only]
+    B -->|anyone else| E{Dispute from this sender?}
+    E -->|open, or closed in 30 days| F[Join it, tell the team]
+    E -->|no| G[Open a dispute, tell the team]
+    G --> V{SPF verified?}
+    V -->|yes| W[Acknowledge the sender]
+    V -->|no| X[No mail to the sender]
+    G --> I{Admin decides on the case page}
+    I -->|Uphold| J[Classification stays, verified sender gets the reason]
+    I -->|Overturn| K[Site protected, unsent reports skipped, case resolved, verified senders told]
+    I -->|Not a dispute| L[Nothing changes, nobody emailed]
 ```
 
-A dispute holds the case's new reports for `Report::Case::DISPUTE_HOLD` (3 days) at most, so an unanswered dispute cannot stop a takedown. After one dispute on a case is upheld, later disputes hold nothing. Reports already sent are not recalled.
+Rules that keep the flow safe from abuse:
+
+- A dispute holds no reports. A phishing operator can write to the case address too, so one email must not delay a takedown.
+- The From header can be forged. A sender counts as verified only when the `Received-SPF` header from Postmark says `pass` and the envelope sender has the same domain as the From address. Only verified senders get mail from us, so the case address cannot send mail to people who did not write.
+- A case sends the team at most `Report::CasesMailbox::TEAM_ALERT_LIMIT` dispute emails a day.
+- After an overturn, the reported record is protected. `Report::SubmitReportJob` skips every report about a protected site, and a Cloudflare answer no longer adds a report to the real host.
 
 Find open disputes at `/admin/report/cases?disputed=true`. The team gets a `[Dispute]` email for each new dispute and a `[Dispute follow-up]` email for each later email from the same sender.
 

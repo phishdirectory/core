@@ -31,8 +31,8 @@ module Report
       mail(subject: env_subject("[Report Failed] #{@contact.name} - Case #{@case.case_number}"))
     end
 
-    # Someone disputes a case's classification. The case holds its reports
-    # until a person upholds, overturns or dismisses the dispute.
+    # Someone disputes a case's classification, or the sender of a dispute
+    # wrote again. A person upholds, overturns or dismisses it.
     def case_disputed
       @dispute = params[:dispute]
       @email = params[:email]

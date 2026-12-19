@@ -13,58 +13,49 @@ class Report::CaseDisputeTest < ActiveSupport::TestCase
     @sent = create_test_submission(@case, @contact)
     @sent.enqueue!
     @sent.mark_sent!
-    @held = create_test_submission(@case, create_test_abuse_contact(email: "abuse@registrar.example"))
-    @email = @case.emails.create!(direction: "inbound", from_address: "owner@site.example",
-                                  subject: "Not phishing", body_text: "This is my shop.")
-    @dispute, @opened = Report::CaseDispute.open_or_continue!(@case, @email)
+    @unsent = create_test_submission(@case, create_test_abuse_contact(email: "abuse@registrar.example"))
+    @dispute = open_dispute("owner@site.example")
     @admin = create_test_user(access_level: :admin)
   end
 
-  test "an open dispute holds new reports for a limited time" do
-    assert @opened
-    assert_in_delta @dispute.created_at + Report::Case::DISPUTE_HOLD, @case.reports_held_until, 1.second
+  def open_dispute(from, verified: true, report_case: @case)
+    email = report_case.emails.create!(direction: "inbound", from_address: from, subject: "Not phishing")
+    Report::CaseDispute.open_or_continue!(report_case, email, verified: verified).first
   end
 
-  test "an unanswered dispute stops holding reports after the hold" do
-    @dispute.update_columns(created_at: (Report::Case::DISPUTE_HOLD + 1.minute).ago)
-
-    assert_nil @case.reports_held_until
-    assert @case.disputed?
-  end
-
-  test "upholding sends the held reports and the reason" do
-    assert_enqueued_with(job: Report::SubmitReportJob, args: [ @held.id ]) do
-      assert_enqueued_email_with Report::DisputeMailer, :upheld, params: { dispute: @dispute } do
-        @dispute.uphold_by!(@admin, note: "The page asks for bank passwords.")
-      end
+  test "upholding keeps the classification and tells a verified sender why" do
+    assert_enqueued_email_with Report::DisputeMailer, :upheld, params: { dispute: @dispute } do
+      @dispute.uphold_by!(@admin, note: "The page asks for bank passwords.")
     end
 
     assert @dispute.reload.upheld?
     assert_equal @admin, @dispute.resolved_by
     assert_equal "The page asks for bank passwords.", @dispute.resolution_note
     assert_not @case.disputed?
+    assert @unsent.reload.pending?
   end
 
-  test "after an upheld dispute, a new dispute holds nothing" do
-    @dispute.uphold_by!(@admin, note: "Still phishing.")
-    again = @case.emails.create!(direction: "inbound", from_address: "owner@site.example", subject: "No")
-    _dispute, opened = Report::CaseDispute.open_or_continue!(@case, again)
+  test "an unverified sender gets no mail" do
+    dispute = open_dispute("someone@forged.example", verified: false)
 
-    assert opened
-    assert @case.disputed?
-    assert_nil @case.reports_held_until
+    assert_no_enqueued_emails do
+      dispute.uphold_by!(@admin, note: "Still phishing.")
+    end
   end
 
-  test "overturning protects the site, drops unsent reports and resolves the case" do
-    assert_enqueued_email_with Report::DisputeMailer, :overturned, params: { dispute: @dispute } do
+  test "overturning protects the site, skips unsent reports and resolves the case" do
+    other = open_dispute("partner@site.example")
+
+    assert_enqueued_emails 2 do
       @dispute.overturn_by!(@admin)
     end
 
     assert @dispute.reload.overturned?
-    assert @held.reload.skipped?
+    assert other.reload.overturned?
+    assert @unsent.reload.skipped?
     assert @sent.reload.sent?
     assert @case.reload.resolved?
-    assert @case.reportable.protected?
+    assert @case.site_protected?
     assert_equal @admin, @case.reportable.protection.protected_by
     assert_not @case.public_page_visible?
   end
@@ -72,29 +63,34 @@ class Report::CaseDisputeTest < ActiveSupport::TestCase
   test "a case that sent nothing yet can be withdrawn" do
     report_case = create_test_report_case
     create_test_submission(report_case, @contact)
-    dispute, = Report::CaseDispute.open_or_continue!(
-      report_case, report_case.emails.create!(direction: "inbound", from_address: "owner@other.example")
-    )
 
-    dispute.overturn_by!(@admin)
+    open_dispute("owner@other.example", report_case: report_case).overturn_by!(@admin)
 
     assert report_case.reload.resolved?
   end
 
-  test "dismissing sends the held reports and emails nobody" do
+  test "dismissing changes nothing and emails nobody" do
     assert_no_enqueued_emails do
-      assert_enqueued_with(job: Report::SubmitReportJob, args: [ @held.id ]) do
-        @dispute.dismiss_by!(@admin)
-      end
+      @dispute.dismiss_by!(@admin)
     end
 
     assert @dispute.reload.dismissed?
+    assert_not @case.reload.site_protected?
   end
 
-  test "a closed dispute cannot be closed again" do
+  test "a dispute closed elsewhere cannot be closed again" do
+    stale = Report::CaseDispute.find(@dispute.id)
     @dispute.dismiss_by!(@admin)
 
-    assert_raises(AASM::InvalidTransition) { @dispute.overturn_by!(@admin) }
-    assert_not @case.reportable.reload.protected?
+    assert_raises(AASM::InvalidTransition) { stale.overturn_by!(@admin) }
+    assert stale.reload.dismissed?
+    assert_not @case.reload.site_protected?
+  end
+
+  test "the first email is the first one received, whatever its Date header says" do
+    later = @case.emails.create!(direction: "inbound", from_address: "owner@site.example", received_at: 1.year.ago)
+    Report::CaseDispute.open_or_continue!(@case, later)
+
+    assert_not_equal later, @dispute.reload.first_email
   end
 end

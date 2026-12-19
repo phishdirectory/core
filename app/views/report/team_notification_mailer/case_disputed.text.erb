@@ -2,11 +2,11 @@
 <%= @follow_up ? "=================" : "=============" %>
 
 <% if @follow_up -%>
-The sender of an open dispute wrote again.
+The sender of this dispute wrote again. The dispute is <%= @dispute.status.humanize(capitalize: false) %>.
 <% else -%>
-Someone disputes the classification of this case. The case holds its new
-reports for up to 3 days, or until you uphold, overturn or dismiss the
-dispute.
+Someone disputes the classification of this case. The case keeps
+reporting until you overturn the dispute. Uphold, overturn or dismiss it
+on the case page.
 <% end -%>
 
 CASE DETAILS
@@ -20,7 +20,7 @@ Verdict: <%= @case.verdict_snapshot&.classification %>
 
 EMAIL
 -----
-From: <%= @email.from_address %>
+From: <%= @email.from_address %> (<%= @dispute.sender_verified? ? "SPF verified" : "not verified, we do not email this sender" %>)
 Subject: <%= @email.subject %>
 
 <%= @email.body_text.presence || strip_tags(@email.body_html.to_s) %>

@@ -9,7 +9,7 @@ class Report::DisputeMailerTest < ActionMailer::TestCase
     @case = create_test_report_case
     @email = @case.emails.create!(direction: "inbound", from_address: "owner@site.example",
                                   subject: "Wrong flag", parsed_data: { "message_id" => "abc@site.example" })
-    @dispute, = Report::CaseDispute.open_or_continue!(@case, @email)
+    @dispute, = Report::CaseDispute.open_or_continue!(@case, @email, verified: true)
   end
 
   test "the acknowledgement is an automatic reply in the sender's thread" do

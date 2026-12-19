@@ -12,9 +12,8 @@ module Report
   #   Cloudflare reply names the real host behind the proxy, which then gets
   #   a report of its own.
   # - Site owners dispute the classification, as the evidence page tells
-  #   them to. Any person who is not one of our abuse contacts opens a
-  #   Report::CaseDispute, which holds the case's new reports while the team
-  #   reviews it.
+  #   them to. Any person who is not one of our abuse desks opens a
+  #   Report::CaseDispute for the team to review.
   #
   # See docs/inbound_email_setup.md for configuration details.
   class CasesMailbox < ApplicationMailbox
@@ -26,6 +25,9 @@ module Report
     # so two robots cannot answer each other forever.
     AUTOMATED_PRECEDENCE = %w[bulk junk list auto_reply].freeze
     AUTOMATED_SENDER = /\A(mailer-daemon|postmaster|no-?reply|do-?not-?reply)[+@]/i
+
+    # Dispute emails a case may send the team in a day.
+    TEAM_ALERT_LIMIT = 10
 
     before_processing :find_case
 
@@ -71,20 +73,22 @@ module Report
 
     # A person who is not an abuse desk we know: the site owner, or someone
     # speaking for them. Our own copies of the reports (the case address is
-    # CC'd on each) and Cloudflare's answers are not disputes.
+    # CC'd on each), Cloudflare's answers and mail from the domain of any
+    # contact of the case are not disputes.
     def dispute?(case_email)
       sender = case_email.from_address.to_s.strip.downcase
       return false if sender.blank? || automated?(sender)
       return false if own_address?(sender) || case_email.from_cloudflare?
+      return false if Report::AbuseContact.where("LOWER(email) = ?", sender).exists?
 
-      !Report::AbuseContact.where("LOWER(email) = ?", sender).exists?
+      !contact_domains.include?(registrable_domain(sender))
     end
 
     def automated?(sender)
-      auto_submitted = mail.header["Auto-Submitted"]&.value.to_s.strip.downcase
+      auto_submitted = header_value("Auto-Submitted").downcase
       return true if auto_submitted.present? && auto_submitted != "no"
-      return true if AUTOMATED_PRECEDENCE.include?(mail.header["Precedence"]&.value.to_s.strip.downcase)
-      return true if mail.header["X-Autoreply"].present? || mail.header["X-Autorespond"].present?
+      return true if AUTOMATED_PRECEDENCE.include?(header_value("Precedence").downcase)
+      return true if header_value("X-Autoreply").present? || header_value("X-Autorespond").present?
 
       sender.match?(AUTOMATED_SENDER)
     end
@@ -94,15 +98,65 @@ module Report
       domain == SiteIdentity::DOMAIN || domain.end_with?(".#{SiteIdentity::DOMAIN}")
     end
 
-    # A new dispute tells the team and the sender. A second email from the
-    # same sender joins the open dispute and tells the team only.
-    def record_dispute(case_email)
-      dispute, opened = Report::CaseDispute.open_or_continue!(@report_case, case_email)
+    # The domains the case's abuse desks write from: their email address, web
+    # form and API. A desk we reported to by form often answers by mail.
+    def contact_domains
+      @report_case.abuse_contacts.flat_map { |contact|
+        [
+          contact.email.to_s.split("@").last,
+          url_host(contact.web_form_url),
+          url_host(contact.try(:api_endpoint))
+        ]
+      }.compact_blank.map { |host| registrable_domain(host) }.to_set
+    end
 
-      Report::TeamNotificationMailer.with(dispute: dispute, email: case_email, follow_up: !opened)
-        .case_disputed
-        .deliver_later
-      Report::DisputeMailer.with(dispute: dispute, email: case_email).received.deliver_later if opened
+    def url_host(url)
+      URI.parse(url.to_s).host
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    def registrable_domain(address)
+      host = address.to_s.split("@").last.to_s.downcase
+      PublicSuffix.domain(host) || host
+    rescue PublicSuffix::Error
+      host
+    end
+
+    # The From header can be forged. Postmark checks SPF for the envelope
+    # sender and writes the result in Received-SPF, so the sender counts as
+    # verified when SPF passed and the envelope sender has the same domain
+    # as the From address.
+    def sender_verified?(sender)
+      spf = header_value("Received-SPF")
+      return false unless spf.match?(/\A\s*pass\b/i)
+
+      envelope = spf[/envelope-from=<?([^\s;>]+)/i, 1].presence || mail.return_path.to_s
+      envelope.include?("@") && registrable_domain(envelope) == registrable_domain(sender)
+    end
+
+    # The first value of a header. A header that appears more than once
+    # gives the top one, which the last server added.
+    def header_value(name)
+      field = mail.header[name]
+      field = field.first if field.is_a?(Array)
+      field&.value.to_s.strip
+    end
+
+    # A new dispute tells the team, and a verified sender gets an answer. A
+    # later email from the same sender joins the dispute and tells the team
+    # only. Past TEAM_ALERT_LIMIT dispute emails a day, a case stops emailing
+    # the team, so a flood of forged mail cannot fill its inbox.
+    def record_dispute(case_email)
+      sender = case_email.from_address.to_s.strip.downcase
+      dispute, opened = Report::CaseDispute.open_or_continue!(@report_case, case_email, verified: sender_verified?(sender))
+
+      if @report_case.emails.where.not(dispute_id: nil).where(created_at: 1.day.ago..).count <= TEAM_ALERT_LIMIT
+        Report::TeamNotificationMailer.with(dispute: dispute, email: case_email, follow_up: !opened)
+          .case_disputed
+          .deliver_later
+      end
+      Report::DisputeMailer.with(dispute: dispute, email: case_email).received.deliver_later if opened && dispute.sender_verified?
 
       Rails.logger.info(
         "[Report::CasesMailbox] #{opened ? 'Opened' : 'Continued'} dispute #{dispute.public_id} for case #{@report_case.case_number}"
@@ -110,6 +164,9 @@ module Report
     end
 
     def report_to_real_host(case_email)
+      # A dispute overturned the case, so the real host gets no report.
+      return if @report_case.site_protected?
+
       hosting_info = case_email.extract_hosting_info
       return unless hosting_info
 

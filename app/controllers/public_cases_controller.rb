@@ -54,7 +54,6 @@ class PublicCasesController < ApplicationController
     @sources = sources
     @infrastructure = infrastructure
     @submissions = submissions
-    @disputed_at = @report_case.disputes.under_review.minimum(:created_at)
   end
 
   private

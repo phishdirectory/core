@@ -23,16 +23,6 @@
       <span class="text-sm text-secondary">Case <%= @report_case.status.humanize(capitalize: false) %></span>
     </div>
 
-    <% if @disputed_at %>
-      <div class="panel p-4 mt-6">
-        <p class="text-sm font-medium mb-1">Under review</p>
-        <p class="text-sm text-secondary">
-          Someone disputed this classification on <%= @disputed_at.strftime("%B %-d, %Y") %>.
-          A person on our team is reviewing it.
-        </p>
-      </div>
-    <% end %>
-
     <% if @report_case.url_value.present? %>
       <p class="text-sm text-secondary mt-4">Domain: <span class="font-mono text-ink"><%= @report_case.domain_name %></span></p>
     <% end %>
