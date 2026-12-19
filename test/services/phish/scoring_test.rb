@@ -106,4 +106,25 @@ class Phish::ScoringTest < ActiveSupport::TestCase
       assert_equal({ verdict: "phishing", confidence: 0.4 }, outcome.slice(:verdict, :confidence), threshold.inspect)
     end
   end
+  IOK_MATCH = { id: "iok_1", slug: "kit-a", title: "Kit A", tags: [ "kit" ], source: "phish-report",
+                severity: "malicious", reference_urls: [ "https://example.com/ref" ] }.freeze
+
+  test "the iok summary keeps the matched indicators" do
+    results = [ { service: "iok", verdict: "phishing", confidence: 0.9,
+                  details: { matched_indicators: [ IOK_MATCH ], page_title: "Login" } } ]
+
+    entry = Phish::Scoring.new(SCORING).score(results, url: "https://example.com/")[:details][:service_results].first
+
+    assert_equal [ IOK_MATCH ], entry[:matched_indicators]
+    assert_not entry.key?(:page_title)
+  end
+
+  test "a summary has no matched indicators when the iok service matched none, or for other services" do
+    results = [ { service: "iok", verdict: "suspicious", confidence: 0.5, details: { matched_indicators: [] } },
+                { service: "virustotal", verdict: "phishing", confidence: 0.9, details: { matched_indicators: [ IOK_MATCH ] } } ]
+
+    entries = Phish::Scoring.new(SCORING).score(results, url: "https://example.com/")[:details][:service_results]
+
+    assert entries.none? { |entry| entry.key?(:matched_indicators) }
+  end
 end
