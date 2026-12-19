@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bp5rx6i91</task-id>
+<tool-use-id>toolu_019KM3cD9tGZdbXHrtctNvv2</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/7f50328f-66e8-4a02-a3cb-da6392492703/tasks/bp5rx6i91.output</output-file>
+<status>completed</status>
+<summary>Background command "Run Seat A on the retry fix" completed (exit code 0)</summary>
+</task-notification>
