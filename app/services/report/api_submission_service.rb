@@ -33,6 +33,8 @@ module Report
       # A contact can pin "generic" in web_form_fields to keep its own
       # api_endpoint when its name also matches a vendor handler.
       handler = abuse_contact.handler_in(HANDLERS.merge("generic" => [])) || "generic"
+      return :skipped if handler == "fishfish" && out_of_fishfish_scope?
+
       log_info("Submitting #{handler} report to #{abuse_contact.name}")
 
       reference = with_error_handling { send("submit_#{handler}") }
@@ -201,6 +203,10 @@ module Report
     # archived threads, and reports went to a private thread nobody saw.
     YURI_THREAD = "phish.directory"
 
+    # Off until the Cloudflare token can run Workers AI. While it is off,
+    # every report goes to FishFish as before.
+    FISHFISH_SCOPE_FLAG = :fishfish_scope
+
     # FishFish takes community reports through Lilly's yuri bot.
     def submit_fishfish
       if payload.domain.present? && domain_already_on_fishfish?(payload.domain)
@@ -221,6 +227,24 @@ module Report
       # reached FishFish, so it counts as sent.
       log_info("FishFish report not accepted: #{response['reason']}") unless response.is_a?(Hash) && response["accepted"]
       nil
+    end
+
+    # FishFish reviews each report by hand and lists only what spreads on
+    # Discord and communities like it, so a report outside that scope is
+    # skipped. The answer is kept on the submission. When Clef cannot answer,
+    # the error fails this attempt and the report waits for the next one: a
+    # report nobody classified does not go.
+    def out_of_fishfish_scope?
+      return false unless Flipper.enabled?(FISHFISH_SCOPE_FLAG)
+
+      scope = Report::FishfishScope.new(payload, logger: logger).check
+      return false if scope.in_scope?
+
+      log_info("Skipping #{abuse_contact.name}: #{payload.target_url} is out of scope (#{scope.target}, #{scope.probability})")
+      submission.record_response!(status_code: nil, body: { skipped: true, reason: "out_of_fishfish_scope", scope: scope.to_h })
+      true
+    rescue Phish::BaseService::AuthenticationError => e
+      raise ServiceError, "FishFish scope check failed: #{e.message}. The Cloudflare token needs Account > Workers AI: Read"
     end
 
     # Yuri shows this after "Reason:" in the FishFish review channel, where a
