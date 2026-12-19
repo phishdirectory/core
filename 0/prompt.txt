@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b3f5dvxdj</task-id>
+<tool-use-id>toolu_01JUQbfGGWeCCxdEA6yK8d5B</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b/tasks/b3f5dvxdj.output</output-file>
+<status>completed</status>
+<summary>Background command "T=/private/var/folders/0f/06bmds313dv5175rptbhjrnc0000gn/T/tmp.jOkcegzu9A; R=/Users/jsp/dev/projects/phishdirectory/core/.worktrees/refactor-untangle; bash /Users/jsp/.claude/skills/adversarial-review/scripts/opencode-reviewer.sh "opencode/iceman-free" "$R" "$T" "$T/seat-a2.md"; echo exit=$?" completed (exit code 0)</summary>
+</task-notification>
