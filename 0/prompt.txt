@@ -1,0 +1,10 @@
+<pasted_content id="acd8">
+
+remus …/infra  main 󰏗!8?14⇕⇡3⇣6
+❯ scripts/deploy arthur -r 6eaecc8
+Deploying arthur (switch) from github:jaspermayone/infra/6eaecc8b18224c3ed2f0bd5816d6de586fc66942
+scripts/deploy: line 107: nixos-rebuild: command not found
+
+remus …/infra  main 󰏗!8?14⇕⇡3⇣6
+❯
+</pasted_content id="acd8">
