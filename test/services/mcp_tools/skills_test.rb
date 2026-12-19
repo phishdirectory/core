@@ -97,6 +97,17 @@ class McpTools::SkillsTest < ActiveSupport::TestCase
     end
   end
 
+  # A protection stops reports at once, but the verdict changes only at the
+  # next check. An agent that promised more would tell the admin it failed.
+  test "manage-protections and pd_add_protection say that the verdict changes at the next check" do
+    body = McpTools::Skills.body(McpTools::Skills.all.find { |entry| entry.name == "manage-protections" })
+
+    assert_includes body, "does not change at once"
+    assert_includes body, "each URL keeps its own verdict"
+    assert_includes McpTools::AddProtection.description_value, "next check"
+    assert_includes McpTools::AddProtection.description_value, "a URL keeps its own verdict"
+  end
+
   test "every skill has a level that exists and a phase of 1 or 2" do
     McpTools::Skills.all.each do |skill|
       assert_includes AccessLevel::NAMES, skill.frontmatter.fetch("min_level"), skill.name

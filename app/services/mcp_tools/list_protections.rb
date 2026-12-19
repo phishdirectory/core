@@ -20,7 +20,7 @@ module McpTools
     tool_name "pd_search_protections"
     title "Search protections"
     description "Searches the protected domains and URLs, newest first, with the reason and the admin who added " \
-                "each one. A check of a protected value gives the verdict protected, whatever the sources say. " \
+                "each one. No abuse report goes out about a protected value, and its next check gives protected. " \
                 "Use it to see if a value is protected, or to find the protection_id for " \
                 "pd_remove_protection. It gives #{Cursor::DEFAULT_LIMIT} rows by default, at most " \
                 "#{Cursor::MAX_LIMIT}; pass next_cursor as cursor for the next page. To protect a value, call " \

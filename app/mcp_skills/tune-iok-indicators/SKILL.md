@@ -11,14 +11,14 @@ Help an admin correct the IOK rules: the phishing kit fingerprints that phish.di
 
 ## Fix a rule behind a wrong verdict
 
-1. Find the rule. Call `pd_get_verdict` with the domain or URL, and read iok_matches: the slug of each rule that matched. If the tool answers that there is no verdict yet, call `pd_check_value` with the value, then `pd_get_verdict` again.
+1. Find the rule. Call `pd_get_verdict` with the domain or URL, and read iok_matches: the slug of each rule that matched. If the tool answers that there is no verdict yet, call `pd_check_value` with the value. While check_status is running, wait retry_after_seconds and call it again. When it is done, call `pd_get_verdict` again.
 2. Read the rule. Call `pd_search_iok_indicators` with the slug as q. The search also finds longer slugs that contain it, so take the indicator_id of the row whose slug is exactly the slug from iok_matches. Look at severity, severity_override, effective_severity and enabled.
 3. Tell the admin what you know about the rule and propose one change, with the reason. The tools give only the slug, the title and the severity, not what the rule matches on the page: say so, and do not guess more from the name.
    - A rule that identifies a tool or a platform, not a kit (for example a site builder), should not give a verdict: set severity_override to informational.
    - A rule that is a weak sign of phishing: set severity_override to suspicious.
    - A rule that is broken: set enabled to false.
    - A wrong verdict on one safe site, while the rule is right for other sites: protect that site instead, with the manage-protections steps.
-4. If the admin agrees, call `pd_update_iok_indicator` with the indicator_id and the change. The change applies to later checks only. The stored verdict of the site changes at its first check after the stored verdict is 4 hours old: tell the admin so.
+4. If the admin agrees, call `pd_update_iok_indicator` with the indicator_id and the change. The change applies to later checks only. The stored verdict of the site changes at its next check, which a call to `pd_check_value` starts only when the stored verdict is 4 hours old: tell the admin so.
 
 ## List rules
 
