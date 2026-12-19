@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bt1lsh626</task-id>
+<tool-use-id>toolu_01Pg96PPuKnPKmUkPwTkxWV6</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/409facec-b9f3-4f2e-a20c-1d537d1f4d0d/tasks/bt1lsh626.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait 43 minutes for the CodeRabbit limit to reset" completed (exit code 0)</summary>
+</task-notification>
