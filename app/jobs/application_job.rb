@@ -25,6 +25,24 @@ class ApplicationJob < ActiveJob::Base
 
   retry_on ActiveRecord::ConnectionNotEstablished, wait: 5.seconds, attempts: 3
 
+  # Phish::BaseService turns every Faraday error into its own error, so the
+  # Faraday::Error rule above never sees a vendor timeout, 5xx or dropped
+  # connection. Retry those here.
+  retry_on Phish::BaseService::ServiceError, wait: :polynomially_longer, attempts: 3
+
+  # A missing key and a "no record" answer are not temporary. Fail at once, as
+  # before, so the job stays in the failed list for a person to see. Rails
+  # checks the last handler first, so this must come after the retry_on above.
+  #
+  # A rate limit is temporary, but the wait above ignores its retry_after, and
+  # each attempt spends quota again. A job that can wait for it says so itself,
+  # as PhishServiceRetryJob does.
+  rescue_from Phish::BaseService::AuthenticationError,
+              Phish::BaseService::NotFoundError,
+              Phish::BaseService::RateLimitError do |error|
+    raise error
+  end
+
   # Enqueue at most one job for a given key within the window.
   #
   # A popular domain can be queried thousands of times an hour. Without this
