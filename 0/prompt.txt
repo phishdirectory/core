@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>blidstxfq</task-id>
+<tool-use-id>toolu_01C9qWciRz8HWRCzzeC3kzTj</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/83f9e845-511b-4a82-9222-5de1b18d811b/tasks/blidstxfq.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the Seat A fallback reviewer" completed (exit code 0)</summary>
+</task-notification>
