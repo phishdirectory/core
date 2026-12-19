@@ -1,0 +1,2 @@
+Can I make the arthur VM on pve01 now, with VMID 170 and IP 10.20.3.74?
+yes
