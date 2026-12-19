@@ -160,4 +160,16 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
     end
     assert_no_enqueued_jobs only: Report::ProcessCaseJob
   end
+
+  test "a pending case with submissions waits for its own ProcessCaseJob" do
+    report_case = case_for(tenant)
+    earlier = report_case.add_submission!(@trusted)
+
+    added = without_network { @service.rematch!(report_case) }
+
+    assert report_case.reload.pending?
+    assert_equal [ @vercel ], added.map(&:abuse_contact)
+    Report::ProcessCaseJob.perform_now(report_case.id)
+    assert_enqueued_with job: Report::SubmitReportJob, args: [ earlier.id ]
+  end
 end

@@ -77,10 +77,18 @@ module Report
       return [] unless lookup
 
       added = report_case.with_lock do
+        had_none = report_case.submissions.none?
         submissions = add_missing_submissions(report_case, lookup)
-        report_case.start_submitting! if submissions.any? && report_case.may_start_submitting?
+        # A pending case with submissions already has a ProcessCaseJob on the
+        # way, which sends ours too. Starting it here would make that job skip
+        # the older ones.
+        report_case.start_submitting! if had_none && submissions.any? && report_case.may_start_submitting?
         submissions
       end
+
+      # If this run dies before the sends below are queued, the submissions
+      # stay unsent: a re-run adds nothing. The rake task logs such a case as
+      # FAILED, for a person to send by hand.
 
       added.each do |submission|
         wait = pacer ? pacer.wait_for(submission.abuse_contact) : 0.seconds
