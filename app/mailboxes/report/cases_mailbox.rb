@@ -26,8 +26,22 @@ module Report
     AUTOMATED_PRECEDENCE = %w[bulk junk list auto_reply].freeze
     AUTOMATED_SENDER = /\A(mailer-daemon|postmaster|no-?reply|do-?not-?reply)[+@]/i
 
-    # Dispute emails a case may send the team in a day.
+    # Dispute emails from unverified senders a case may send the team in a
+    # day. A new dispute from a verified sender always reaches the team, so
+    # forged mail cannot mute a real dispute.
     TEAM_ALERT_LIMIT = 10
+
+    # Open disputes a case may have. Past this, mail is kept on the case but
+    # opens no dispute, so forged senders cannot fill the case page.
+    MAX_OPEN_DISPUTES = 20
+
+    # Shared mail and hosting domains. A contact of the case on one of them
+    # says nothing about other senders on it.
+    SHARED_DOMAINS = %w[
+      gmail.com googlemail.com google.com outlook.com hotmail.com live.com msn.com microsoft.com
+      yahoo.com ymail.com aol.com icloud.com me.com mac.com proton.me protonmail.com pm.me
+      gmx.com gmx.net mail.com yandex.com yandex.ru zoho.com qq.com 163.com fastmail.com
+    ].freeze
 
     before_processing :find_case
 
@@ -80,8 +94,11 @@ module Report
       return false if sender.blank? || automated?(sender)
       return false if own_address?(sender) || case_email.from_cloudflare?
       return false if Report::AbuseContact.where("LOWER(email) = ?", sender).exists?
+      return false if contact_domains.include?(registrable_domain(sender))
 
-      !contact_domains.include?(registrable_domain(sender))
+      # Past the cap, only senders who already have an open dispute add to it.
+      open_disputes = @report_case.disputes.under_review
+      open_disputes.count < MAX_OPEN_DISPUTES || open_disputes.exists?(from_address: sender)
     end
 
     def automated?(sender)
@@ -100,14 +117,18 @@ module Report
 
     # The domains the case's abuse desks write from: their email address, web
     # form and API. A desk we reported to by form often answers by mail.
+    # Shared mail domains and the reported site's own domain are left out, so
+    # an owner who writes from them still opens a dispute.
     def contact_domains
+      own = registrable_domain(@report_case.domain_name.to_s)
+
       @report_case.abuse_contacts.flat_map { |contact|
         [
           contact.email.to_s.split("@").last,
           url_host(contact.web_form_url),
           url_host(contact.try(:api_endpoint))
         ]
-      }.compact_blank.map { |host| registrable_domain(host) }.to_set
+      }.compact_blank.map { |host| registrable_domain(host) }.to_set - SHARED_DOMAINS - [ own ]
     end
 
     def url_host(url)
@@ -131,7 +152,7 @@ module Report
       spf = header_value("Received-SPF")
       return false unless spf.match?(/\A\s*pass\b/i)
 
-      envelope = spf[/envelope-from=<?([^\s;>]+)/i, 1].presence || mail.return_path.to_s
+      envelope = spf[/envelope-from=<?([^\s;>]+)/i, 1].to_s
       envelope.include?("@") && registrable_domain(envelope) == registrable_domain(sender)
     end
 
@@ -145,13 +166,13 @@ module Report
 
     # A new dispute tells the team, and a verified sender gets an answer. A
     # later email from the same sender joins the dispute and tells the team
-    # only. Past TEAM_ALERT_LIMIT dispute emails a day, a case stops emailing
-    # the team, so a flood of forged mail cannot fill its inbox.
+    # only. Past TEAM_ALERT_LIMIT dispute emails a day, only new disputes of
+    # verified senders reach the team, so forged mail cannot fill its inbox.
     def record_dispute(case_email)
       sender = case_email.from_address.to_s.strip.downcase
       dispute, opened = Report::CaseDispute.open_or_continue!(@report_case, case_email, verified: sender_verified?(sender))
 
-      if @report_case.emails.where.not(dispute_id: nil).where(created_at: 1.day.ago..).count <= TEAM_ALERT_LIMIT
+      if (opened && dispute.sender_verified?) || dispute_emails_today <= TEAM_ALERT_LIMIT
         Report::TeamNotificationMailer.with(dispute: dispute, email: case_email, follow_up: !opened)
           .case_disputed
           .deliver_later
@@ -161,6 +182,10 @@ module Report
       Rails.logger.info(
         "[Report::CasesMailbox] #{opened ? 'Opened' : 'Continued'} dispute #{dispute.public_id} for case #{@report_case.case_number}"
       )
+    end
+
+    def dispute_emails_today
+      @report_case.emails.direction_inbound.where.not(dispute_id: nil).where(created_at: 1.day.ago..).count
     end
 
     def report_to_real_host(case_email)

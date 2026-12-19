@@ -22,6 +22,9 @@ module Report
 
       # A dispute overturned the case: the site is protected.
       if submission.case.site_protected?
+        # A withdrawal can skip it between the read above and this line.
+        return unless submission.reload.may_skip?
+
         submission.skip!
         logger.info("[Report::SubmitReportJob] Skipped #{submission.public_id}: the reported site is protected")
         return release_dependents(submission)

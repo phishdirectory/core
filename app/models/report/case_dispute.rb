@@ -27,9 +27,11 @@ class Report::CaseDispute < ApplicationRecord
 
   has_paper_trail
 
-  # A reply to a closed dispute within this time joins it, and does not
-  # open a new dispute.
+  # A reply to an overturned or dismissed dispute within this time joins it,
+  # and does not open a new dispute. A reply to an upheld dispute opens a new
+  # one: the upheld mail asks for new information, and it needs a review.
   FOLLOW_UP_WINDOW = 30.days
+  FOLLOW_UP_STATUSES = %w[overturned dismissed].freeze
 
   belongs_to :case, class_name: "Report::Case", inverse_of: :disputes
   belongs_to :resolved_by, class_name: "User", optional: true
@@ -61,14 +63,15 @@ class Report::CaseDispute < ApplicationRecord
     end
   end
 
-  # Puts the email on the sender's dispute: the open one, else one closed
-  # in the last FOLLOW_UP_WINDOW, else a new one. Returns the dispute and
-  # true when it is new.
+  # Puts the email on the sender's dispute: the open one, else one that was
+  # overturned or dismissed in the last FOLLOW_UP_WINDOW, else a new one.
+  # Returns the dispute and true when it is new.
   def self.open_or_continue!(report_case, email, verified: false)
     sender = email.from_address.to_s.strip.downcase
     from_sender = report_case.disputes.where(from_address: sender)
     dispute = from_sender.under_review.first ||
-              from_sender.where(resolved_at: FOLLOW_UP_WINDOW.ago..).order(resolved_at: :desc).first
+              from_sender.where(status: FOLLOW_UP_STATUSES, resolved_at: FOLLOW_UP_WINDOW.ago..)
+                         .order(resolved_at: :desc).first
     opened = dispute.nil?
     dispute ||= report_case.disputes.create!(from_address: sender, sender_verified: verified)
     dispute.update!(sender_verified: true) if verified && !dispute.sender_verified?
@@ -88,22 +91,19 @@ class Report::CaseDispute < ApplicationRecord
   end
 
   # The classification was wrong. The case is withdrawn, and every open
-  # dispute of the case closes as overturned.
+  # dispute of the case closes as overturned. The note is for this sender
+  # only, so the other disputes close without it.
   def overturn_by!(user, note: nil)
     others = []
 
     transaction do
-      # Two people who overturn two disputes of one case at once would each
-      # lock their own dispute and wait for the other's. The case lock puts
-      # them in a row, and the second one finds its dispute closed.
-      self.case.lock!
       close!(:overturn!, user, note)
       others = self.case.disputes.under_review.where.not(id: id).to_a
-      others.each { |other| other.send(:close!, :overturn!, user, note) }
+      others.each { |other| other.send(:close!, :overturn!, user, nil) }
       self.case.withdraw_after_dispute!(user: user, reason: "Dispute #{public_id} from #{from_address} overturned case #{self.case.case_number}")
     end
 
-    self.case.reportable.enqueue_check
+    self.case.reportable&.enqueue_check
     [ self, *others ].select(&:sender_verified?).each do |dispute|
       Report::DisputeMailer.with(dispute: dispute).overturned.deliver_later
     end
@@ -122,10 +122,13 @@ class Report::CaseDispute < ApplicationRecord
 
   private
 
-  # Locks the row first, so two people who close the same dispute at once
-  # cannot both succeed: the second one gets AASM::InvalidTransition.
+  # Locks the case, then the dispute, in that order for every close, so two
+  # closes on one case wait for each other and cannot deadlock. The second
+  # close of the same dispute gets AASM::InvalidTransition.
   def close!(event, user, note)
-    with_lock do
+    transaction do
+      self.case.lock!
+      lock!
       public_send(event)
       update!(resolved_by: user, resolved_at: Time.current, resolution_note: note.presence)
     end

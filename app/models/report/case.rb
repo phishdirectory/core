@@ -238,7 +238,12 @@ class Report::Case < ApplicationRecord
     return if resolved? || escalated?
 
     if submissions.unfinished.none?
-      resolve! if may_resolve?
+      # SubmitReportJob skipped the last reports because the site is protected.
+      if site_protected?
+        withdraw! if may_withdraw?
+      elsif may_resolve?
+        resolve!
+      end
     elsif submissions.resolved.exists?
       partial_resolve! if may_partial_resolve?
     elsif submissions.undelivered.none? && submissions.awaiting_reply.exists?
@@ -266,9 +271,14 @@ class Report::Case < ApplicationRecord
     withdraw! if may_withdraw?
   end
 
-  # The reported record is protected: nothing about it may be reported.
+  # The reported record is protected, or the domain of a reported URL is:
+  # nothing about it may be reported.
   def site_protected?
-    reportable.nil? || reportable.protected?
+    record = reportable
+    return true if record.nil? || record.protected?
+    return false unless record.is_a?(Phish::Url) && record.domain.present?
+
+    Phish::Domain.protection_for(record.domain).present?
   end
 
   def mark_for_manual_review!(reason)
@@ -286,7 +296,7 @@ class Report::Case < ApplicationRecord
 
   def protect_reportable!(user:, reason:)
     record = reportable
-    return if record.protected?
+    return if record.nil? || record.protected?
 
     # A savepoint, so that a protection someone else added at the same moment
     # does not abort the caller's transaction. Either way the site is protected.

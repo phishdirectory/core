@@ -93,4 +93,25 @@ class Report::CaseDisputeTest < ActiveSupport::TestCase
 
     assert_not_equal later, @dispute.reload.first_email
   end
+
+  test "an overturn gives the note only to its own sender" do
+    other = open_dispute("partner@site.example")
+
+    @dispute.overturn_by!(@admin, note: "Thanks Alice, the invoice proves it.")
+
+    assert_equal "Thanks Alice, the invoice proves it.", @dispute.reload.resolution_note
+    assert_nil other.reload.resolution_note
+  end
+
+  test "a protected domain stops the reports of a URL case on it" do
+    url = Phish::Url.create!(url: "https://#{@case.domain_name}/login")
+    url_case = Report::Case.create!(reportable: url, verdict_snapshot: @case.verdict_snapshot, confidence_at_creation: 0.9)
+    submission = create_test_submission(url_case, @contact)
+
+    @dispute.overturn_by!(@admin)
+    Report::SubmitReportJob.perform_now(submission.id)
+
+    assert submission.reload.skipped?
+    assert url_case.reload.resolved?
+  end
 end

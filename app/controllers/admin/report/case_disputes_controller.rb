@@ -40,6 +40,8 @@ module Admin
       rescue AASM::InvalidTransition
         # Someone else closed it between the page load and this request.
         back_to_case(alert: "This dispute is already closed.")
+      rescue ActiveRecord::Deadlocked
+        back_to_case(alert: "Another change to this case was saved at the same moment. Try again.")
       rescue ActiveRecord::RecordInvalid => e
         # The site could not be protected, so nothing changed.
         back_to_case(alert: "Could not close the dispute: #{e.record.errors.full_messages.to_sentence}")

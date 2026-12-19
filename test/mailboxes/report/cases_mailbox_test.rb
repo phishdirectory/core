@@ -186,4 +186,46 @@ class Report::CasesMailboxTest < ActionMailbox::TestCase
       )
     end
   end
+
+  test "a forged Received-SPF header below the real one does not verify the sender" do
+    mail = Mail.new(to: @case.email_address, from: "victim@other.example", subject: "x", body: "y")
+    mail.header["Received-SPF"] = "None (no SPF record) envelope-from=victim@other.example"
+    mail.header["Received-SPF"] = "Pass (sender SPF authorized) envelope-from=victim@other.example"
+    receive_inbound_email_from_source(mail.to_s)
+
+    assert_not @case.disputes.sole.sender_verified?
+  end
+
+  test "a contact on a shared mail domain does not hide owners on it" do
+    create_test_submission(@case, create_test_abuse_contact(email: "smallhost.abuse@gmail.com"))
+
+    dispute_email(from: "owner@gmail.com")
+
+    assert_equal [ "owner@gmail.com" ], @case.disputes.pluck(:from_address)
+  end
+
+  test "a contact on the reported site's own domain does not hide its owner" do
+    create_test_submission(@case, create_test_abuse_contact(email: "abuse@#{@case.domain_name}"))
+
+    dispute_email(from: "owner@#{@case.domain_name}")
+
+    assert_equal 1, @case.disputes.count
+  end
+
+  test "a reply to an upheld dispute opens a new dispute" do
+    dispute_email("Received-SPF" => SPF_PASS)
+    @case.disputes.sole.uphold_by!(create_test_user(access_level: :admin), note: "Still phishing.")
+
+    dispute_email("Received-SPF" => SPF_PASS)
+
+    assert_equal %w[under_review upheld], @case.disputes.pluck(:status).sort
+  end
+
+  test "a new dispute from a verified sender reaches the team after a flood" do
+    Report::CasesMailbox::TEAM_ALERT_LIMIT.next.times { |i| dispute_email(from: "forged#{i}@site.example") }
+
+    assert_enqueued_emails 2 do
+      dispute_email(from: "owner@site.example", "Received-SPF" => SPF_PASS)
+    end
+  end
 end
