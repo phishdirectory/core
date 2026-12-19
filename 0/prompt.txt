@@ -1,0 +1,11 @@
+<task-notification>
+<task-id>a427f51f8871de46c</task-id>
+<tool-use-id>toolu_01VbyzaeqDkfuKdEcvuYV2C2</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b/tasks/a427f51f8871de46c.output</output-file>
+<status>completed</status>
+<summary>Agent "Audit round four" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>This agent's report was delivered to you as a message from "a427f51f8871de46c" (its SubagentHandback call). Read it there; it is not repeated here.
+</result>
+<usage><subagent_tokens>117798</subagent_tokens><tool_uses>15</tool_uses><duration_ms>101213</duration_ms></usage>
+</task-notification>
