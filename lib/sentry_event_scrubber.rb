@@ -12,6 +12,9 @@ module SentryEventScrubber
       request.headers = scrub(request.headers)
     end
     event.transaction = scrub(event.transaction)
+    # Rails puts the request path in the data of a transaction's spans.
+    event.spans = scrub(event.spans) if event.respond_to?(:spans)
+    event.contexts = scrub(event.contexts)
     event.breadcrumbs&.each do |crumb|
       crumb.message = scrub(crumb.message)
       crumb.data = scrub(crumb.data)
