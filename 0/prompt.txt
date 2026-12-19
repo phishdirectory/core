@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b272znpmv</task-id>
+<tool-use-id>toolu_01Nd41Pvq3Fiyb77XXrtnTjR</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/1684d187-9bd3-4654-b21f-f4d7125ef304/tasks/b272znpmv.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the two free-model review seats" completed (exit code 0)</summary>
+</task-notification>
