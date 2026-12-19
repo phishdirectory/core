@@ -1,0 +1,70 @@
+<%#
+  The disputes of a case, newest first, with the form that closes an open one.
+
+  Accepts:
+    report_case: the Report::Case
+    disputes:    its disputes, with their emails
+%>
+<div id="disputes" class="mb-6">
+  <%= render "shared/card", title: "Disputes", meta: pluralize(disputes.size, "dispute") do %>
+    <div class="divide-y divide-line">
+      <% disputes.each do |dispute| %>
+        <div class="p-4">
+          <div class="flex items-center justify-between gap-4 mb-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <%= dispute_status_badge(dispute) %>
+              <span class="text-sm font-mono truncate"><%= dispute.from_address %></span>
+            </div>
+            <span class="text-xs text-secondary whitespace-nowrap">Opened <%= dispute.created_at.strftime("%b %d, %Y %H:%M") %></span>
+          </div>
+
+          <% dispute.emails.sort_by { |email| email.received_at || email.created_at }.each do |email| %>
+            <div class="mt-3 border-l-2 border-line pl-3">
+              <div class="flex items-center gap-2 text-xs text-secondary">
+                <%= email_direction_badge(email) %>
+                <span><%= email.received_at&.strftime("%b %d, %Y %H:%M") %></span>
+              </div>
+              <div class="text-sm font-medium mt-1"><%= email.subject %></div>
+              <div class="text-sm text-secondary mt-1 whitespace-pre-wrap"><%= email.body_text.presence || strip_tags(email.body_html.to_s) %></div>
+            </div>
+          <% end %>
+
+          <% if dispute.under_review? %>
+            <% if (held_until = report_case.reports_held_until) %>
+              <p class="text-xs text-secondary mt-3">New reports are held until <%= held_until.strftime("%b %d, %Y %H:%M") %>, or until you close this dispute.</p>
+            <% end %>
+
+            <%= form_with url: uphold_admin_report_case_dispute_path(report_case, dispute), method: :post, class: "mt-4 space-y-3" do |f| %>
+              <div>
+                <%= f.label :resolution_note, "Reply to the sender", class: "label-mono block mb-1.5", for: "resolution_note_#{dispute.public_id}" %>
+                <%= f.text_area :resolution_note, rows: 3, class: "field w-full", id: "resolution_note_#{dispute.public_id}",
+                      placeholder: "Why the classification stays. Required to uphold, optional otherwise." %>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <%= f.button "Uphold", type: "submit", class: "btn btn-solid btn-sm" %>
+                <%= f.button "Overturn", type: "submit", class: "btn btn-danger btn-sm",
+                      formaction: overturn_admin_report_case_dispute_path(report_case, dispute),
+                      data: { turbo_confirm: "Protect #{report_case.url_value.presence || report_case.domain_name}, cancel the unsent reports and resolve the case?" } %>
+                <%= f.button "Not a dispute", type: "submit", class: "btn btn-ghost btn-sm",
+                      formaction: dismiss_admin_report_case_dispute_path(report_case, dispute) %>
+              </div>
+              <p class="text-xs text-secondary">
+                Uphold: the classification stays and the sender gets your reply.
+                Overturn: the site is protected, unsent reports are cancelled and the sender is told.
+                Not a dispute: held reports go out and nobody is emailed.
+              </p>
+            <% end %>
+          <% else %>
+            <p class="text-xs text-secondary mt-3">
+              <%= dispute.status.humanize %> by <%= dispute.resolved_by&.pd_id || "unknown" %>
+              on <%= dispute.resolved_at&.strftime("%b %d, %Y %H:%M") %>.
+            </p>
+            <% if dispute.resolution_note.present? %>
+              <p class="text-sm text-secondary mt-1 whitespace-pre-wrap"><%= dispute.resolution_note %></p>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

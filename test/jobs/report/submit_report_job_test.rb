@@ -128,4 +128,17 @@ class Report::SubmitReportJobTest < ActiveJob::TestCase
 
     assert_equal 0, submission.reload.attempts
   end
+
+  test "a disputed case holds the report until the hold ends" do
+    submission = create_test_submission(@case, create_test_abuse_contact)
+    email = @case.emails.create!(direction: "inbound", from_address: "owner@site.example")
+    Report::CaseDispute.open_or_continue!(@case, email)
+
+    assert_enqueued_with(job: Report::SubmitReportJob, args: [ submission.id ], at: @case.reports_held_until) do
+      Report::SubmitReportJob.perform_now(submission.id)
+    end
+
+    assert submission.reload.pending?
+    assert_equal 0, submission.attempts
+  end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_150002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -600,6 +600,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_140000) do
     t.index ["name"], name: "index_report_abuse_contacts_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
   end
 
+  create_table "report_case_disputes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "case_id", null: false
+    t.datetime "created_at", null: false
+    t.string "from_address", null: false
+    t.text "resolution_note"
+    t.datetime "resolved_at"
+    t.uuid "resolved_by_id"
+    t.string "status", default: "under_review", null: false
+    t.datetime "updated_at", null: false
+    t.index ["case_id", "from_address"], name: "index_report_case_disputes_one_open_per_sender", unique: true, where: "((status)::text = 'under_review'::text)"
+    t.index ["case_id"], name: "index_report_case_disputes_on_case_id"
+    t.index ["resolved_by_id"], name: "index_report_case_disputes_on_resolved_by_id"
+    t.index ["status"], name: "index_report_case_disputes_on_status"
+  end
+
   create_table "report_case_emails", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "action_mailbox_inbound_email_id"
     t.text "body_html"
@@ -608,6 +623,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_140000) do
     t.jsonb "cc_addresses", default: []
     t.datetime "created_at", null: false
     t.enum "direction", null: false, enum_type: "report_email_direction"
+    t.uuid "dispute_id"
     t.string "from_address"
     t.jsonb "parsed_data", default: {}
     t.datetime "received_at"
@@ -618,6 +634,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_140000) do
     t.index ["action_mailbox_inbound_email_id"], name: "index_report_case_emails_on_action_mailbox_inbound_email_id"
     t.index ["case_id"], name: "index_report_case_emails_on_case_id"
     t.index ["direction"], name: "index_report_case_emails_on_direction"
+    t.index ["dispute_id"], name: "index_report_case_emails_on_dispute_id"
     t.index ["submission_id"], name: "index_report_case_emails_on_submission_id"
   end
 
@@ -1033,7 +1050,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_140000) do
   add_foreign_key "phish_phone_numbers", "verdicts"
   add_foreign_key "phish_protections", "users", column: "protected_by_id"
   add_foreign_key "phish_urls", "verdicts"
+  add_foreign_key "report_case_disputes", "report_cases", column: "case_id"
+  add_foreign_key "report_case_disputes", "users", column: "resolved_by_id"
   add_foreign_key "report_case_emails", "action_mailbox_inbound_emails"
+  add_foreign_key "report_case_emails", "report_case_disputes", column: "dispute_id"
   add_foreign_key "report_case_emails", "report_cases", column: "case_id"
   add_foreign_key "report_case_emails", "report_submissions", column: "submission_id"
   add_foreign_key "report_cases", "verdicts", column: "verdict_snapshot_id"

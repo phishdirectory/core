@@ -10,6 +10,9 @@
       <p class="text-sm text-secondary mt-0.5">
         <%= @case.domain_name %> &middot;
         <%= @case.status.titleize %> &middot;
+        <% if @disputes.any?(&:under_review?) %>
+          <%= render "shared/badge", label: "Disputed", tone: :warning %> &middot;
+        <% end %>
         <span class="font-mono"><%= @case.public_id %></span>
       </p>
     </div>
@@ -30,6 +33,10 @@
       <h4 class="text-sm font-medium mb-1">Manual review required</h4>
       <p class="text-sm text-secondary">No abuse contacts could be automatically identified. Please investigate and add appropriate contacts.</p>
     </div>
+  <% end %>
+
+  <% if @disputes.any? %>
+    <%= render "disputes", report_case: @case, disputes: @disputes %>
   <% end %>
 
   <div class="grid grid-cols-4 gap-6 mb-6">

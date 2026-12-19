@@ -1,0 +1,8 @@
+<h1 style="margin: 0 0 20px; font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; color: #3d3b4f;">Your dispute was accepted</h1>
+
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">We reviewed your dispute about <strong style="font-weight: 500;"><%= @target %></strong> (case <%= @case.case_number %>) and removed the classification.</p>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">We will not report <%= @target %> again, and we closed the case. Reports that we did not send yet are cancelled. Reports that we sent before the review stay with their recipients. To close their tickets, forward this email to them.</p>
+<% if @dispute.resolution_note.present? %>
+<h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Note from the reviewer</h2>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f; white-space: pre-wrap;"><%= @dispute.resolution_note %></p>
+<% end %>

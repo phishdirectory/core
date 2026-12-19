@@ -24,6 +24,9 @@ class Report::Case < ApplicationRecord
   # The page's path in logs and error reports; the first group is kept.
   PUBLIC_PATH = %r{(/case/)\h{#{PUBLIC_TOKEN_BYTES * 2}}}
 
+  # The longest a dispute holds a case's new reports, see reports_held_until.
+  DISPUTE_HOLD = 3.days
+
   # A version would keep every token the case ever had.
   has_paper_trail skip: [ :public_token ]
 
@@ -45,6 +48,11 @@ class Report::Case < ApplicationRecord
            dependent: :destroy,
            inverse_of: :case
 
+  has_many :disputes, class_name: "Report::CaseDispute",
+           foreign_key: :case_id,
+           dependent: :destroy,
+           inverse_of: :case
+
   has_many :abuse_contacts, through: :submissions
 
   validates :case_number, presence: true, uniqueness: true
@@ -57,6 +65,7 @@ class Report::Case < ApplicationRecord
   # the same site would only send the same reports again.
   scope :unresolved, -> { where.not(status: "resolved") }
   scope :needs_manual_review, -> { where(requires_manual_review: true) }
+  scope :disputed, -> { where(id: Report::CaseDispute.under_review.select(:case_id)) }
 
   # Matches the case number, or the domain or URL the case reports.
   scope :search, ->(term) {
@@ -93,8 +102,9 @@ class Report::Case < ApplicationRecord
       transitions from: %i[submitting awaiting_response], to: :partially_resolved
     end
 
+    # A case withdrawn after a dispute can be resolved before it sent anything.
     event :resolve do
-      transitions from: %i[awaiting_response partially_resolved escalated], to: :resolved
+      transitions from: %i[pending submitting awaiting_response partially_resolved escalated], to: :resolved
       after { update!(resolved_at: Time.current) }
     end
 
@@ -233,6 +243,47 @@ class Report::Case < ApplicationRecord
     end
   end
 
+  # Someone disputes the classification and a person has not decided yet.
+  def disputed?
+    disputes.under_review.exists?
+  end
+
+  # When the reports held for a dispute go out on their own, or nil when
+  # nothing is held. A dispute holds new reports while a person reviews it,
+  # but not for longer than DISPUTE_HOLD, so that an unanswered dispute
+  # cannot stop a takedown. After one dispute is upheld, later disputes hold
+  # nothing, so that a phishing site cannot delay its reports by writing
+  # again and again.
+  def reports_held_until
+    return if disputes.upheld.exists?
+
+    opened_at = disputes.under_review.minimum(:created_at)
+    return unless opened_at
+
+    held_until = opened_at + DISPUTE_HOLD
+    held_until if held_until.future?
+  end
+
+  # Sends the reports that waited for a dispute to close.
+  def release_held_submissions!
+    return if reports_held_until
+
+    submissions.where(status: Report::Submission::UNDELIVERED).find_each do |submission|
+      Report::SubmitReportJob.perform_later(submission.id)
+    end
+  end
+
+  # Stops a case whose classification was wrong. Reports not sent yet are
+  # dropped, the reported record is protected so that no check or feed flags
+  # it again, and the case is resolved. Reports already sent stay sent.
+  def withdraw!(user:, reason:)
+    submissions.where(status: Report::Submission::UNDELIVERED).find_each(&:skip!)
+    protect_reportable!(user: user, reason: reason)
+
+    reload
+    resolve! if may_resolve?
+  end
+
   def mark_for_manual_review!(reason)
     update!(
       requires_manual_review: true,
@@ -244,6 +295,18 @@ class Report::Case < ApplicationRecord
 
   def generate_public_token
     self.public_token ||= self.class.generate_public_token
+  end
+
+  def protect_reportable!(user:, reason:)
+    record = reportable
+    return if record.protected?
+
+    Phish::Protection.create!(
+      protectable_type: record.class.name,
+      protectable_value: record.observed_value,
+      protected_by: user,
+      reason: reason
+    )
   end
 
   def cleared?(record)

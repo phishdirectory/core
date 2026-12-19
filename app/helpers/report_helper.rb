@@ -31,6 +31,13 @@ module ReportHelper
   }.freeze
 
   # Keys are Report::CaseEmail directions.
+  DISPUTE_STATUS_TONES = {
+    "under_review" => :warning,
+    "upheld" => :neutral,
+    "overturned" => :success,
+    "dismissed" => :neutral
+  }.freeze
+
   EMAIL_DIRECTION_TONES = {
     "inbound" => :success,
     "outbound" => :info
@@ -61,6 +68,10 @@ module ReportHelper
 
   def case_status_badge(report_case)
     render "shared/badge", label: report_case.status.titleize, tone: CASE_STATUS_TONES.fetch(report_case.status, :neutral)
+  end
+
+  def dispute_status_badge(dispute)
+    render "shared/badge", label: dispute.status.humanize, tone: DISPUTE_STATUS_TONES.fetch(dispute.status, :neutral)
   end
 
   def submission_status_badge(submission)

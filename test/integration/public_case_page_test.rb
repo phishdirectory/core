@@ -267,4 +267,15 @@ class PublicCasePageTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "No per-source results"
   end
+
+  test "an open dispute shows on the page" do
+    email = @report_case.emails.create!(direction: "inbound", from_address: "owner@site.example")
+    Report::CaseDispute.open_or_continue!(@report_case, email)
+
+    get public_case_path(token: @report_case.public_token)
+
+    assert_response :success
+    assert_includes response.body, "Someone disputed this classification"
+    assert_not_includes response.body, "owner@site.example"
+  end
 end

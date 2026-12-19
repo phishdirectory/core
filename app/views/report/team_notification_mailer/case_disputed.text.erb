@@ -1,0 +1,28 @@
+<%= @follow_up ? "DISPUTE FOLLOW-UP" : "CASE DISPUTED" %>
+<%= @follow_up ? "=================" : "=============" %>
+
+<% if @follow_up -%>
+The sender of an open dispute wrote again.
+<% else -%>
+Someone disputes the classification of this case. The case holds its new
+reports for up to 3 days, or until you uphold, overturn or dismiss the
+dispute.
+<% end -%>
+
+CASE DETAILS
+------------
+Case Number: <%= @case.case_number %>
+Domain: <%= @case.domain_name %>
+<% if @case.url_value.present? -%>
+URL: <%= @case.url_value %>
+<% end -%>
+Verdict: <%= @case.verdict_snapshot&.classification %>
+
+EMAIL
+-----
+From: <%= @email.from_address %>
+Subject: <%= @email.subject %>
+
+<%= @email.body_text.presence || strip_tags(@email.body_html.to_s) %>
+
+Review the dispute: <%= admin_report_case_url(@case) %>

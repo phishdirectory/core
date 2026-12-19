@@ -3,17 +3,21 @@
 <% actions = capture do %>
   <%= form_with url: admin_report_cases_path, method: :get, class: "flex items-center gap-2" do |f| %>
     <%= hidden_field_tag :manual_review, params[:manual_review] if params[:manual_review].present? %>
+    <%= hidden_field_tag :disputed, params[:disputed] if params[:disputed].present? %>
     <%= f.text_field :q, placeholder: "Case number, domain or URL", value: params[:q], class: "field w-56" %>
     <%= f.select :status, options_for_select([ [ "All statuses", "" ] ] + case_status_options, params[:status]), {}, class: "field" %>
     <%= f.submit "Filter", class: "btn btn-outline cursor-pointer" %>
   <% end %>
   <%= render "admin/shared/filter_toggle", param: :manual_review, label: "Needs review",
         icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" %>
+  <%= render "admin/shared/filter_toggle", param: :disputed, label: "Disputed",
+        icon: "M8 10h8M8 14h5M21 12c0 4.418-4.03 8-9 8a9.86 9.86 0 01-4-.83L3 20l1.4-3.72A7.7 7.7 0 013 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" %>
 <% end %>
 <%= render "admin/shared/index_header",
       title: "Report cases",
       subtitle: "#{number_with_delimiter(total_count(Report::Case))} total cases",
-      counts: [ { label: "need review", count: scope_count(Report::Case, :needs_manual_review), tone: :warning } ],
+      counts: [ { label: "need review", count: scope_count(Report::Case, :needs_manual_review), tone: :warning },
+                { label: "disputed", count: scope_count(Report::Case, :disputed), tone: :warning } ],
       actions: actions %>
 
 <div class="p-7">
@@ -39,6 +43,9 @@
                   <div class="font-mono text-sm text-ink"><%= report_case.case_number %></div>
                   <% if report_case.requires_manual_review? %>
                     <div class="mt-1"><%= render "shared/badge", label: "Needs review", tone: :warning %></div>
+                  <% end %>
+                  <% if @disputed_case_ids.include?(report_case.id) %>
+                    <div class="mt-1"><%= render "shared/badge", label: "Disputed", tone: :warning %></div>
                   <% end %>
                 </td>
                 <td>

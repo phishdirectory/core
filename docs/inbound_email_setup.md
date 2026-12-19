@@ -109,6 +109,34 @@ The `Report::CasesMailbox` (`app/mailboxes/report/cases_mailbox.rb`):
 3. Creates a `Report::CaseEmail` record with the email content
 4. Updates the case's `last_activity_at` timestamp
 
+## Disputes
+
+The public evidence page of a case tells site owners to email the case address to dispute the classification. `Report::CasesMailbox` sorts each email that arrives:
+
+- A reply from an abuse contact of the case moves its submission forward.
+- A reply from Cloudflare can name the real host, which then gets a report.
+- Mail from our own domain, mail from any known abuse contact, and automatic mail (`Auto-Submitted`, `Precedence: bulk`, `noreply@`) is kept on the case and nothing more.
+- Mail from any other sender opens a `Report::CaseDispute`, or joins the open dispute of that sender.
+
+```mermaid
+flowchart TD
+    A[Email to case_x@cases.phish.directory] --> B{Sender}
+    B -->|abuse contact of the case| C[Submission progress]
+    B -->|own domain, known contact, automatic| D[Kept on the case only]
+    B -->|anyone else| E{Open dispute from this sender?}
+    E -->|yes| F[Join it, tell the team]
+    E -->|no| G[Open a dispute, tell the team, acknowledge the sender]
+    G --> H[New reports held for up to 3 days]
+    H --> I{Admin decides on the case page}
+    I -->|Uphold| J[Held reports sent, sender gets the reason]
+    I -->|Overturn| K[Site protected, unsent reports skipped, case resolved, sender told]
+    I -->|Not a dispute| L[Held reports sent, nobody emailed]
+```
+
+A dispute holds the case's new reports for `Report::Case::DISPUTE_HOLD` (3 days) at most, so an unanswered dispute cannot stop a takedown. After one dispute on a case is upheld, later disputes hold nothing. Reports already sent are not recalled.
+
+Find open disputes at `/admin/report/cases?disputed=true`. The team gets a `[Dispute]` email for each new dispute and a `[Dispute follow-up]` email for each later email from the same sender.
+
 ## Local Development Testing
 
 ### Option 1: Conductor UI (No External Setup)
