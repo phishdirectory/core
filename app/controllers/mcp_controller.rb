@@ -17,6 +17,9 @@ class McpController < ActionController::API
   include ApiRequestLogging
 
   INTENT_LENGTH = 500
+  # The largest POST body. The transport answers 413 to a larger one, and
+  # the request log does not parse it.
+  MAX_REQUEST_BYTES = MCP::Server::Transports::StreamableHTTPTransport::DEFAULT_MAX_REQUEST_BYTES
 
   before_action :authenticate_oauth_token!, only: :create
   before_action :set_paper_trail_whodunnit, only: :create
@@ -29,6 +32,7 @@ class McpController < ActionController::API
       stateless: true,
       enable_json_response: true,
       serve_subscriptions_listen: false,
+      max_request_bytes: MAX_REQUEST_BYTES,
       # The bearer token, not a cookie, signs the request in, so a page on
       # another origin gains nothing from a rebound host name. Rails checks
       # the Host header (config.hosts) before this runs.
@@ -121,18 +125,41 @@ class McpController < ActionController::API
   end
 
   # The JSON-RPC method, or the tool name of a tools/call, and the intent
-  # argument. A body that does not parse gives nil for both.
+  # argument. A body that does not parse, or that is over the size limit,
+  # gives nil for both. This runs while the row is written, so it never
+  # raises: an error here would lose the row.
   def api_request_extra_attributes
-    message = JSON.parse(request.raw_post)
-    return { mcp_tool: nil, mcp_intent: nil } unless message.is_a?(Hash)
+    none = { mcp_tool: nil, mcp_intent: nil }
+    body = bounded_request_body
+    return none if body.nil?
+
+    message = JSON.parse(body)
+    return none unless message.is_a?(Hash)
 
     params = message["params"].is_a?(Hash) ? message["params"] : {}
     tool = message["method"] == "tools/call" ? params["name"] : message["method"]
     arguments = params["arguments"].is_a?(Hash) ? params["arguments"] : {}
-    intent = arguments["intent"]
-    { mcp_tool: tool.is_a?(String) ? tool.first(255) : nil,
-      mcp_intent: intent.is_a?(String) ? intent.first(INTENT_LENGTH) : nil }
-  rescue JSON::ParserError
-    { mcp_tool: nil, mcp_intent: nil }
+    { mcp_tool: loggable_text(tool, 255), mcp_intent: loggable_text(arguments["intent"], INTENT_LENGTH) }
+  rescue StandardError
+    none
+  end
+
+  # The request body, or nil when the transport refused it for its size.
+  # It reads at most one byte more than the limit.
+  def bounded_request_body
+    return if response.status == 413
+
+    request.body.rewind
+    body = request.body.read(MAX_REQUEST_BYTES + 1).to_s
+    request.body.rewind
+    body.bytesize > MAX_REQUEST_BYTES ? nil : body
+  end
+
+  # Postgres refuses a NUL byte and invalid UTF-8 in a text column, so both
+  # are removed.
+  def loggable_text(value, length)
+    return unless value.is_a?(String)
+
+    value.dup.force_encoding(Encoding::UTF_8).scrub("").delete("\u0000").first(length)
   end
 end

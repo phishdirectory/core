@@ -152,6 +152,43 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     assert_equal 500, ApiRequest.order(:created_at).last.mcp_intent.length
   end
 
+  def raw_rpc(body)
+    post "/mcp", params: body, headers: {
+      "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream",
+      "Authorization" => "Bearer #{token_for.token}"
+    }
+  end
+
+  test "a nul byte or a lone surrogate in the tool name or the intent still writes the row" do
+    assert_difference -> { ApiRequest.count }, 1 do
+      rpc("tools/call", { name: "pd_check\u0000x", arguments: { value: "example.com", intent: "Why\u0000 not" } })
+    end
+    row = ApiRequest.order(:created_at).last
+    assert_equal "pd_checkx", row.mcp_tool
+    assert_equal "Why not", row.mcp_intent
+
+    body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pd_check",' \
+           '"arguments":{"value":"example.com","intent":"bad \\ud800 text"}}}'
+    assert_difference -> { ApiRequest.count }, 1 do
+      raw_rpc(body)
+    end
+    assert ApiRequest.order(:created_at).last.mcp_intent.to_s.valid_encoding?
+  end
+
+  test "a body over the size limit writes a row with no tool and no intent" do
+    body = { jsonrpc: "2.0", id: 1, method: "tools/call",
+             params: { name: "pd_check", arguments: { value: "example.com", intent: "x" * McpController::MAX_REQUEST_BYTES } } }.to_json
+
+    assert_difference -> { ApiRequest.count }, 1 do
+      raw_rpc(body)
+    end
+
+    assert_response :payload_too_large
+    row = ApiRequest.order(:created_at).last
+    assert_nil row.mcp_tool
+    assert_nil row.mcp_intent
+  end
+
   test "no api request for a request without a token" do
     assert_no_difference -> { ApiRequest.count } do
       rpc("tools/list", token: nil)
