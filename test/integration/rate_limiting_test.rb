@@ -311,14 +311,81 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the mcp bucket is a digest of the bearer token, only for a post to /mcp with a token" do
+  test "the mcp bucket of an unknown token is a digest of it, for any request to /mcp with a token" do
     env = ->(path, method, header) { Rack::MockRequest.env_for(path, method: method, "HTTP_AUTHORIZATION" => header) }
 
     assert_equal SecretDigest.call("secret-token"),
                  Rack::Attack.mcp_token_bucket(Rack::Attack::Request.new(env.call("/mcp", "POST", "Bearer secret-token")))
+    assert_equal SecretDigest.call("secret-token"),
+                 Rack::Attack.mcp_token_bucket(Rack::Attack::Request.new(env.call("/mcp", "GET", "Bearer secret-token")))
     assert_nil Rack::Attack.mcp_token_bucket(Rack::Attack::Request.new(env.call("/mcp", "POST", nil)))
-    assert_nil Rack::Attack.mcp_token_bucket(Rack::Attack::Request.new(env.call("/mcp", "GET", "Bearer secret-token")))
     assert_nil Rack::Attack.mcp_token_bucket(Rack::Attack::Request.new(env.call("/api/v1/health", "POST", "Bearer secret-token")))
+  end
+
+  test "the mcp bucket of a valid token is its user" do
+    token = mcp_token
+
+    request = Rack::Attack::Request.new(Rack::MockRequest.env_for("/mcp", method: "POST",
+                                                                  "HTTP_AUTHORIZATION" => "Bearer #{token.token}"))
+
+    assert_equal "user:#{@user.id}", Rack::Attack.mcp_token_bucket(request)
+  end
+
+  def mcp_token(previous_refresh_token: "")
+    @mcp_application ||= Doorkeeper::Application.create!(name: "Claude", redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+                                                         confidential: false, dynamic: true, scopes: "check")
+    Doorkeeper::AccessToken.create!(application: @mcp_application, resource_owner_id: @user.id, scopes: "check",
+                                    expires_in: 2.hours, use_refresh_token: true,
+                                    previous_refresh_token: previous_refresh_token)
+  end
+
+  test "after a refresh, the new token shares the bucket of the old token" do
+    old_token = mcp_token
+    60.times { mcp_post(old_token.token) }
+    assert_not_equal 429, response.status
+
+    new_token = mcp_token(previous_refresh_token: old_token.refresh_token)
+    old_token.revoke
+    mcp_post(new_token.token)
+
+    assert_response :too_many_requests
+  end
+
+  # A throttle with the same rule and a smaller limit, so a test does not
+  # send thousands of requests.
+  def with_limit(name, limit)
+    original = Rack::Attack.throttles.fetch(name)
+    Rack::Attack.throttles[name] = Rack::Attack::Throttle.new(name, limit: limit, period: original.period, &original.block)
+    yield
+  ensure
+    Rack::Attack.throttles[name] = original
+  end
+
+  test "requests with tokens from the claude platform range share one limit, 3000 a minute" do
+    throttle = Rack::Attack.throttles.fetch("mcp/platform/token")
+    assert_equal [ 3_000, 1.minute.to_i ], [ throttle.limit, throttle.period.to_i ]
+
+    with_limit("mcp/platform/token", 5) do
+      5.times { |i| mcp_post("fake-#{i}", ip: PLATFORM_IP) }
+      assert_not_equal 429, response.status
+
+      mcp_post("fake-new", ip: PLATFORM_IP)
+      assert_response :too_many_requests
+    end
+  end
+
+  test "get and delete /mcp with a token from the claude platform range do not count toward req/ip" do
+    301.times do |i|
+      process(i.even? ? :get : :delete, "/mcp", headers: from(PLATFORM_IP).merge("Authorization" => "Bearer token-#{i}"))
+    end
+
+    assert_not_equal 429, response.status
+  end
+
+  test "get /mcp with a token counts in the bucket of the token" do
+    61.times { get "/mcp", headers: from.merge("Authorization" => "Bearer token-a") }
+
+    assert_response :too_many_requests
   end
 
   test "/mcp is not one of the throttled post paths" do
