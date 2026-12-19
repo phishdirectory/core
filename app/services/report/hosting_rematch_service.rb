@@ -62,12 +62,11 @@ module Report
       end
     end
 
-    # The submissions added. A case that never started (it had no contacts
-    # and went to manual review) is started through Report::ProcessCaseJob,
-    # which queues its sends. That also happens when nothing new was added,
-    # so a run that failed to queue the job is repaired by the next one.
-    # Otherwise each new submission is queued here. With a pacer, each send
-    # waits its turn for its contact.
+    # The submissions added, each queued to send. A case that never started
+    # (it had no contacts and went to manual review) is started here, so that
+    # Report::ProcessCaseJob, which sends every ready submission at once,
+    # never runs for it. With a pacer, each send waits its turn for its
+    # contact.
     def rematch!(report_case, pacer: nil)
       return [] unless still_reportable?(report_case)
 
@@ -77,15 +76,15 @@ module Report
       lookup = Report::DomainLookupService.new(logger: logger).lookup(host)
       return [] unless lookup
 
-      added = report_case.with_lock { add_missing_submissions(report_case, lookup) }
-      waits = added.to_h { |submission| [ submission, pacer ? pacer.wait_for(submission.abuse_contact) : 0.seconds ] }
+      added = report_case.with_lock do
+        submissions = add_missing_submissions(report_case, lookup)
+        report_case.start_submitting! if submissions.any? && report_case.may_start_submitting?
+        submissions
+      end
 
-      if report_case.pending?
-        if report_case.submissions.any?
-          Report::ProcessCaseJob.set(wait: waits.values.max || 0.seconds).perform_later(report_case.id)
-        end
-      else
-        waits.each { |submission, wait| Report::SubmitReportJob.set(wait: wait).perform_later(submission.id) }
+      added.each do |submission|
+        wait = pacer ? pacer.wait_for(submission.abuse_contact) : 0.seconds
+        Report::SubmitReportJob.set(wait: wait).perform_later(submission.id)
       end
 
       added

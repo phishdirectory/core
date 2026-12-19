@@ -51,16 +51,17 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
     assert_equal "Vercel", report_case.reload.domain_info["hosting_provider"]
   end
 
-  test "a case that never started is started, and leaves manual review" do
+  test "a case that never started is started here, and leaves manual review" do
     report_case = case_for(tenant)
     report_case.mark_for_manual_review!("No abuse contacts found")
 
     added = without_network { @service.rematch!(report_case) }
 
     assert_equal [ @vercel ], added.map(&:abuse_contact)
-    assert_enqueued_with job: Report::ProcessCaseJob, args: [ report_case.id ]
-    assert_no_enqueued_jobs only: Report::SubmitReportJob
-    assert_not report_case.reload.requires_manual_review
+    assert_enqueued_with job: Report::SubmitReportJob, args: [ added.first.id ]
+    assert_no_enqueued_jobs only: Report::ProcessCaseJob
+    assert report_case.reload.submitting?
+    assert_not report_case.requires_manual_review
   end
 
   test "a contact the case already reported to is not added twice" do
@@ -100,14 +101,13 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
     assert_not_includes picked, closed
   end
 
-  test "a started case whose job was never queued is started on the next run" do
+  test "a second run adds nothing and sends nothing" do
     report_case = case_for(tenant)
-    report_case.add_submission!(@vercel)
+    without_network { @service.rematch!(report_case) }
+    clear_enqueued_jobs
 
-    added = without_network { @service.rematch!(report_case) }
-
-    assert_empty added
-    assert_enqueued_with job: Report::ProcessCaseJob, args: [ report_case.id ]
+    assert_empty without_network { @service.rematch!(report_case) }
+    assert_no_enqueued_jobs
   end
 
   test "a discarded site is not reported" do
@@ -146,16 +146,18 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
     assert_equal 1.hour, pacer.wait_for(@vercel)
   end
 
-  test "a case that never started waits for the turn of its slowest send" do
+  test "a case that never started sends each submission on its own contact's turn" do
     pacer = Report::HostingRematchService::Pacer.new(per_hour: 1)
     pacer.wait_for(@vercel)
     report_case = case_for(tenant)
 
     travel_to Time.current do
-      without_network { @service.rematch!(report_case, pacer: pacer) }
+      added = without_network { @service.rematch!(report_case, pacer: pacer) }
 
-      job = enqueued_jobs.find { |queued| queued["job_class"] == "Report::ProcessCaseJob" }
+      job = enqueued_jobs.find { |queued| queued["job_class"] == "Report::SubmitReportJob" }
+      assert_equal [ added.first.id ], job["arguments"]
       assert_in_delta 3600, Time.iso8601(job["scheduled_at"]) - Time.current, 1
     end
+    assert_no_enqueued_jobs only: Report::ProcessCaseJob
   end
 end

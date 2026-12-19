@@ -84,6 +84,15 @@ namespace :report do
 
   desc "Report open cases on platform hosts (x.vercel.app) to the platform they missed. PER_HOUR=60 caps the sends to each contact per hour"
   task rematch_platform_tenants: :environment do
+    # The pace is counted from this run's start. A second run while the sends
+    # of the first still wait would start its count at zero and double the
+    # rate, so it stops unless FORCE=1.
+    waiting = SolidQueue::Job.where(class_name: "Report::SubmitReportJob", finished_at: nil)
+                             .where("scheduled_at > ?", 1.minute.from_now).count
+    if waiting.positive? && ENV["FORCE"] != "1"
+      abort "#{waiting} report sends are still scheduled from an earlier run. Wait for them, or run with FORCE=1."
+    end
+
     service = Report::HostingRematchService.new(logger: Logger.new($stdout))
     pacer = Report::HostingRematchService::Pacer.new(per_hour: ENV.fetch("PER_HOUR", "60").to_i)
     cases = 0
