@@ -62,6 +62,6 @@ class McpTools::PromptsTest < ActiveSupport::TestCase
 
     got = server.handle({ jsonrpc: "2.0", id: 2, method: "prompts/get",
                           params: { name: "check-suspicious-message" } })[:result]
-    assert_includes got[:messages].first.dig(:content, :text), "pd_check_bulk"
+    assert_includes got[:messages].first.dig(:content, :text), "pd_check_values"
   end
 end

@@ -10,12 +10,12 @@ module McpTools
     title "Remove a protection"
     description "Removes one protection of a domain or URL. After that, a check of the value can give " \
                 "phishing again, and abuse reports about it can go out. Pass the protection_id of a " \
-                "pd_list_protections result; it removes exactly that one. Only an admin can add the " \
+                "pd_search_protections result; it removes exactly that one. Only an admin can add the " \
                 "protection again, with pd_add_protection. Before the change, the client asks the person to " \
                 "confirm; a client that cannot ask gets the protections page."
     input_schema(
       properties: {
-        protection_id: { type: "string", description: "The protection_id of a pd_list_protections result (prt_...)." }
+        protection_id: { type: "string", description: "The protection_id of a pd_search_protections result (prt_...)." }
       },
       required: %w[protection_id]
     )
@@ -54,7 +54,7 @@ module McpTools
 
     def not_found!(protection_id)
       raise ToolError.new("Protection #{protection_id} not found. It does not exist or is removed already. " \
-                          "Call pd_list_protections.", code: "not_found")
+                          "Call pd_search_protections.", code: "not_found")
     end
   end
 end

@@ -13,7 +13,7 @@ module McpTools
   #   phase: 2           optional, 1 by default. A phase 2 skill also needs
   #                      the mcp_staff_tools flag, as the staff tools do.
   #
-  # In the body, a code span (`pd_check`) is a tool name and nothing else.
+  # In the body, a code span (`pd_check_value`) is a tool name and nothing else.
   # test/services/mcp_tools/skills_test.rb checks it.
   module Skills
     DIRECTORY = Rails.root.join("app/mcp_skills")

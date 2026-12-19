@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module McpTools
-  # pd_list_protections: lists the kept protections, newest first
+  # pd_search_protections: lists the kept protections, newest first
   # (Phish::Protection.search and McpTools::Cursor).
   class ListProtections < BaseTool
     include ProtectionTool
@@ -17,10 +17,10 @@ module McpTools
       created_at: Schemas::DATE_TIME
     ).freeze
 
-    tool_name "pd_list_protections"
-    title "List protections"
-    description "Lists the protected domains and URLs, newest first, with the reason and the admin who added " \
-                "each one. A check of a protected value gives the verdict protected, whatever the sources say. " \
+    tool_name "pd_search_protections"
+    title "Search protections"
+    description "Searches the protected domains and URLs, newest first, with the reason and the admin who added " \
+                "each one. No abuse report goes out about a protected value, and its next check gives protected. " \
                 "Use it to see if a value is protected, or to find the protection_id for " \
                 "pd_remove_protection. It gives #{Cursor::DEFAULT_LIMIT} rows by default, at most " \
                 "#{Cursor::MAX_LIMIT}; pass next_cursor as cursor for the next page. To protect a value, call " \

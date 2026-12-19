@@ -90,7 +90,7 @@ class ApiRequestTest < ActiveSupport::TestCase
     application = Doorkeeper::Application.create!(name: "Claude", redirect_uri: "https://claude.ai/cb",
                                                   confidential: false, dynamic: true, scopes: "check")
     oauth = ApiRequest.create!(authenticatable: application, user: @user, request_path: "/mcp", request_method: "POST",
-                               requested_at: Time.current, mcp_tool: "pd_check", mcp_intent: "Is this link safe?")
+                               requested_at: Time.current, mcp_tool: "pd_check_value", mcp_intent: "Is this link safe?")
     key = ApiRequest.create!(authenticatable: @api_key, request_path: "/api/v1/domain/check", request_method: "GET",
                              requested_at: Time.current)
 

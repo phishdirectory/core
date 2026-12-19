@@ -8,12 +8,15 @@ module McpTools
 
     tool_name "pd_add_protection"
     title "Protect a domain or URL"
-    description "Protects a domain or a URL, so that every later check of it gives the verdict protected, " \
-                "whatever the sources say, and no abuse report goes out about it. Use it for a safe site that " \
-                "a source flags by mistake. Only a domain or a URL can be protected. Without kind, a value " \
+    description "Protects a domain or a URL, so that no abuse report goes out about it from now on, and the " \
+                "next check of it gives the verdict protected, whatever the sources say. The stored verdict " \
+                "stays until then: a check starts a new one when the stored verdict is 4 hours old. Use it " \
+                "for a safe site that a source flags by mistake. A domain protection stops the reports about " \
+                "every URL on the domain, but a URL keeps its own verdict; protect a URL to change that. " \
+                "Only a domain or a URL can be protected. Without kind, a value " \
                 "with a scheme or a path is a URL, and any other value is a domain. Before the change, the " \
                 "client asks the person to confirm; a client that cannot ask gets the protections page. To " \
-                "see the protections, call pd_list_protections."
+                "see the protections, call pd_search_protections."
     input_schema(
       properties: {
         value: { type: "string", description: "The domain or URL, such as example.org or https://example.org/login." },
@@ -32,7 +35,7 @@ module McpTools
       _, normalized = kind_and_value(value, kind_name)
       refuse_existing!(type, normalized)
 
-      with_confirmation("Protect #{label_value(normalized)}? Every later check of it gives protected.",
+      with_confirmation("Protect #{label_value(normalized)}? No abuse report goes out about it, and its next check gives protected.",
                         unchanged: -> { { protection_id: nil, value: normalized } },
                         version: protection_count(type, normalized), target: nil) do
         protection = create(type, normalized, reason.presence)

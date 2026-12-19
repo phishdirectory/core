@@ -1,17 +1,17 @@
 # frozen_string_literal: true
 
 module McpTools
-  # pd_check_bulk: checks many values, of one kind or of mixed kinds, in one
+  # pd_check_values: checks many values, of one kind or of mixed kinds, in one
   # call. It uses the steps of the bulk API (Phish::BulkObserve), but an
   # invalid value does not stop the call: it is listed in invalid with a
   # reason, and the valid values are checked.
   class CheckBulk < BaseTool
     MAX_VALUES = Api::V1::ObservableChecks::MAX_BULK
 
-    tool_name "pd_check_bulk"
+    tool_name "pd_check_values"
     title "Check many values"
     description "Checks up to #{MAX_VALUES} links, domains, email addresses and phone numbers in one call, " \
-                "of one kind or mixed. Use it for every value in a message, not one pd_check per value. " \
+                "of one kind or mixed. Use it for every value in a message, not one pd_check_value per value. " \
                 "results keeps the input order, with each value once. A value that is not valid goes in " \
                 "invalid with the reason, and the others are still checked. When a result has check_status " \
                 "running, call again after its retry_after_seconds. For the reasons behind a verdict, call " \

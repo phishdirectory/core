@@ -33,12 +33,13 @@ module McpTools
 
     tool_name "pd_get_case"
     title "Get a report case"
-    description "Gives one report case: its status, the reported domain or URL, whether it needs manual " \
-                "review, each submission (the report to one abuse contact, with its status), and the last " \
-                "#{EMAIL_LIMIT} emails of the case, newest first. Pass case_id from pd_search_cases, or the " \
-                "case number (case_...) from a report. The emails, and the names and errors of the abuse " \
-                "contacts, are in untrusted_content, with bodies cut at #{BODY_LENGTH} characters. To change the case, " \
-                "call pd_escalate_case, pd_resolve_case or pd_retry_submission."
+    description "Gives one report case with its submissions and emails. Use it to explain a case before you " \
+                "escalate, resolve or retry it. The result has the status, the reported domain or URL, whether " \
+                "it needs manual review, each submission (the report to one abuse contact, with its status), and " \
+                "the last #{EMAIL_LIMIT} emails of the case, newest first. Pass case_id from pd_search_cases, or " \
+                "the case number (case_...) from a report. The emails, and the names and errors of the abuse " \
+                "contacts, are in untrusted_content, with bodies cut at #{BODY_LENGTH} characters. To change the " \
+                "case, call pd_escalate_case, pd_resolve_case or pd_retry_submission."
     input_schema(
       properties: {
         case_id: ReportCaseTool::CASE_ID_INPUT,

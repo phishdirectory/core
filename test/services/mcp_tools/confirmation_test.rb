@@ -103,7 +103,7 @@ class McpTools::ConfirmationWireTest < ActiveSupport::TestCase
   def call(user: @user, input_responses: nil, request_state: nil)
     meta = { "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
              "io.modelcontextprotocol/clientCapabilities" => { elicitation: { form: {} } } }
-    params = { name: "pd_classify", arguments: @arguments, _meta: meta }
+    params = { name: "pd_classify_review", arguments: @arguments, _meta: meta }
     params[:inputResponses] = input_responses if input_responses
     params[:requestState] = request_state if request_state
     server = McpTools::Server.build(user: user, application: nil, scopes: McpTools::Scopes::NAMES)

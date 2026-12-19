@@ -150,10 +150,10 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     assert_response :method_not_allowed
   end
 
-  CHECK_TOOLS = %w[pd_check pd_check_bulk pd_feedback pd_get_verdict pd_whois].freeze
-  REVIEW_TOOLS = %w[pd_classify pd_get_next_review pd_mark_clean pd_skip_review].freeze
+  CHECK_TOOLS = %w[pd_check_value pd_check_values pd_feedback pd_get_verdict pd_get_whois].freeze
+  REVIEW_TOOLS = %w[pd_classify_review pd_get_next_review pd_mark_review_clean pd_skip_review].freeze
   ADMIN_TOOLS = %w[pd_search_cases pd_get_case pd_escalate_case pd_resolve_case pd_retry_submission
-                   pd_list_protections pd_add_protection pd_remove_protection
+                   pd_search_protections pd_add_protection pd_remove_protection
                    pd_search_iok_indicators pd_update_iok_indicator].freeze
 
   def tool_names_by_level(per_account: true)
@@ -197,7 +197,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
 
   # The confirmation round trip of a review tool on the 2026-07-28 protocol,
   # as a client that declares form elicitation makes it.
-  test "pd_classify asks to confirm, and the answer with the sealed state makes the change" do
+  test "pd_classify_review asks to confirm, and the answer with the sealed state makes the change" do
     reviewer = create_test_user(access_level: :trusted)
     Flipper.enable(:mcp_server, reviewer)
     Flipper.enable(McpTools::Scopes::STAFF_FLAG, reviewer)
@@ -207,8 +207,8 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     meta = { "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
              "io.modelcontextprotocol/clientInfo" => { name: "test", version: "1" },
              "io.modelcontextprotocol/clientCapabilities" => { elicitation: { form: {} } } }
-    params = { name: "pd_classify", arguments: { item_id: item.public_id, scam_category: "impersonation" }, _meta: meta }
-    headers = { "MCP-Protocol-Version" => "2026-07-28", "Mcp-Method" => "tools/call", "Mcp-Name" => "pd_classify" }
+    params = { name: "pd_classify_review", arguments: { item_id: item.public_id, scam_category: "impersonation" }, _meta: meta }
+    headers = { "MCP-Protocol-Version" => "2026-07-28", "Mcp-Method" => "tools/call", "Mcp-Name" => "pd_classify_review" }
 
     rpc("tools/call", params, token: token, headers: headers)
 
@@ -227,14 +227,14 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     assert item.classified_by?(reviewer)
   end
 
-  test "pd_classify on an older protocol refuses and names the page" do
+  test "pd_classify_review on an older protocol refuses and names the page" do
     reviewer = create_test_user(access_level: :trusted)
     Flipper.enable(:mcp_server, reviewer)
     Flipper.enable(McpTools::Scopes::STAFF_FLAG, reviewer)
     item = Phish::Domain.create!(domain: "refuse-#{SecureRandom.hex(3)}.com",
                                  verdict: Verdict.create!(classification: "phishing", confidence_score: 0.9))
 
-    rpc("tools/call", { name: "pd_classify", arguments: { item_id: item.public_id, scam_category: "impersonation" } },
+    rpc("tools/call", { name: "pd_classify_review", arguments: { item_id: item.public_id, scam_category: "impersonation" } },
         token: token_for(reviewer, scopes: "check review"))
 
     result = response.parsed_body["result"]
@@ -246,7 +246,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
 
   test "a tool call works and writes one api request with the tool and the intent" do
     assert_difference -> { ApiRequest.count }, 1 do
-      rpc("tools/call", { name: "pd_check", arguments: { value: "example.com", intent: "The person asked if it is safe." } })
+      rpc("tools/call", { name: "pd_check_value", arguments: { value: "example.com", intent: "The person asked if it is safe." } })
     end
 
     assert_response :success
@@ -255,7 +255,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     assert_equal @user, row.user
     assert_equal @application, row.authenticatable
     assert_equal "/mcp", row.request_path
-    assert_equal "pd_check", row.mcp_tool
+    assert_equal "pd_check_value", row.mcp_tool
     assert_equal "The person asked if it is safe.", row.mcp_intent
   end
 
@@ -263,7 +263,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     rpc("tools/list")
     assert_equal "tools/list", ApiRequest.order(:created_at).last.mcp_tool
 
-    rpc("tools/call", { name: "pd_check", arguments: { value: "example.com", intent: "x" * 600 } })
+    rpc("tools/call", { name: "pd_check_value", arguments: { value: "example.com", intent: "x" * 600 } })
     assert_equal 500, ApiRequest.order(:created_at).last.mcp_intent.length
   end
 
@@ -276,13 +276,13 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
 
   test "a nul byte or a lone surrogate in the tool name or the intent still writes the row" do
     assert_difference -> { ApiRequest.count }, 1 do
-      rpc("tools/call", { name: "pd_check\u0000x", arguments: { value: "example.com", intent: "Why\u0000 not" } })
+      rpc("tools/call", { name: "pd_check_value\u0000x", arguments: { value: "example.com", intent: "Why\u0000 not" } })
     end
     row = ApiRequest.order(:created_at).last
-    assert_equal "pd_checkx", row.mcp_tool
+    assert_equal "pd_check_valuex", row.mcp_tool
     assert_equal "Why not", row.mcp_intent
 
-    body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pd_check",' \
+    body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pd_check_value",' \
            '"arguments":{"value":"example.com","intent":"bad \\ud800 text"}}}'
     assert_difference -> { ApiRequest.count }, 1 do
       raw_rpc(body)
@@ -292,7 +292,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
 
   test "a body over the size limit writes a row with no tool and no intent" do
     body = { jsonrpc: "2.0", id: 1, method: "tools/call",
-             params: { name: "pd_check", arguments: { value: "example.com", intent: "x" * McpController::MAX_REQUEST_BYTES } } }.to_json
+             params: { name: "pd_check_value", arguments: { value: "example.com", intent: "x" * McpController::MAX_REQUEST_BYTES } } }.to_json
 
     assert_difference -> { ApiRequest.count }, 1 do
       raw_rpc(body)
@@ -318,7 +318,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
       original.bind_call(self, **arguments)
     end
 
-    rpc("tools/call", { name: "pd_check", arguments: { value: "example.com", intent: "Why." } })
+    rpc("tools/call", { name: "pd_check_value", arguments: { value: "example.com", intent: "Why." } })
 
     assert_response :success
     assert_equal({ value: "example.com" }, received)
@@ -334,7 +334,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
       original.bind_call(self, **arguments)
     end
 
-    rpc("tools/call", { name: "pd_check", arguments: { value: "example.com" } })
+    rpc("tools/call", { name: "pd_check_value", arguments: { value: "example.com" } })
 
     assert_equal @user.pd_id, whodunnit
   ensure
@@ -348,6 +348,6 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     rpc("tools/list", { _meta: meta }, headers: { "MCP-Protocol-Version" => "2026-07-28", "Mcp-Method" => "tools/list" })
 
     assert_response :success
-    assert_includes response.body, "pd_check_bulk"
+    assert_includes response.body, "pd_check_values"
   end
 end

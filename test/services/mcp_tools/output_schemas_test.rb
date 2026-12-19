@@ -122,7 +122,7 @@ class McpTools::OutputSchemasTest < ActiveSupport::TestCase
       assert_valid(McpTools::Whois, domain: "example.com")
     end
 
-    assert_valid(McpTools::Feedback, category: "wrong_result", summary: "Wrong.", tool: "pd_check",
+    assert_valid(McpTools::Feedback, category: "wrong_result", summary: "Wrong.", tool: "pd_check_value",
                                      details: "Details.", blocked: true)
   end
 

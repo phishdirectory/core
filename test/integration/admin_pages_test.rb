@@ -150,7 +150,7 @@ class AdminPagesTest < ActionDispatch::IntegrationTest
     application = Doorkeeper::Application.create!(name: "Claude", redirect_uri: "https://claude.ai/cb",
                                                   confidential: false, dynamic: true, scopes: "check")
     mcp = ApiRequest.create!(authenticatable: application, request_path: "/mcp", request_method: "POST",
-                             response_code: 200, requested_at: Time.current, mcp_tool: "pd_check",
+                             response_code: 200, requested_at: Time.current, mcp_tool: "pd_check_value",
                              mcp_intent: "The person asked if a link is safe.")
     key = create_test_user.user_api_keys.create!(name: "Key")
     ApiRequest.create!(authenticatable: key, request_path: "/api/v1/domain/check", request_method: "GET",
@@ -159,14 +159,14 @@ class AdminPagesTest < ActionDispatch::IntegrationTest
     get admin_api_requests_path(auth_type: "oauth")
     assert_response :success
     assert_select "td", text: /OAuth/
-    assert_select "td", text: /pd_check/
+    assert_select "td", text: /pd_check_value/
     assert_select "code", text: "/api/v1/domain/check", count: 0
 
     get admin_api_request_path(mcp)
     assert_response :success
     assert_select "span", text: "OAuth application"
     assert_includes response.body, "Claude"
-    assert_includes response.body, "pd_check"
+    assert_includes response.body, "pd_check_value"
     assert_includes response.body, "The person asked if a link is safe."
   end
 end
