@@ -26,7 +26,7 @@ module Report
     end
 
     def permanently_failed(error)
-      Report::TeamNotificationMailer.with(submission: submission, error: error.message).web_form_failure.deliver_later
+      Report::TeamNotificationMailer.with(submission: submission, error: error.message).delivery_failure.deliver_later
     end
 
     private

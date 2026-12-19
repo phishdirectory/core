@@ -13,7 +13,7 @@ class Report::TeamNotificationMailerTest < ActionMailer::TestCase
     contact = create_test_abuse_contact(method: :web_form, email: nil, web_form_url: "https://host.example/abuse")
     submission = create_test_submission(@case, contact)
 
-    mail = Report::TeamNotificationMailer.with(submission: submission, error: "form moved").web_form_failure
+    mail = Report::TeamNotificationMailer.with(submission: submission, error: "form moved").delivery_failure
 
     assert_equal [ Report::Identity.team_email ], mail.to
     assert_includes mail.text_part.body.decoded, "https://host.example/abuse"

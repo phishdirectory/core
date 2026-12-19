@@ -1,12 +1,15 @@
-WEB FORM SUBMISSION FAILED
-==========================
+REPORT SUBMISSION FAILED
+========================
 
-An automated web form submission has failed and requires manual intervention.
+An automated report has failed for good and needs a person.
 
 CONTACT DETAILS
 ---------------
 Contact: <%= @contact.name %>
+Sent by: <%= @contact.method.humanize %>
+<% if @contact.web_form_url.present? -%>
 Web Form URL: <%= @contact.web_form_url %>
+<% end -%>
 
 CASE DETAILS
 ------------
@@ -22,10 +25,9 @@ ERROR
 
 ACTION REQUIRED
 ---------------
-1. Visit the web form URL above
-2. Manually submit the phishing report for this domain
-3. Update the submission status in the admin panel
-4. If the form has changed, update the web form handler
+1. Submit the phishing report by hand, at the web form URL above if there is one
+2. Update the submission status in the admin panel
+3. If the vendor changed its form or API, update the handler
 
 <% if @contact.notes.present? -%>
 CONTACT NOTES

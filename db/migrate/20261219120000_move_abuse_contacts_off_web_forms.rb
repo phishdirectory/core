@@ -18,7 +18,7 @@ class MoveAbuseContactsOffWebForms < ActiveRecord::Migration[8.1]
     "Hostinger" => [ "web_form", { method: "email", email: "abuse@hostinger.com" } ],
     "NameSilo" => [ "web_form", { method: "email", email: "abuse@namesilo.com" } ],
     "Porkbun" => [ "web_form", { method: "email", email: "abuse@porkbun.com" } ],
-    "Registrar.eu" => [ "web_form", { method: "email", email: "abuse@registrar.eu" } ],
+    "Registrar.eu" => [ "web_form", { method: "email" } ],
     "Tucows" => [ "web_form", { method: "email", email: "domainabuse@tucows.com" } ],
     "Vercel" => [ "web_form", { method: "email", email: "abuse@vercel.com" } ],
     "is.gd" => [ "web_form", { method: "email", email: "abuse@is.gd" } ],
@@ -41,18 +41,24 @@ class MoveAbuseContactsOffWebForms < ActiveRecord::Migration[8.1]
   def up
     now = Time.current
 
+    # A contact keeps its email when it has one: an admin may have set it.
     CHANGES.each do |name, (from, attrs)|
-      Contact.where(name: name, method: from).update_all(attrs.merge(updated_at: now))
+      scope = Contact.where(name: name, method: from)
+      scope.where(email: [ nil, "" ]).update_all(email: attrs[:email]) if attrs[:email]
+      changed = scope.update_all(attrs.except(:email).merge(updated_at: now))
+      say "#{name}: #{changed} moved to #{attrs[:method]}"
     end
 
     RETIRED.each do |name, notes|
-      Contact.where(name: name, active: true).update_all(active: false, notes: notes, updated_at: now)
+      changed = Contact.where(name: name, active: true).update_all(active: false, notes: notes, updated_at: now)
+      say "#{name}: #{changed} retired"
     end
 
     MINZO.each do |name, notes|
       attrs = { web_form_url: "https://minzo.link/report", updated_at: now }
       attrs[:notes] = notes if notes
-      Contact.where(name: name, web_form_url: "https://snick.link/report").update_all(attrs)
+      changed = Contact.where(name: name, web_form_url: "https://snick.link/report").update_all(attrs)
+      say "#{name}: #{changed} moved to Minzo"
     end
   end
 

@@ -3,8 +3,14 @@
 require "test_helper"
 
 class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
+  include ActionMailer::TestHelper
+
   class CloudflareAccountSubmission < Report::ApiSubmissionService
     private def cloudflare_credentials = { account_id: "acct123" }
+  end
+
+  class CloudflareWithoutAccount < Report::ApiSubmissionService
+    private def cloudflare_credentials = {}
   end
 
   setup do
@@ -43,7 +49,7 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
         body = JSON.parse(req.body)
         body["act"] == "abuse_phishing" && body["email"] == body["email2"] && body["owner_notification"] == "send-anon"
       }
-      .to_return(status: 200, body: { success: true, result: "cf-report-1" }.to_json,
+      .to_return(status: 200, body: { abuse_rand: "cf-report-1", request: { act: "abuse_phishing" }, result: "success" }.to_json,
                  headers: { "Content-Type" => "application/json" })
     submission = submission_for(name: "Cloudflare")
 
@@ -60,6 +66,39 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
 
     error = assert_raises(Report::BaseService::ServiceError) { CloudflareAccountSubmission.new(submission_for(name: "Cloudflare")).deliver }
     assert_match "invalid urls", error.message
+  end
+
+  test "a Cloudflare refusal keeps Cloudflare's reason as the error" do
+    stub_request(:post, %r{api\.cloudflare\.com/client/v4/accounts/.+/abuse-reports/abuse_phishing})
+      .to_return(status: 403, body: { success: false, errors: [ { code: 10000, message: "Authentication error" } ] }.to_json,
+                 headers: { "Content-Type" => "application/json" })
+    submission = submission_for(name: "Cloudflare")
+
+    error = assert_raises(Report::BaseService::ServiceError) { CloudflareAccountSubmission.new(submission).deliver }
+    assert_match "403", error.message
+    assert_match "Authentication error", error.message
+    assert_equal 403, submission.reload.response_status_code
+  end
+
+  test "Cloudflare without an account id fails, so the team hears about it" do
+    assert_raises(Report::BaseService::ServiceError) { CloudflareWithoutAccount.new(submission_for(name: "Cloudflare")).deliver }
+  end
+
+  test "an API report that fails for good alerts the team" do
+    submission = submission_for(name: "Cloudflare")
+
+    assert_enqueued_emails(1) { Report::ApiSubmissionService.new(submission).permanently_failed(StandardError.new("403")) }
+  end
+
+  test "a contact can pin the generic handler over a vendor name" do
+    request = stub_request(:post, "https://netcraft-proxy.example.test/report")
+      .to_return(status: 200, body: { id: "g-1" }.to_json, headers: { "Content-Type" => "application/json" })
+    submission = submission_for(name: "Netcraft mirror", api_endpoint: "https://netcraft-proxy.example.test/report",
+                                web_form_fields: { "handler" => "generic" })
+
+    Report::ApiSubmissionService.new(submission).deliver
+
+    assert_requested request
   end
 
   test "a contact we hold no key for is skipped, not retried" do

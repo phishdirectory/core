@@ -22,12 +22,17 @@ module Report
 
     SPAMHAUS_URL = "https://submit.spamhaus.org/portal/api/v1/"
 
-    # A contact we hold no key for is skipped, like a form with no handler:
-    # retrying cannot make a key appear.
+    # Vendors we report to only once we hold their key. Until then their
+    # contacts are skipped, like a form with no handler. A missing key for
+    # any other handler is a failure, so the team hears about it.
+    OPTIONAL_HANDLERS = %w[spamhaus crdf chainpatrol].freeze
+
     class NotConfigured < ServiceError; end
 
     def deliver
-      handler = abuse_contact.handler_in(HANDLERS) || "generic"
+      # A contact can pin "generic" in web_form_fields to keep its own
+      # api_endpoint when its name also matches a vendor handler.
+      handler = abuse_contact.handler_in(HANDLERS.merge("generic" => [])) || "generic"
       log_info("Submitting #{handler} report to #{abuse_contact.name}")
 
       reference = with_error_handling { send("submit_#{handler}") }
@@ -35,8 +40,14 @@ module Report
 
       :sent
     rescue NotConfigured => e
+      raise unless OPTIONAL_HANDLERS.include?(handler)
+
       log_info("Skipping #{abuse_contact.name}: #{e.message}")
       :skipped
+    end
+
+    def permanently_failed(error)
+      Report::TeamNotificationMailer.with(submission: submission, error: error.message).delivery_failure.deliver_later
     end
 
     # The statuses CleanDNS reports for a submission, or nil when there is
@@ -67,7 +78,22 @@ module Report
       response.body
     rescue Faraday::Error => e
       submission.record_response!(status_code: e.response_status, body: e.response_body) if e.response
-      raise
+      # A refusal says why in its body: keep that as the error, so the team
+      # reads "token lacks permission" and not only "403".
+      raise unless e.is_a?(Faraday::ClientError) && !e.is_a?(Faraday::TooManyRequestsError)
+
+      raise ServiceError, "#{abuse_contact.name} refused the report (#{e.response_status}): #{vendor_errors(e.response_body)}"
+    end
+
+    # The error text vendors put in a JSON body: Cloudflare's errors[].message,
+    # or a message or error field.
+    def vendor_errors(body)
+      return body.to_s.truncate(300) unless body.is_a?(Hash)
+
+      messages = Array(body["errors"] || body["details"]).map { |error| error.is_a?(Hash) ? error["message"] : error }
+      messages << body["message"] if messages.empty?
+      messages << body["error"] if messages.compact_blank.empty?
+      messages.compact_blank.join(", ").presence || "no reason given"
     end
 
     # Accepts trusted reporter reports in its X-ARF dialect and forwards them
@@ -110,9 +136,10 @@ module Report
         owner_notification: "send-anon"
       })
 
-      raise ServiceError, "Cloudflare rejected report: #{cloudflare_errors(response)}" if response.is_a?(Hash) && response["success"] == false
+      raise ServiceError, "Cloudflare rejected report: #{vendor_errors(response)}" if response.is_a?(Hash) && response["success"] == false
 
-      cloudflare_report_id(response)
+      # The report id is abuse_rand; result only says "success".
+      response["abuse_rand"].presence if response.is_a?(Hash)
     end
 
     # The contact's own key wins over the account token in credentials, which
@@ -126,17 +153,6 @@ module Report
 
     def cloudflare_credentials
       Rails.application.credentials.cloudflare || {}
-    end
-
-    def cloudflare_report_id(response)
-      return unless response.is_a?(Hash)
-
-      result = response["result"]
-      result.is_a?(Hash) ? result.values_at("id", "report_id", "abuse_rand").compact_blank.first : result.presence
-    end
-
-    def cloudflare_errors(response)
-      Array(response["errors"]).map { |error| error.is_a?(Hash) ? error["message"] : error }.compact.join(", ").presence || "unknown error"
     end
 
     # https://developers.google.com/safe-browsing/v4/submission-api

@@ -29,7 +29,7 @@ module Seeds
       { name: "Porkbun", contact_type: :registrar, method: :email, email: "abuse@porkbun.com", web_form_url: "https://porkbun.com/abuse", priority: 10, hostname_patterns: [ "porkbun.com" ] },
       { name: "REG.RU", contact_type: :registrar, method: :email, email: "abuse@reg.ru", priority: 10, notes: "Due to Russian laws, also contact incident@cert.gov.ru who will instruct reg.ru to suspend the domain." },
       { name: "RU-CENTER", contact_type: :registrar, method: :email, email: "tld-abuse@nic.ru", priority: 10 },
-      { name: "Registrar.eu", contact_type: :registrar, method: :email, email: "abuse@registrar.eu", web_form_url: "https://abuse.registrar.eu/", priority: 10 },
+      { name: "Registrar.eu", contact_type: :registrar, method: :email, email: "support@openprovider.zendesk.com", web_form_url: "https://abuse.registrar.eu/", priority: 10 },
       { name: "Regtons", contact_type: :registrar, method: :email, email: "abuse@regtons.com", priority: 10 },
       { name: "Rumahweb Indonesia", contact_type: :registrar, method: :email, email: "abuse@rumahweb.co.id", priority: 10 },
       { name: "Sav.com, LLC", contact_type: :registrar, method: :web_form, email: "abuse-contact@sav.com", web_form_url: "https://abuse.sav.com/", priority: 10, notes: "The email will not work, use the form." },
