@@ -187,16 +187,76 @@ class DiscordReportIntakeJobTest < ActiveJob::TestCase
     assert_not Phish::Domain.exists?(domain: "evil-3.example")
   end
 
-  test "a post closed to the bot is ignored and other errors only skip the post" do
-    stub_threads(thread(post_id(1)), thread(post_id(2)), thread(post_id(3)))
-    stub_request(:get, "#{API}/channels/#{post_id(1)}/messages/#{post_id(1)}").to_return(status: 403, body: "{}")
-    stub_request(:get, "#{API}/channels/#{post_id(2)}/messages/#{post_id(2)}").to_return(status: 500, body: "{}")
-    stub_message(post_id(3), "evil.example")
+  test "a server error only skips the post" do
+    stub_threads(thread(post_id(1)), thread(post_id(2)))
+    stub_request(:get, "#{API}/channels/#{post_id(1)}/messages/#{post_id(1)}").to_return(status: 500, body: "{}")
+    stub_message(post_id(2), "evil.example")
     stub_replies
 
     run_intake
 
-    assert_equal({ post_id(1) => "ignored", post_id(3) => "checking" }, Report::Intake.pluck(:external_id, :status).to_h)
+    assert_equal({ post_id(2) => "checking" }, Report::Intake.pluck(:external_id, :status).to_h)
+  end
+
+  test "a missing permission or a wrong token stops reading posts and records nothing" do
+    [ 401, 403 ].each do |status|
+      WebMock.reset!
+      stub_threads(thread(post_id(1)), thread(post_id(2)))
+      stub_request(:get, "#{API}/channels/#{post_id(1)}/messages/#{post_id(1)}").to_return(status: status, body: "{}")
+      second = stub_message(post_id(2), "evil.example")
+      stub_replies
+
+      run_intake
+
+      assert_not_requested second
+      assert_equal 0, Report::Intake.count, "HTTP #{status} must not record a post"
+    end
+  end
+
+  test "old posts and posts over an author's limit do not use the run's slots" do
+    old = (1..10).map { |i| thread(post_id(i, at: 30.hours.ago)) }
+    busy = (1..10).map { |i| thread(post_id(100 + i)).merge("owner_id" => "busy") }
+    3.times { |i| Report::Intake.create!(source: "discord", external_id: "busy-#{i}", author_id: "busy", status: "answered", replied_at: Time.current) }
+    fresh = thread(post_id(500)).merge("owner_id" => "someone")
+    stub_threads(*old, *busy, fresh)
+    message = stub_message(fresh["id"], "evil.example", author_id: "someone")
+    stub_replies
+
+    run_intake
+
+    assert_requested message, times: 1
+    assert_equal "checking", Report::Intake.find_by(external_id: fresh["id"]).status
+    assert_equal 20, Report::Intake.where(status: "ignored").count
+    assert_equal 13, Report::Intake.where(author_id: "busy").count
+  end
+
+  test "a reply the bot may not send is tried again, and a wrong token stops the replies" do
+    forbidden = Report::Intake.create!(source: "discord", external_id: post_id(1), status: "empty", created_at: 2.minutes.ago)
+    stub_threads
+    stub_request(:post, "#{API}/channels/#{forbidden.external_id}/messages").to_return(status: 403, body: "{}")
+
+    run_intake
+
+    assert_nil forbidden.reload.replied_at
+    assert_not_nil forbidden.reply_attempted_at
+
+    WebMock.reset!
+    stub_threads
+    stub_request(:post, "#{API}/channels/#{forbidden.external_id}/messages").to_return(status: 401, body: "{}")
+
+    run_intake
+
+    assert_nil forbidden.reload.replied_at
+  end
+
+  test "a reply whose answer timed out is not sent again" do
+    intake = Report::Intake.create!(source: "discord", external_id: post_id(1), status: "empty")
+    stub_threads
+    stub_request(:post, "#{API}/channels/#{intake.external_id}/messages").to_raise(Net::ReadTimeout)
+
+    run_intake
+
+    assert_not_nil intake.reload.replied_at
   end
 
   test "a rate limit while taking posts still sends the replies that are owed" do

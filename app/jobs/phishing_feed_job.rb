@@ -46,6 +46,8 @@ class PhishingFeedJob < ApplicationJob
   MAX_VALUE_LENGTH = 300
   # Discord accepts a nonce of at most 25 characters.
   NONCE_LENGTH = 25
+  # Answers that mean this message itself is bad (Invalid Form Body).
+  REFUSED_MESSAGE_STATUSES = [ 400, 422 ].freeze
 
   # Discord errors are handled below. A retry of the whole job could post a
   # message again that Discord already took.
@@ -120,12 +122,20 @@ class PhishingFeedJob < ApplicationJob
   rescue DiscordBot::RateLimited => e
     Rails.logger.warn("[PhishingFeed] #{e.message}, retry after #{e.retry_after}s. The next run continues.")
   rescue DiscordBot::Error => e
-    if e.status.to_i.between?(400, 499)
+    if e.maybe_sent?
+      # Discord may have created the message. The next run comes after the
+      # nonce stops working, so sending it again could publish it twice to
+      # every following server. Losing one message is the smaller harm.
+      Rails.logger.error("[PhishingFeed] #{e.message}. The message may be posted, its verdicts are not sent again.")
+      mark_posted(batch)
+    elsif e.status.in?(REFUSED_MESSAGE_STATUSES)
       # Discord will refuse this message again. Mark it posted, or it blocks
       # the feed until its verdicts leave the window.
       Rails.logger.error("[PhishingFeed] Discord refused a feed message, its verdicts are skipped: #{e.message}")
       mark_posted(batch)
     else
+      # A wrong token, a missing permission, a wrong channel id or a server
+      # error. Nothing is marked, so the verdicts go out once it is fixed.
       Rails.logger.error("[PhishingFeed] #{e.message}. The next run tries again.")
     end
   end

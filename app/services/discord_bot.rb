@@ -12,10 +12,20 @@ class DiscordBot
   class Error < StandardError
     attr_reader :status
 
-    def initialize(message, status: nil)
+    def initialize(message, status: nil, maybe_sent: false)
       super(message)
       @status = status
+      @maybe_sent = maybe_sent
     end
+
+    # True when Discord may have done what we asked although we got no
+    # usable answer: the answer timed out, or it was not JSON. Sending the
+    # same message again could then post it twice.
+    def maybe_sent? = @maybe_sent
+
+    # The bot's token or its permissions are wrong. Every other call fails
+    # the same way until somebody fixes the setup, so nothing is given up.
+    def setup_problem? = status.in?([ 401, 403 ])
   end
 
   class NotFound < Error; end
@@ -46,7 +56,7 @@ class DiscordBot
       # (an HTML error page from a proxy) is not an answer we can use.
       return response.body if response.body.is_a?(Hash) || response.body.is_a?(Array)
 
-      raise Error.new("Discord answered #{method.upcase} #{path} without JSON", status: response.status)
+      raise Error.new("Discord answered #{method.upcase} #{path} without JSON", status: response.status, maybe_sent: true)
     end
 
     case response.status
@@ -57,6 +67,9 @@ class DiscordBot
     when 404 then raise NotFound.new("Discord found nothing at #{path}", status: 404)
     else raise Error.new("Discord answered #{method.upcase} #{path} with HTTP #{response.status}", status: response.status)
     end
+  rescue Faraday::TimeoutError => e
+    # The request went out. Discord may have acted on it.
+    raise Error.new("Discord did not answer in time: #{e.message}", maybe_sent: true)
   rescue Faraday::Error => e
     raise Error, "Could not reach Discord: #{e.message}"
   end
@@ -64,6 +77,8 @@ class DiscordBot
   def connection
     @connection ||= Faraday.new do |conn|
       HttpClient.configure(conn, timeout: READ_TIMEOUT, open_timeout: OPEN_TIMEOUT, accept: "application/json")
+      # Discord asks bots to send this User-Agent and may refuse others.
+      conn.headers["User-Agent"] = "DiscordBot (https://phish.directory, #{PhishDirectory::VERSION})"
       conn.headers["Authorization"] = "Bot #{@token}"
       conn.request :json
       conn.response :json, content_type: /\bjson\b/

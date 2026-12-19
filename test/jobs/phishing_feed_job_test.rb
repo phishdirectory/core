@@ -182,6 +182,37 @@ class PhishingFeedJobTest < ActiveJob::TestCase
     assert_equal 1, PhishingFeedJob.pending_verdicts.count
   end
 
+  test "a wrong token, a missing permission or a wrong channel marks nothing" do
+    [ 401, 403, 404 ].each do |status|
+      verdict = phishing_domain("setup-#{status}-#{SecureRandom.hex(3)}.com").verdict
+      @posted_bodies = nil
+      WebMock.reset!
+      stub_discord(status)
+
+      run_feed
+
+      assert_nil verdict.reload.feed_posted_at, "HTTP #{status} must not mark the verdict posted"
+      verdict.update_columns(feed_posted_at: Time.current)
+    end
+  end
+
+  test "an answer that timed out marks the verdicts, so they are not published twice" do
+    verdict = phishing_domain("read-timeout-#{SecureRandom.hex(3)}.com").verdict
+    stub_request(:post, MESSAGES_URL).to_raise(Net::ReadTimeout)
+
+    assert_nothing_raised { run_feed }
+    assert_not_nil verdict.reload.feed_posted_at
+  end
+
+  test "sends the User-Agent Discord asks bots for" do
+    phishing_domain("agent-#{SecureRandom.hex(3)}.com")
+    stub_discord
+
+    run_feed
+
+    assert_requested :post, MESSAGES_URL, headers: { "User-Agent" => %r{\ADiscordBot \(https://phish\.directory, } }
+  end
+
   test "a failed crosspost is logged and the message is not sent again" do
     verdict = phishing_domain("no-publish-#{SecureRandom.hex(3)}.com").verdict
     request = stub_discord

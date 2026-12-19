@@ -101,11 +101,34 @@ class DiscordReportIntakeJob < ApplicationJob
     threads = threads.select { |thread| thread["parent_id"].to_s == @settings[:report_channel_id].to_s }
 
     known = Report::Intake.where(source: SOURCE, external_id: threads.map { |thread| thread["id"].to_s }).pluck(:external_id)
-    threads
+    fresh, old = threads
       .reject { |thread| known.include?(thread["id"].to_s) }
       .sort_by { |thread| thread["id"].to_i }
-      .first(POSTS_PER_RUN)
-      .each { |thread| take_post(thread) }
+      .partition { |thread| self.class.snowflake_time(thread["id"]) >= MAX_POST_AGE.ago }
+
+    # Old posts and posts over an author's limit cost no Discord call, so
+    # they do not use the run's slots. A backlog or one busy author cannot
+    # hold up the posts of everybody else.
+    old.each { |thread| ignore_post(thread, "it is older than #{MAX_POST_AGE.inspect}") }
+
+    taken = 0
+    fresh.each do |thread|
+      break if taken >= POSTS_PER_RUN
+
+      if author_over_limit?(thread["owner_id"])
+        ignore_post(thread, "author #{thread["owner_id"]} sent more than #{POSTS_PER_AUTHOR_PER_HOUR} posts in an hour")
+        next
+      end
+
+      take_post(thread)
+      taken += 1
+    end
+  end
+
+  def ignore_post(thread, reason)
+    Rails.logger.info("[DiscordReportIntake] Ignoring post #{thread["id"]}: #{reason}")
+    owner = thread["owner_id"].presence
+    record(thread, owner && { "author" => { "id" => owner.to_s } }, status: "ignored")
   end
 
   # The first message of a forum post has the id of the post's thread.
@@ -141,11 +164,12 @@ class DiscordReportIntakeJob < ApplicationJob
   rescue DiscordBot::RateLimited
     raise
   rescue DiscordBot::Error => e
-    if e.status == 403
-      record(thread, nil, status: "ignored")
-    else
-      Rails.logger.error("[DiscordReportIntake] Could not read post #{thread_id}, the next run tries again: #{e.message}")
-    end
+    # A wrong token or a missing permission fails every post the same way.
+    # Stop and record nothing, so the posts are read once it is fixed. A post
+    # that stays unreadable is ignored when it is older than MAX_POST_AGE.
+    raise if e.setup_problem?
+
+    Rails.logger.error("[DiscordReportIntake] Could not read post #{thread_id}, the next run tries again: #{e.message}")
   end
 
   def author_over_limit?(author_id)
@@ -212,9 +236,19 @@ class DiscordReportIntakeJob < ApplicationJob
   rescue DiscordBot::RateLimited
     raise
   rescue DiscordBot::Error => e
-    if e.status.to_i.between?(400, 499)
-      # Discord will refuse this reply again (the post is gone, closed to us
-      # or the request is bad), so it is not tried again.
+    # A wrong token stops the run: every reply would fail the same way.
+    raise if e.status == 401
+
+    if e.status == 403 && intake.created_at > MAX_POST_AGE.ago
+      # A missing permission, or a post closed to the bot. The reply is
+      # tried again behind the others, so it goes out once the permission is
+      # fixed. After MAX_POST_AGE it is given up.
+      Rails.logger.error("[DiscordReportIntake] Could not reply in thread #{intake.external_id}, the next run tries again: #{e.message}")
+      intake.update!(reply_attempted_at: Time.current)
+    elsif e.maybe_sent? || e.status.to_i.between?(400, 499)
+      # Discord may have posted the reply (no usable answer), or it will
+      # refuse it again (the post is gone, closed to us or the request is
+      # bad). Either way it is not sent again.
       Rails.logger.error("[DiscordReportIntake] Could not reply in thread #{intake.external_id}, giving up: #{e.message}")
       intake.update!(replied_at: Time.current)
     else
