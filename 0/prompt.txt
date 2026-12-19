@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bft4fxw08</task-id>
+<tool-use-id>e4ae2eb7-eb53-45ca-931f-b2b0aa4c4578:inner</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b/tasks/bft4fxw08.output</output-file>
+<status>completed</status>
+<summary>Background command " cd /Users/jsp/dev/infra/.worktrees/feature-phishdirectory-vm &amp;&amp; deploy --skip-checks .#arthur" completed (exit code 0)</summary>
+</task-notification>
