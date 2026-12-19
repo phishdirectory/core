@@ -60,4 +60,33 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
     McpTools::Scopes::NAMES.each { |name| assert_includes table, name }
     assert_includes response.body, "Only an MCP client can get these scopes"
   end
+
+  test "the mcp page says how to connect, lists the tools, and says what is logged and how to revoke" do
+    get docs_page_path(page: "mcp")
+
+    assert_response :success
+    assert_select "h1", text: "MCP server"
+    assert_includes response.body, "https://phish.directory/mcp"
+    assert_includes css_select("#logging").text, "50 reports a day"
+    assert_includes response.body, "claude mcp add --transport http"
+    assert_includes response.body, "custom connector"
+
+    tools = css_select("#mcp-tools").text
+    McpTools.all.select { |tool| McpTools::Scopes::BY_NAME.fetch(tool.required_scope).phase == 1 }.each do |tool|
+      assert_includes tools, tool.name_value
+    end
+
+    McpTools::Scopes::NAMES.each { |name| assert_includes css_select("#scopes").text, name }
+    assert_select "a[href=?]", "#{docs_page_path(page: 'oauth')}#mcp-scopes"
+    assert_includes css_select("#logging").text, "intent"
+    assert_includes css_select("#logging").text, "pd_feedback"
+    assert_select "#revoke a[href=?]", oauth_authorized_applications_path
+    assert_includes response.body, "check-suspicious-message"
+  end
+
+  test "the oauth page links to the mcp page" do
+    get docs_page_path(page: "oauth")
+
+    assert_select "a[href=?]", docs_page_path(page: "mcp")
+  end
 end

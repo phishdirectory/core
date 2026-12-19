@@ -115,6 +115,8 @@ module NavigationHelper
       { title: "Monitoring", key: "monitoring", items: [
         nav_item("API requests", admin_api_requests_path, :api_requests, "api requests logs debug",
                  controller: "admin/api_requests"),
+        nav_item("MCP feedback", admin_mcp_feedbacks_path, :inbox, "mcp feedback agent reports tools claude",
+                 controller: "admin/mcp_feedbacks"),
         nav_item("Webhook deliveries", admin_webhook_deliveries_path, :webhooks, "webhooks deliveries retry",
                  controller: "admin/webhook_deliveries"),
         nav_item("SAML sign-ins", admin_saml_authentications_path, :sessions, "saml sso authentications sign-ins logins",

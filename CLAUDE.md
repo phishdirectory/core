@@ -184,6 +184,57 @@ Service keys flagged `trusted_source` push their own verdicts in, skipping
 - `POST /api/v1/source/emails`
 - `POST /api/v1/source/phone_numbers`
 
+## MCP Server
+
+`POST /mcp` (`McpController`) is a Model Context Protocol server over Streamable HTTP, stateless,
+with JSON responses. Clients sign in with OAuth (Doorkeeper): they register themselves at
+`/oauth/register` or use a client ID metadata document, and get `dynamic: true` applications. The
+spec is `docs/designs/mcp-server.md`, and the public page is `/docs/mcp`.
+
+Layout (`app/services/mcp_tools/`):
+- `McpTools.all`: every tool class. `McpTools.for(user)`: the tools in `tools/list` for the person.
+- `Server.build`: one server per request, with the tools, prompts and skills of the person, and
+  the server instructions (2,048 characters or fewer).
+- `BaseTool`: name, description, input and output schema, `requires_scope`, `min_level`. It adds
+  the optional `intent` argument and turns `ToolError` and record errors into tool errors.
+- `Scopes`: the five MCP scopes, their consent labels, minimum levels and phases.
+- `Schemas`: the shared output schemas.
+- `Skills` and `Prompts`: each `app/mcp_skills/<task>/SKILL.md` is a skill (Skills extension) and
+  a prompt with the same text. Front matter: `name`, `description`, `min_level`, optional
+  `phase: 2`. A code span in a SKILL.md is a tool name only.
+- `Feedback` (`pd_feedback`): agents report tool problems to `McpFeedback`. Admins read them,
+  grouped by fingerprint, at `/admin/mcp_feedbacks`.
+
+| Scope | Tools | Minimum level | Phase |
+| --- | --- | --- | --- |
+| `check` (always granted) | `pd_check`, `pd_check_bulk`, `pd_get_verdict`, `pd_whois`, `pd_feedback` | `user` | 1 |
+| `review` | review queue tools | `trusted` | 2 |
+| `cases` | report case tools | `admin` | 2 |
+| `protections` | protection tools | `admin` | 2 |
+| `iok` | IOK indicator tools | `admin` | 2 |
+
+A tool runs when the token holds its scope and the account level is at or above its minimum.
+`tools/list` depends on the level and the phase flag, not on the token's scopes.
+
+Flipper flags:
+- `mcp_server`: gates `/mcp` for the person. Off gives `403`. The OAuth pages work without it.
+- `mcp_staff_tools`: gates phase 2: the staff tools, their scopes on the consent page and their
+  skills.
+
+Each `/mcp` request with a known user writes one `ApiRequest` row with `mcp_tool` and
+`mcp_intent`. Rack::Attack limits `/mcp` per token (`mcp/burst`, `mcp/minute`, `mcp/hour`).
+
+To add a tool:
+1. Write the test first in `test/services/mcp_tools/<tool>_test.rb`.
+2. Add `app/services/mcp_tools/<tool>.rb`, a `BaseTool` subclass: `tool_name "pd_..."`, `title`,
+   a description that says what it does, when to use it, its sibling tool and its limits, then
+   `input_schema`, `output_schema`, `annotations`, `requires_scope` and `min_level`. Define
+   `perform(**arguments)`, which returns a Hash and raises `ToolError` with the next useful call.
+3. Add the class to `McpTools.all`.
+4. Add the tool to `test/services/mcp_tools/output_schemas_test.rb` (sparse and full data) and
+   fix the tool counts in `mcp_endpoint_test.rb` and `server_test.rb`.
+5. Add it to the tools table on `app/views/docs/mcp.html.erb`, and to a skill if a task uses it.
+
 ## Configuration
 
 ### Required Credentials (`bin/rails credentials:edit`)

@@ -49,6 +49,7 @@ class User < ApplicationRecord
   has_many :user_api_keys, dependent: :destroy
   has_many :scam_classifications, class_name: "Scam::Classification", dependent: :destroy
   has_many :service_roles, class_name: "UserServiceRole", dependent: :destroy
+  has_many :mcp_feedbacks, dependent: :destroy
   has_one_attached :profile_photo
 
   enum :access_level, AccessLevel::NAMES.index_by(&:itself), scopes: false, default: :user

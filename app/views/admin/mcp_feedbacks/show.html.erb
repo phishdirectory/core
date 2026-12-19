@@ -1,0 +1,105 @@
+<% content_for :title, "MCP feedback #{@feedback.public_id}" %>
+<%# Agent text (summary, details, intent) is plain text: ERB escapes it, and nothing here renders Markdown or HTML. %>
+
+<header class="px-7 py-6 border-b border-line flex items-center justify-between bg-paper sticky top-0 z-40">
+  <div class="min-w-0">
+    <%= link_to "Back to MCP feedback", admin_mcp_feedbacks_path, class: "text-xs text-secondary hover:text-ink" %>
+    <h1 class="text-2xl font-medium tracking-tight mt-1 break-words"><%= @feedback.summary %></h1>
+    <p class="text-sm text-secondary mt-0.5 font-mono">
+      <%= @feedback.public_id %> &middot; group <%= @feedback.fingerprint %>
+    </p>
+  </div>
+  <div class="flex items-center gap-3 shrink-0">
+    <% if @feedback.resolved? %>
+      <%= render "shared/badge", label: "Resolved", tone: :success %>
+    <% else %>
+      <%= render "shared/badge", label: "Open", tone: :neutral %>
+      <%= button_to "Mark group resolved", resolve_admin_mcp_feedbacks_path,
+            params: { fingerprint: @feedback.fingerprint }, method: :post, class: "btn btn-solid cursor-pointer" %>
+    <% end %>
+  </div>
+</header>
+
+<div class="p-7 space-y-6">
+  <div class="panel p-4">
+    <dl class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+      <div>
+        <dt class="label-mono mb-1">Category</dt>
+        <dd><%= @feedback.category.humanize %></dd>
+      </div>
+      <div>
+        <dt class="label-mono mb-1">Tool</dt>
+        <dd class="font-mono"><%= @feedback.tool || "whole server" %></dd>
+      </div>
+      <div>
+        <dt class="label-mono mb-1">Blocked the agent</dt>
+        <dd><%= @feedback.blocked ? "Yes" : "No" %></dd>
+      </div>
+      <div>
+        <dt class="label-mono mb-1">Sent</dt>
+        <dd><%= @feedback.created_at.strftime("%b %d, %Y %H:%M UTC") %></dd>
+      </div>
+      <div>
+        <dt class="label-mono mb-1">Person</dt>
+        <dd><%= link_to @feedback.user.email, admin_user_path(@feedback.user), class: "link" %></dd>
+      </div>
+      <div>
+        <dt class="label-mono mb-1">Client</dt>
+        <dd><%= @feedback.oauth_application&.name || "deleted client" %></dd>
+      </div>
+      <% if @feedback.resolved? %>
+        <div>
+          <dt class="label-mono mb-1">Resolved</dt>
+          <dd>
+            <%= @feedback.resolved_at.strftime("%b %d, %Y") %>
+            <% if @feedback.resolved_by %>by <%= @feedback.resolved_by.email %><% end %>
+          </dd>
+        </div>
+      <% end %>
+    </dl>
+  </div>
+
+  <div class="panel p-4">
+    <h2 class="label-mono mb-2">Details</h2>
+    <% if @feedback.details.present? %>
+      <p class="text-sm whitespace-pre-line break-words"><%= @feedback.details %></p>
+    <% else %>
+      <p class="text-sm text-secondary">The agent sent no details.</p>
+    <% end %>
+  </div>
+
+  <div class="panel p-4">
+    <h2 class="label-mono mb-2">Intent</h2>
+    <% if @feedback.intent.present? %>
+      <p class="text-sm whitespace-pre-line break-words"><%= @feedback.intent %></p>
+    <% else %>
+      <p class="text-sm text-secondary">The agent sent no intent.</p>
+    <% end %>
+  </div>
+
+  <% if @group.any? %>
+    <div class="panel overflow-hidden">
+      <div class="px-4 py-3 border-b border-line-solid bg-nav">
+        <h2 class="text-sm font-medium">Other open reports in this group</h2>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Summary</th>
+            <th>Person</th>
+            <th>Sent</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @group.each do |report| %>
+            <tr>
+              <td class="break-words"><%= link_to report.summary, admin_mcp_feedback_path(report), class: "link" %></td>
+              <td><%= report.user.email %></td>
+              <td class="text-secondary"><%= time_ago_in_words(report.created_at) %> ago</td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>

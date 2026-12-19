@@ -77,6 +77,8 @@ class McpTools::OutputSchemasTest < ActiveSupport::TestCase
     Phish::DomainExpiryService.stub(:new, Struct.new(:answer) { def lookup(_domain) = answer }.new(sparse)) do
       assert_valid(McpTools::Whois, domain: "example.com")
     end
+
+    assert_valid(McpTools::Feedback, category: "other", summary: "Short.")
   end
 
   test "full data: checked records of every kind with all their fields" do
@@ -115,5 +117,8 @@ class McpTools::OutputSchemasTest < ActiveSupport::TestCase
     Phish::DomainExpiryService.stub(:new, Struct.new(:answer) { def lookup(_domain) = answer }.new(FULL_WHOIS)) do
       assert_valid(McpTools::Whois, domain: "example.com")
     end
+
+    assert_valid(McpTools::Feedback, category: "wrong_result", summary: "Wrong.", tool: "pd_check",
+                                     details: "Details.", blocked: true)
   end
 end

@@ -135,7 +135,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     assert_response :method_not_allowed
   end
 
-  test "tools/list gives four names for a user, a trusted reviewer and an admin" do
+  test "tools/list gives five names for a user, a trusted reviewer and an admin" do
     %i[user trusted admin].each do |level|
       user = create_test_user(access_level: level)
       Flipper.enable(:mcp_server, user)
@@ -143,7 +143,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
       rpc("tools/list", token: token_for(user, scopes: MCP_SCOPES))
 
       assert_response :success
-      assert_equal %w[pd_check pd_check_bulk pd_get_verdict pd_whois], tool_names, level
+      assert_equal %w[pd_check pd_check_bulk pd_feedback pd_get_verdict pd_whois], tool_names, level
     end
   end
 

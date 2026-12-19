@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -326,6 +326,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
     t.string "viewer_type"
     t.index ["subject_type", "subject_id"], name: "index_lockbox_audits_on_subject_type_and_subject_id"
     t.index ["viewer_type", "viewer_id"], name: "index_lockbox_audits_on_viewer_type_and_viewer_id"
+  end
+
+  create_table "mcp_feedbacks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "oauth_application_id"
+    t.string "category", null: false
+    t.string "tool"
+    t.string "summary", null: false
+    t.text "details"
+    t.boolean "blocked", default: false, null: false
+    t.text "intent"
+    t.string "fingerprint", limit: 8, null: false
+    t.datetime "resolved_at"
+    t.uuid "resolved_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_mcp_feedbacks_on_created_at"
+    t.index ["fingerprint", "resolved_at"], name: "index_mcp_feedbacks_on_fingerprint_and_resolved_at"
+    t.index ["oauth_application_id"], name: "index_mcp_feedbacks_on_oauth_application_id"
+    t.index ["resolved_by_id"], name: "index_mcp_feedbacks_on_resolved_by_id"
+    t.index ["user_id"], name: "index_mcp_feedbacks_on_user_id"
   end
 
   create_table "oauth_access_grants", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1043,6 +1064,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "api_requests", "users", on_delete: :nullify
+  add_foreign_key "mcp_feedbacks", "oauth_applications", on_delete: :nullify
+  add_foreign_key "mcp_feedbacks", "users", column: "resolved_by_id", on_delete: :nullify
+  add_foreign_key "mcp_feedbacks", "users", on_delete: :cascade
   add_foreign_key "oauth_access_grants", "oauth_applications", column: "application_id"
   add_foreign_key "oauth_access_grants", "users", column: "resource_owner_id"
   add_foreign_key "oauth_access_tokens", "oauth_applications", column: "application_id"
