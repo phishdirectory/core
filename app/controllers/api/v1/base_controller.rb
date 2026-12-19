@@ -11,6 +11,8 @@ module Api
 
       before_action :authenticate_request!
       before_action :require_user_agent!
+      # PaperTrail records this person as the author of a change made in the request.
+      before_action :set_paper_trail_whodunnit
       # After the before_actions, so a request they refuse writes no row.
       include ApiRequestLogging
 
@@ -34,6 +36,10 @@ module Api
           @current_service_key = credential
           @current_service = credential.service
         end
+      end
+
+      def user_for_paper_trail
+        current_user&.pd_id
       end
 
       def require_user_agent!

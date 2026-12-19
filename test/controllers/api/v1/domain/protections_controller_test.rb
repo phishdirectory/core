@@ -35,6 +35,13 @@ class Api::V1::Domain::ProtectionsControllerTest < ActionDispatch::IntegrationTe
     assert @protection.reload.discarded?
   end
 
+  test "a removal through the api records who did it" do
+    delete api_v1_domain_protection_path(@protection.public_id), headers: api_headers(api_key: @key)
+
+    assert_equal "update", @protection.versions.last.event
+    assert_equal @admin.pd_id, @protection.versions.last.whodunnit
+  end
+
   test "answers not found for an unknown public id" do
     get api_v1_domain_protection_path("prt_unknown"), headers: api_headers(api_key: @key)
 
