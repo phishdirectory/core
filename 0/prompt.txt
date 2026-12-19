@@ -1,0 +1,94 @@
+<pasted_content id="acd8">
+remus …/core  fix/retry-vendor-errors 󰏗!1 mise unhealthy  v3.4.13
+❯ scripts/deploy arthur -r 6eaecc8
+zsh: no such file or directory: scripts/deploy
+
+remus …/core  fix/retry-vendor-errors 󰏗!1 mise unhealthy  v3.4.13
+❯ cd infra
+
+remus …/infra  main 󰏗!8?14⇕⇡3⇣6
+❯ scripts/deploy arthur -r 6eaecc8
+Deploying arthur (switch) from github:jaspermayone/infra/6eaecc8b18224c3ed2f0bd5816d6de586fc66942
+scripts/deploy: line 107: nixos-rebuild: command not found
+
+remus …/infra  main 󰏗!8?14⇕⇡3⇣6
+❯ deploy 'github:jaspermayone/infra/6eaecc8b18224c3ed2f0bd5816d6de586fc66942#arthur'
+🚀 ℹ️ [deploy] [INFO] Running checks for flake in github:jaspermayone/infra/6eaecc8b18224c3ed2f0bd5816d6de586fc66942
+error:
+       … while fetching the input 'github:jaspermayone/infra/6eaecc8b18224c3ed2f0bd5816d6de586fc66942'
+
+       error: Failed to open archive (Source threw exception: error: unable to download 'https://github.com/jaspermayone/infra/archive/6eaecc8b18224c3ed2f0bd5816d6de586fc66942.tar.gz': HTTP error 404
+
+              response body:
+
+              Not Found)
+🚀 ❌ [deploy] [ERROR] Failed to check deployment: Nix checking command resulted in a bad exit code: Some(1)
+
+remus …/infra  main 󰏗!8?14⇕⇡3⇣6
+❯ cd /private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/7f50328f-66e8-4a02-a3cb-da6392492703/scratchpad/infra-jobs && deploy .#arthur
+🚀 ℹ️ [deploy] [INFO] Running checks for flake in .
+evaluation warning: 'system' has been renamed to/replaced by 'stdenv.hostPlatform.system'
+cannot build on 'ssh-ng://root@nix-docker-builder': error: failed to start SSH connection to 'nix-docker-builder'
+Failed to find a machine for remote build!
+derivation: REDACTED.10.3-with-packages.drv
+required (system, features): (x86_64-linux, [])
+2 available machines:
+(systems, maxjobs, supportedFeatures, mandatoryFeatures)
+([x86_64-linux], 4, [big-parallel], [])
+([aarch64-linux], 4, [benchmark, big-parallel, kvm], [])
+error: Cannot build '/nix/store/REDACTED.10.3-with-packages.drv'.
+       Reason: platform mismatch
+       Required system: 'x86_64-linux'
+       Current system: 'aarch64-darwin'
+error: Cannot build '/nix/store/REDACTED.drv'.
+       Reason: 1 dependency failed.
+       Output paths:
+         /nix/store/REDACTED
+error:
+       … while checking flake output 'nixosConfigurations'
+         at /private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/7f50328f-66e8-4a02-a3cb-da6392492703/scratchpad/infra-jobs/flake.nix:309:7:
+          308|       # Available through 'nixos-rebuild --flake .#hostname'
+          309|       nixosConfigurations = {
+             |       ^
+          310|         alastor = mkNixos "alastor" "aarch64-linux";
+
+       … while checking the NixOS configuration 'nixosConfigurations.luna'
+         at /private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/7f50328f-66e8-4a02-a3cb-da6392492703/scratchpad/infra-jobs/flake.nix:312:9:
+          311|         # Laptop, deployed on itself with `nrs`, so no deploy.nodes entry.
+          312|         luna = mkNixos "luna" "x86_64-linux";
+             |         ^
+          313|         nymphadora = mkNixos "nymphadora" "x86_64-linux";
+
+       … while evaluating the option `system.build.toplevel':
+
+       … while evaluating definitions from `/nix/store/REDACTED/nixos/modules/system/activation/top-level.nix':
+
+       … while evaluating the option `assertions':
+
+       … while evaluating definitions from `/nix/store/REDACTED/nixos/common.nix':
+
+       … while evaluating the option `home-manager.users.jsp.assertions':
+
+       … while evaluating definitions from `/nix/store/REDACTED/modules/misc/xdg-system-dirs.nix':
+
+       … while evaluating the option `home-manager.users.jsp.xdg.systemDirs.config':
+
+       … while evaluating definitions from `/nix/store/lihqr1g32l6cgfigx3ggvfna1j5m10hn-source/modules/kde/hm.nix':
+
+       … while evaluating the option `home-manager.users.jsp.stylix.base16Scheme':
+
+       … while evaluating the option `stylix.base16Scheme':
+
+       … while evaluating the option `stylix.generated.palette':
+
+       (stack trace truncated; use '--show-trace' to show the full, detailed trace)
+
+       error: Cannot build '/nix/store/REDACTED.json.drv'.
+       Reason: 1 dependency failed.
+       Output paths:
+         /nix/store/REDACTED.json
+🚀 ❌ [deploy] [ERROR] Failed to check deployment: Nix checking command resulted in a bad exit code: Some(1)
+
+remus …/infra-jobs  HEAD 6eaecc8 󰏗 10s
+❯
+</pasted_content id="acd8">
