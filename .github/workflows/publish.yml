@@ -3,19 +3,22 @@ name: Publish image
 # Builds the production image after CI passes on main, pushes it to
 # ghcr.io/phishdirectory/core, and deploys it to arthur, the phish.directory VM.
 # Run it by hand from the Actions tab to publish and deploy the tip of main again.
+# On a pull request it only builds the image, without pushing, so a Dockerfile
+# that does not build fails before it reaches main.
 #
 # arthur is on the tailnet only. The deploy job joins it as an ephemeral
 # tag:ci-phish-directory node with Tailscale workload identity federation (no
 # Tailscale secret is stored here), then uses sshd on port 22 as
-# phish-directory-deploy. That user may only run phish-directory-deploy, which
-# starts the idle web slot with the new image, waits for /up and stops the old
-# slot (jaspermayone/infra, nix/modules/services/phish-directory and
-# docs/arthur.md). tag:ci-phish-directory reaches arthur:22 and nothing else
+# phish-directory-deploy. That key has a forced command on arthur: it accepts
+# `ping` or one image ref, and runs phish-directory-deploy, which starts the
+# idle web slot with the new image, waits for /up and stops the old slot
+# (jaspermayone/infra, nix/modules/services/phish-directory and docs/arthur.md).
+# tag:ci-phish-directory reaches arthur:22 and nothing else
 # (jaspermayone/infra tailscale/policy.hujson).
 #
 # The deploy job runs only when the repository variable DEPLOY_ENABLED is
 # "true", so images publish before arthur exists. It needs, in the
-# `production` environment:
+# `production` environment (deployments from main only, docs/arthur.md):
 #   secrets.TS_OAUTH_CLIENT_ID          client id of the Tailscale federated identity
 #                                       (scope auth_keys, tag tag:ci-phish-directory,
 #                                       issuer GitHub, subject this repo's
@@ -31,7 +34,15 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  pull_request:
   workflow_dispatch:
+
+# One publish of main at a time, never cancelled once it runs. GitHub keeps
+# only the newest waiting run, so an older commit cannot deploy after a newer
+# one. Pull requests get a group each and cancel their older builds.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('publish-pr-{0}', github.event.pull_request.number) || 'publish-main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   IMAGE: ghcr.io/phishdirectory/core
@@ -39,12 +50,35 @@ env:
   URL: https://phish.directory
 
 jobs:
+  # Builds the image of a pull request and throws it away.
+  build-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha
+
   # Its own job, so a run for a commit that is no longer the tip of main shows
   # as skipped, not as a green run that published nothing.
   pick:
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -109,11 +143,8 @@ jobs:
     needs: [pick, image]
     if: needs.pick.outputs.go == 'true' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    # At job level: a run whose job the `if` skips does not take the group.
-    concurrency:
-      group: deploy-arthur
-      cancel-in-progress: false
-    # The environment is also the OIDC subject the Tailscale federated identity trusts.
+    # The environment allows deployments from main only, and it is also the
+    # OIDC subject the Tailscale federated identity trusts.
     environment:
       name: production
       url: https://phish.directory
@@ -121,7 +152,24 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # The build took minutes. If main moved on meanwhile, the newer run
+      # deploys; this one must not put an older image over it.
+      - name: Check that this is still the tip of main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.pick.outputs.sha }}
+        run: |
+          tip=$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)
+          if [ "$SHA" != "$tip" ]; then
+            echo "::notice::main moved on to $tip during the build. Skipping the deploy of $SHA."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Join the tailnet
+        if: steps.tip.outputs.go == 'true'
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
@@ -130,18 +178,22 @@ jobs:
           version: latest
 
       - name: Deploy ${{ needs.pick.outputs.sha }}
+        if: steps.tip.outputs.go == 'true'
         env:
           KEY: ${{ secrets.PHISH_DIRECTORY_DEPLOY_KEY }}
           HOST_KEY: ${{ vars.ARTHUR_HOST_KEY }}
           REF: ${{ env.IMAGE }}:${{ needs.pick.outputs.sha }}
         # The new slot pulls the image and migrates before it answers /up. The
-        # deploy command gives it 5 minutes.
-        timeout-minutes: 15
+        # deploy command gives it 5 minutes after the start.
+        timeout-minutes: 20
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           echo "$HOST $HOST_KEY" > ~/.ssh/known_hosts
+          # The key's forced command reads the command line: `ping`, or the
+          # image ref. The deploy runs in a systemd unit on arthur, so it
+          # finishes even if this connection drops.
           ssh_arthur() {
             ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 \
               -o StrictHostKeyChecking=yes "phish-directory-deploy@$HOST" "$@"
@@ -149,13 +201,14 @@ jobs:
           # The tailnet takes a moment to tell arthur about this new node.
           # Retry the login only, never the deploy itself.
           for i in 1 2 3 4 5 6; do
-            ssh_arthur true && break
+            ssh_arthur ping && break
             [ "$i" = 6 ] && exit 1
             sleep 10
           done
-          ssh_arthur "sudo -n phish-directory-deploy '$REF'"
+          ssh_arthur "$REF"
 
       - name: Check the site
+        if: steps.tip.outputs.go == 'true'
         run: |
           # The deploy command returns only after the new slot answers /up.
           # x-runtime shows that Rails answered, not an error page.
