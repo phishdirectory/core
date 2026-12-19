@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA89RJHWGRNYK8N1RBC9D9J2",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-tool-names",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "app/mcp_skills/manage-protections/SKILL.md",
+    "app/mcp_skills/tune-iok-indicators/SKILL.md",
+    "app/services/mcp_tools/add_protection.rb",
+    "app/services/mcp_tools/list_protections.rb",
+    "app/views/docs/mcp.html.erb",
+    "test/services/mcp_tools/skills_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 8184,
+    "cache_read_tokens": 2260995,
+    "output_tokens": 3759,
+    "api_call_count": 7,
+    "subagent_tokens": {
+      "input_tokens": 18,
+      "cache_creation_tokens": 66547,
+      "cache_read_tokens": 1069637,
+      "output_tokens": 7728,
+      "api_call_count": 9
+    }
+  },
+  "redaction": {
+    "replacements": 62,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 34,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
