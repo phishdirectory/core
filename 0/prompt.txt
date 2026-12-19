@@ -1,0 +1,11 @@
+<task-notification>
+<task-id>aa352e1d3d4f03dee</task-id>
+<tool-use-id>toolu_018QjLHSeqvBjTWTVYSCLtbq</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/ae34c878-51b9-4189-8b8c-962d087a8ce9/tasks/aa352e1d3d4f03dee.output</output-file>
+<status>completed</status>
+<summary>Agent "Sonnet round 2 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>This agent's report was delivered to you as a message from "aa352e1d3d4f03dee" (its SubagentHandback call). Read it there; it is not repeated here.
+</result>
+<usage><subagent_tokens>86958</subagent_tokens><tool_uses>4</tool_uses><duration_ms>33085</duration_ms></usage>
+</task-notification>
