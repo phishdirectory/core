@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bo63pns0y</task-id>
+<tool-use-id>toolu_01BAJbLgRmkGG47wTH76erzZ</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/ed89d5b4-6a4c-49f1-8d17-aab4cb874092/tasks/bo63pns0y.output</output-file>
+<status>completed</status>
+<summary>Background command "Run fallback models for both free seats" completed (exit code 0)</summary>
+</task-notification>
