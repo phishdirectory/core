@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b28rxdr1c</task-id>
+<tool-use-id>toolu_0169KwQsQiVxoDrgo5MKjXPK</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b/tasks/b28rxdr1c.output</output-file>
+<status>completed</status>
+<summary>Background command "ssh -o BatchMode=yes 10.20.3.74 'set -e; sudo systemctl stop phish-directory-web@a phish-directory-web@b; systemctl is-active phish-directory-web@a || true; sudo docker exec phish-directory-db psql -v ON_ERROR_STOP=1 -U phish_directory -d postgres -c "DROP DATABASE phish_directory_production WITH (FORCE);" -c "CREATE DATABASE phish_directory_production OWNER phish_directory;"; sudo docker exec -i phish-directory-db pg_restore -U phish_directory -d phish_directory_production --no-owner --no-acl --single-transaction --exit-on-error &lt; ~/restore/phish_directory_production.dump; echo restore-rc=$?' 2&gt;&amp;1 | tail -15" completed (exit code 0)</summary>
+</task-notification>
