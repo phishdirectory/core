@@ -7,22 +7,29 @@ phase: 2
 
 # Manage protections
 
-Help an admin keep safe sites out of phish.directory's phishing verdicts. A protection makes every check of a domain or URL give the verdict protected, whatever the sources say, and stops abuse reports about it. Use the phish.directory tools in the steps below.
+Help an admin keep safe sites out of phish.directory's phishing reports and verdicts. Use the phish.directory tools in the steps below.
+
+## What a protection does
+
+- From the moment it is added, no abuse report goes out about the protected value.
+- The stored verdict does not change at once. A check gives the stored verdict for 4 hours after the last check. The first check after that gives the verdict protected.
+- A domain protection stops the reports about every URL on that domain, but each URL keeps its own verdict. To change the verdict of one URL, protect that URL.
+- A URL protection covers only that URL.
 
 ## Protect a site
 
-1. See why the site is flagged. Call `pd_get_verdict` with the value. Read which sources said what, the IOK rules that matched (iok_matches) and whether a protection already exists (protection).
-2. Check that it is not protected already. Call `pd_search_protections` with part of the value as q.
+1. See why the site is flagged. Call `pd_get_verdict` with the value. Read which sources said what, and the IOK rules that matched (iok_matches). If the tool answers that there is no verdict yet, call `pd_check_value` with the value, then `pd_get_verdict` again. A value with no verdict can still be protected.
+2. Check that it is not protected already. Call `pd_search_protections` with the bare domain as q (example.com, not a full URL), so that you see the domain protection and the URL protections on it.
 3. Tell the admin, in a few lines, what the evidence shows and whether a protection fits:
-   - A protection fits a site that is safe as a whole, such as a known company's own domain.
+   - A domain protection fits a site that is safe as a whole, such as a known company's own domain.
    - If one IOK rule caused the verdict and the rule is wrong for many sites, propose to fix the rule instead, with the tune-iok-indicators steps.
    - If the site is a free host or a shared platform (for example a site builder or a link shortener), protect the one URL, not the whole domain: other people can put phishing on the same domain.
-4. If the admin agrees, call `pd_add_protection` with the value and a short reason for other admins.
+4. If the admin agrees, call `pd_add_protection` with the value and a short reason for other admins. Then tell the admin what changes now and what changes at the next check, as "What a protection does" says.
 
 ## Remove a protection
 
-1. Find it. Call `pd_search_protections` with part of the value as q, and take its protection_id.
-2. Tell the admin what changes: checks of the value can give phishing again, and abuse reports about it can go out.
+1. Find it. Call `pd_search_protections` with the bare domain as q, and take the protection_id of the row whose value is exactly the value to unprotect.
+2. Tell the admin what changes: abuse reports about the value can go out again, and a later check can give phishing again.
 3. If the admin agrees, call `pd_remove_protection` with that protection_id. It removes exactly that one protection.
 
 ## Confirmation

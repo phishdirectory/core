@@ -29,8 +29,9 @@ module McpTools
       how to add it; do not retry. phish.directory records each call with your account, the tool and the
       intent argument. Give every call an intent: one or two sentences on why you call it, with no names or
       other personal details. When a tool fails or a result looks wrong, report it with pd_feedback;
-      phish.directory admins read the reports. For a whole task, such as a suspicious message or the review
-      queue, follow the skill or prompt of this server with the same name.
+      phish.directory admins read the reports. For a whole task, follow the skill or prompt of this server
+      for it: check-suspicious-message, process-review-queue, triage-report-cases, manage-protections or
+      tune-iok-indicators.
     TEXT
 
     MAX_INSTRUCTIONS_LENGTH = 2_048

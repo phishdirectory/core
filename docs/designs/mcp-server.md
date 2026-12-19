@@ -727,7 +727,9 @@ Requests without a token. The OAuth paths are `/.well-known/*`,
 *   Phase 1 task: `check-suspicious-message` (find every link, address and
     number in a message, call `pd_check_values`, then `pd_get_verdict` for each
     threat). Phase 2 tasks: `process-review-queue` (it tells the agent not to
-    look up the item with `pd_check_value` first) and `triage-report-cases`.
+    look up the item with `pd_check_value` first), `triage-report-cases`,
+    `manage-protections` and `tune-iok-indicators`. Every tool except
+    `pd_feedback` is a step of at least one task.
 *   **Tool descriptions** start with what the tool does and when to use it,
     name the sibling tool for the nearby case, and state their limits.
 

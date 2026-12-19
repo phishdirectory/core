@@ -18,8 +18,8 @@ module McpTools
     ).freeze
 
     tool_name "pd_search_protections"
-    title "List protections"
-    description "Lists the protected domains and URLs, newest first, with the reason and the admin who added " \
+    title "Search protections"
+    description "Searches the protected domains and URLs, newest first, with the reason and the admin who added " \
                 "each one. A check of a protected value gives the verdict protected, whatever the sources say. " \
                 "Use it to see if a value is protected, or to find the protection_id for " \
                 "pd_remove_protection. It gives #{Cursor::DEFAULT_LIMIT} rows by default, at most " \
