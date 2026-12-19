@@ -106,6 +106,14 @@ phishing_feed:
   queue: low_priority
   schedule: every 5 minutes
 
+# Posts in the Discord #report forum: check their values and reply with
+# the verdicts. Off until the discord_report_intake flag is on and the bot
+# credentials are set.
+discord_report_intake:
+  class: DiscordReportIntakeJob
+  queue: low_priority
+  schedule: every 2 minutes
+
 # Blazer scheduled query checks
 blazer_run_checks_5_minutes:
   command: "Blazer.run_checks(schedule: '5 minutes')"

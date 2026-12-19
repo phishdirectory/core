@@ -232,6 +232,12 @@ chainpatrol:
 # discord_phishing_feed Flipper flag.
 discord:
   phishing_feed_webhook_url: <channel webhook URL>
+  # Report intake. DiscordReportIntakeJob reads new posts in the #report
+  # forum every 2 minutes, checks their values and replies with the
+  # verdicts. It also needs the discord_report_intake Flipper flag.
+  bot_token: <bot token>
+  guild_id: <server id>
+  report_channel_id: <id of the #report forum channel>
 
 # Optional - scoring weights (see credentials for values)
 scoring:
@@ -246,6 +252,12 @@ scoring:
   - `discord_phishing_feed`: posts new phishing verdicts to Discord (`PhishingFeedJob`). Only
     verdicts from our own checks with a confidence of 0.8 or more go out. Verdicts from trusted
     sources do not.
+  - `discord_report_intake`: checks the URLs, domains, emails and E.164 phone numbers in new
+    #report forum posts and replies once in each post (`DiscordReportIntakeJob`,
+    `Report::Intake`). A post never opens a case by itself: a phishing verdict opens one through
+    the normal flow. Discord setup: add the bot to the server with View Channel, Read Message
+    History and Send Messages in Threads on #report. Turn on the Message Content intent in the
+    Developer Portal. Without it, Discord sends the bot empty message text.
 - **Background Jobs**: `/admin/jobs` (Mission Control)
 - **Analytics**: `/admin/blazer`
 - **Console Audits**: `/admin/console_audits`

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -676,6 +676,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_130000) do
     t.index ["matched_hosting_contact_id"], name: "index_report_domain_lookups_on_matched_hosting_contact_id"
     t.index ["matched_registrar_contact_id"], name: "index_report_domain_lookups_on_matched_registrar_contact_id"
     t.index ["registrar_iana_id"], name: "index_report_domain_lookups_on_registrar_iana_id"
+  end
+
+  create_table "report_intakes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "author_id"
+    t.string "author_name"
+    t.text "body"
+    t.datetime "created_at", null: false
+    t.string "external_id", null: false
+    t.string "message_id"
+    t.jsonb "observables", default: [], null: false
+    t.datetime "replied_at"
+    t.string "source", null: false
+    t.string "status", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_report_intakes_awaiting_reply", where: "(replied_at IS NULL)"
+    t.index ["source", "external_id"], name: "index_report_intakes_on_source_and_external_id", unique: true
   end
 
   create_table "report_submissions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
