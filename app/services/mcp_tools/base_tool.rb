@@ -15,10 +15,13 @@ module McpTools
   # each tool gets it, perform never sees it, and McpController records it
   # with the request (api_requests.mcp_intent).
   #
-  # Errors: a McpTools::ToolError, a record that is not found, a record that
-  # is not valid, and an ArgumentError become a tool result with isError and
-  # a message that says what to do. Any other error goes to the error
-  # reporter, and the client gets "Internal error. Try again later."
+  # Errors: a McpTools::ToolError, a record that is not found and a record
+  # that is not valid become a tool result with isError and a message that
+  # says what to do. Any other error goes to the error reporter, and the
+  # client gets "Internal error. Try again later." That includes an
+  # ArgumentError, because most of them are bugs ("wrong number of
+  # arguments"). When a model raises an ArgumentError that the agent can
+  # fix, rescue it where the tool calls the model and raise a ToolError.
   class BaseTool < MCP::Tool
     READ_ONLY = {
       read_only_hint: true,
@@ -122,8 +125,6 @@ module McpTools
         error_response(NOT_FOUND, code: "not_found")
       rescue ActiveRecord::RecordInvalid => e
         error_response(e.record.errors.full_messages.to_sentence.presence || e.message)
-      rescue ArgumentError => e
-        error_response(e.message)
       rescue StandardError => e
         Rails.error.report(e, handled: true, context: { user_id: user&.id, tool: tool_name })
         error_response(INTERNAL_ERROR, code: "internal_error")
