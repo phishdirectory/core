@@ -1,0 +1,12 @@
+<pasted_content id="800e">
+
+Something that is now surplus: the app is not live, so no jobs are waiting in a production queue. When we restore the backup, I recommend that we start with an empty queue database. Then nothing old will run against the new code. That means these are not needed:
+
+- the 11 old job classes I kept "so queued jobs still run";
+- the old mailer method names that hand mail on to the new mailer;
+- the fallback for the old webhook secret argument.
+
+Unless you say no, I will delete them in the fix round, so the code has one path only. Old webhook deliveries in the restored data that have no webhook link would then be marked failed if anything retried them. Nothing will retry them unless we restore the old queue.
+</pasted_content id="800e">
+
+up to you
