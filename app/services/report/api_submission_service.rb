@@ -102,13 +102,11 @@ module Report
       cloudflare_report_id(response)
     end
 
-    # A token of its own wins, because the scanner token in credentials does
-    # not usually carry the Trust and Safety permission.
+    # The contact's own key wins over the account token in credentials, which
+    # the Radar services use too.
     def cloudflare_abuse_token
-      token = abuse_contact.api_key.presence ||
-              cloudflare_credentials[:abuse_api_token].presence ||
-              cloudflare_credentials[:api_token]
-      raise ServiceError, "Cloudflare abuse API token not configured" if token.blank?
+      token = abuse_contact.api_key.presence || cloudflare_credentials[:api_token]
+      raise ServiceError, "Cloudflare API token not configured" if token.blank?
 
       token
     end

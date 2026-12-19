@@ -198,9 +198,10 @@ hybrid_analysis:
 apivoid:
   api_key: <key>
 
-# Optional - Cloudflare Radar. One custom token serves the URL scanner and the
-# domain ranking, so it needs "Account > URL Scanner: Edit" and
-# "Account > Radar: Read". The scanner needs both keys. Every checked domain
+# Optional - Cloudflare. One custom token serves the URL scanner, the domain
+# ranking and abuse reports, so it needs "Account > URL Scanner: Edit",
+# "Account > Radar: Read" and "Account > Trust and Safety: Edit". Abuse
+# reports go out as this account and show under "Submitted by your account". The scanner needs both keys. Every checked domain
 # and URL goes to Cloudflare as an Unlisted scan. A URL keeps its path, but
 # loses its user info, query string and fragment, and a clean scan of a URL
 # that had a query counts as unknown.
@@ -210,11 +211,6 @@ apivoid:
 cloudflare:
   api_token: <token>
   account_id: <account id>
-  # Optional - abuse reports to Cloudflare go through the Abuse Reports API as
-  # this account, so they show under "Submitted by your account" in the
-  # dashboard. Needs "Account > Trust and Safety: Edit". Falls back to
-  # api_token, which then needs that permission too.
-  abuse_api_token: <token>
 
 # Optional - scoring weights (see credentials for values)
 scoring:
