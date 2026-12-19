@@ -61,7 +61,10 @@ Domains, URLs, emails and phone numbers are all "kinds", and every kind works th
 4. `Phish::AggregatorService#check(model, value)` asks the kind's `DEFAULT_SERVICES` at once, through `model.vendor_check_method`
 5. `Phish::Scoring` turns the answers into one verdict: authoritative sources (Fish Fish, Sinking Yachts) first, then the weighted vote
 6. `record.record_check!` stores the `Verdict`. An `unknown` result never replaces a real verdict
-7. Rate-limited vendors get a `PhishServiceRetryJob`, which calls `record.recheck!(service)`
+7. Rate-limited vendors get a `PhishServiceRetryJob`, which calls `record.recheck!(service)`.
+   A record gets one waiting retry per vendor. A vendor that cannot answer within an hour
+   (`PhishServiceRetryJob::MAX_WAIT`, for example a used-up daily quota) gets none: the next
+   check of the stale verdict asks it again
    A vendor that answers with a pending scan (Cloudflare Radar) gets a `PhishScanCollectJob`, which reads the scan a few minutes later and calls `record.recheck!(service, answer:)`. A late answer that learned nothing or that the verdict already holds writes nothing, and a late scan may not lower the verdict
 8. A phishing outcome calls `record.after_phishing_verdict` (webhooks, auto-reporting)
 

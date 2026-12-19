@@ -195,6 +195,97 @@ class Phish::ObservableTest < ActiveSupport::TestCase
     end
   end
 
+  test "check! waits the vendor's retry_after before the retry" do
+    result = result_for("clean")
+    result[:details][:rate_limited_services] = [ { service: "walshy", retry_after: 60 } ]
+
+    freeze_time do
+      assert_enqueued_with(job: PhishServiceRetryJob, at: 60.seconds.from_now) do
+        @domain.check!(aggregator: FakeAggregator.new(result))
+      end
+    end
+  end
+
+  # A daily quota that ran out answers "retry after a day". The next check of
+  # a stale verdict asks that vendor again anyway, and a day of retries would
+  # all fire at the hour the quota comes back and spend it at once.
+  test "check! schedules no retry for a vendor that cannot answer within the hour" do
+    result = result_for("clean")
+    result[:details][:rate_limited_services] = [
+      { service: "virustotal", retry_after: 86_400 },
+      { service: "ipqualityscore", retry_after: 1.hour.to_i + 1 }
+    ]
+
+    assert_no_enqueued_jobs(only: PhishServiceRetryJob) do
+      @domain.check!(aggregator: FakeAggregator.new(result))
+    end
+  end
+
+  test "check! still schedules a retry that waits exactly an hour" do
+    result = result_for("clean")
+    result[:details][:rate_limited_services] = [ { service: "walshy", retry_after: 1.hour.to_i } ]
+
+    assert_enqueued_jobs(1, only: PhishServiceRetryJob) do
+      @domain.check!(aggregator: FakeAggregator.new(result))
+    end
+  end
+
+  test "a second check before the retry runs does not queue the same retry again" do
+    result = result_for("clean")
+    result[:details][:rate_limited_services] = [ { service: "walshy", retry_after: 60 } ]
+
+    with_real_cache do
+      assert_enqueued_jobs(1, only: PhishServiceRetryJob) do
+        2.times { @domain.check!(aggregator: FakeAggregator.new(result)) }
+      end
+    end
+  end
+
+  # Retries run at low priority and can wait in a backlog long after their
+  # scheduled time. The marker must outlast that, or duplicates build up again.
+  test "a retry still waiting in a backlog is not queued again" do
+    result = result_for("clean")
+    result[:details][:rate_limited_services] = [ { service: "walshy", retry_after: 60 } ]
+
+    with_real_cache do
+      assert_enqueued_jobs(1, only: PhishServiceRetryJob) do
+        @domain.check!(aggregator: FakeAggregator.new(result))
+        travel 3.hours
+        @domain.check!(aggregator: FakeAggregator.new(result))
+      end
+    end
+  end
+
+  test "once the retry has started, a new rate limit queues a new retry" do
+    result = result_for("clean")
+    result[:details][:rate_limited_services] = [ { service: "walshy", retry_after: 60 } ]
+
+    with_real_cache do
+      @domain.check!(aggregator: FakeAggregator.new(result))
+      Phish::ServiceFactory.stub(:build, SilentService.new) do
+        perform_enqueued_jobs(only: PhishServiceRetryJob)
+      end
+
+      assert_enqueued_jobs(1, only: PhishServiceRetryJob) do
+        @domain.check!(aggregator: FakeAggregator.new(result))
+      end
+    end
+  end
+
+  test "each rate limited vendor of a record gets its own retry" do
+    result = result_for("clean")
+    result[:details][:rate_limited_services] = [
+      { service: "walshy", retry_after: 60 },
+      { service: "fish_fish", retry_after: 60 }
+    ]
+
+    with_real_cache do
+      assert_enqueued_jobs(2, only: PhishServiceRetryJob) do
+        @domain.check!(aggregator: FakeAggregator.new(result))
+      end
+    end
+  end
+
   test "check! schedules a collection for every pending scan" do
     result = result_for("unknown", confidence: 0.0)
     result[:details][:pending_scans] = [ { service: "cloudflare_radar", scan_id: "scan-xyz" } ]
@@ -322,5 +413,24 @@ class Phish::ObservableTest < ActiveSupport::TestCase
     Phish::AggregatorService.stub(:new, -> { raise "should not check" }) do
       assert @domain.refresh!
     end
+  end
+
+  private
+
+  # A vendor that still has nothing to say when the retry asks it.
+  class SilentService
+    def service_name = "walshy"
+
+    def check_domain(_value) = nil
+  end
+
+  # The test environment uses a null store, which cannot hold the
+  # de-duplication marker of enqueue_once.
+  def with_real_cache
+    original = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    yield
+  ensure
+    Rails.cache = original
   end
 end
