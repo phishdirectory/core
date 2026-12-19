@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bmezxho0u</task-id>
+<tool-use-id>toolu_01XSVd37wdMbQZDtuX5oa9aH</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/14656768-219c-4f85-a177-f8bd053ca662/tasks/bmezxho0u.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the two free council seats" completed (exit code 0)</summary>
+</task-notification>
