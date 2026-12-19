@@ -1,0 +1,51 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA88Y6C99PRRTHK8BBCMKN4M",
+  "strategy": "manual-commit",
+  "branch": "fix/review-skip-unique",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "app/models/scam/skip.rb",
+    "db/migrate/20261220010000_make_scam_skips_unique.rb",
+    "db/schema.rb",
+    "test/db/make_scam_skips_unique_test.rb",
+    "test/models/scam/skip_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 182,
+    "cache_creation_tokens": 207473,
+    "cache_read_tokens": 16662163,
+    "output_tokens": 39177,
+    "api_call_count": 90,
+    "subagent_tokens": {
+      "input_tokens": 18,
+      "cache_creation_tokens": 117984,
+      "cache_read_tokens": 747267,
+      "output_tokens": 6782,
+      "api_call_count": 9
+    }
+  },
+  "redaction": {
+    "replacements": 62,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 34,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
