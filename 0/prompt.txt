@@ -1,0 +1,1 @@
+all our emails could include some line like "if you have an api you'd rather us report these to, please email jasper@phish.directory to let us know"
