@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bqkdx37d9</task-id>
+<tool-use-id>toolu_017tVw5abcS7zzitAReQtdMa</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/a6b35245-efa5-478d-b95a-ad8548a55933/tasks/bqkdx37d9.output</output-file>
+<status>completed</status>
+<summary>Background command "T=/private/var/folders/0f/06bmds313dv5175rptbhjrnc0000gn/T/tmp.ObAqFbtWtQ; bash /Users/jsp/.claude/skills/adversarial-review/scripts/opencode-reviewer.sh "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free" "$(pwd)" "$T" "$T/seat-a.md"; echo "exit=$?"" completed (exit code 0)</summary>
+</task-notification>
