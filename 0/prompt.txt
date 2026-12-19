@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>btc1jewpb</task-id>
+<tool-use-id>toolu_01NGCkVVnWbhaFtBCJyaeEGB</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b/tasks/btc1jewpb.output</output-file>
+<status>completed</status>
+<summary>Background command "sleep 420; echo done" completed (exit code 0)</summary>
+</task-notification>
