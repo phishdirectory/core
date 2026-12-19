@@ -39,8 +39,12 @@ class McpTools::OutputSchemasTest < ActiveSupport::TestCase
     schemer.validate(JSON.parse(result.structured_content.to_json)).map { |error| error.fetch("error") }
   end
 
-  def assert_valid(tool, **arguments)
-    result = mcp_call(tool, user: @user, **arguments)
+  def assert_valid(tool, user: @user, scopes: [ "check" ], confirmed: false, **arguments)
+    result = if confirmed
+      mcp_confirmed_call(tool, user: user, scopes: scopes, **arguments)
+    else
+      mcp_call(tool, user: user, scopes: scopes, **arguments)
+    end
 
     assert_not result.error?, "#{tool.name_value} failed: #{mcp_text(result)}"
     errors = schema_errors(tool, result)
@@ -120,5 +124,27 @@ class McpTools::OutputSchemasTest < ActiveSupport::TestCase
 
     assert_valid(McpTools::Feedback, category: "wrong_result", summary: "Wrong.", tool: "pd_check",
                                      details: "Details.", blocked: true)
+  end
+
+  test "the review tools: an empty queue, a full item, a change and a declined change" do
+    reviewer = create_test_user(access_level: :trusted)
+    review = { user: reviewer, scopes: %w[check review] }
+
+    data = assert_valid(McpTools::GetNextReview, **review)
+    assert_nil data[:item_id]
+
+    item = Phish::Url.create!(url: "https://review.example.com/login", last_checked_at: 1.minute.ago,
+                              verdict: Verdict.create!(classification: "suspicious", confidence_score: 0.5,
+                                                       sources: [ { "service" => "iok", "verdict" => "suspicious",
+                                                                    "confidence" => 0.5, "matched_indicators" => [ MATCH ] } ]))
+    assert_equal item.public_id, assert_valid(McpTools::GetNextReview, **review)[:item_id]
+
+    assert_valid(McpTools::SkipReview, item_id: item.public_id, **review)
+    declined = assert_valid(McpTools::Classify, confirmed: true, answer: mcp_confirmation("decline"),
+                                                item_id: item.public_id, scam_category: "impersonation", **review)
+    assert_equal "declined", declined[:not_changed]
+    assert_valid(McpTools::Classify, confirmed: true, item_id: item.public_id, scam_category: "impersonation",
+                                     scam_subcategory: "bank_financial", notes: "Notes.", **review)
+    assert_valid(McpTools::MarkClean, confirmed: true, item_id: item.public_id, **review)
   end
 end

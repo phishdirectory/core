@@ -471,7 +471,7 @@ Phase 2 tools:
 | --- | --- | --- | --- | --- |
 | `pd_get_next_review` | none | The next item in the reviewer's queue, with its verdict sources and the scam category keys. It leaves out other reviewers' classifications and the consensus category. | read-only | no |
 | `pd_classify` | `item_id`, `scam_category`, optional `scam_subcategory`, `notes` | Adds the reviewer's classification. | not read-only, not destructive | yes |
-| `pd_mark_clean` | `item_id` | Marks a suspicious item clean. | not read-only, not destructive | yes |
+| `pd_mark_clean` | `item_id` | Marks a suspicious item clean. No tool or page undoes it. | not read-only, destructive | yes |
 | `pd_skip_review` | `item_id` | Moves the item to the end of the reviewer's own queue. | not read-only, not destructive, idempotent | no |
 | `pd_search_cases` | optional `status`, `needs_manual_review`, `q`, `limit` (default 20, max 50), `cursor` | Lists cases, newest first. | read-only | no |
 | `pd_get_case` | `case_id` or `case_number` | One case with its submissions and its last 10 emails. Email bodies are untrusted content. | read-only | no |
@@ -498,7 +498,7 @@ same data as text):
 | `pd_get_verdict` | `verdict_id`, `value`, `kind`, `classification`, `confidence`, `checked_at`, `sources` (a list of `{ service, verdict, confidence, evidence_url }`), `iok_matches` (a list of `{ slug, severity, untrusted_content: { title, tags, reference_urls } }`, or null for older verdicts; the rule text comes from the community corpus), `protection` (`{ protection_id, reason }` or null), `trusted_source` (name, or "Trusted partner feed" for an account below `trusted`, or null). A `sources` entry of a trusted partner shows the same label below `trusted`. |
 | `pd_whois` | `domain`, `source` (`rdap` or `whois`), `registered_at`, `updated_at_registry`, `expires_at`, `dnssec`, and `untrusted_content` with the text fields that the registry or registrar wrote: `registrar`, `registrar_url`, `nameservers`, `status` |
 | `pd_feedback` | `feedback_id`, `fingerprint`, `status` (`open`) |
-| `pd_get_next_review` | `item_id`, `kind`, `value`, `verdict` (as in `pd_get_verdict`), `scam_categories` (a list of `{ key, label, subcategories }`), `queue_remaining` |
+| `pd_get_next_review` | `item_id`, `kind`, `value`, `verdict` (as in `pd_get_verdict`), `scam_categories` (a list of `{ key, label, subcategories }`), `queue_remaining` (skipped items included), `skipped` (true when the reviewer skipped this item already: then only skipped items are left) |
 | `pd_classify`, `pd_mark_clean`, `pd_skip_review` | `item_id`, `changed` (boolean), `not_changed` (reason or null) |
 | `pd_search_cases` | `cases` (a list of `{ case_id, case_number, status, value, needs_manual_review, created_at }`), `next_cursor`, `has_more` |
 | `pd_get_case` | `case_id`, `case_number`, `status`, `value`, `needs_manual_review`, `submissions` (a list of `{ submission_id, recipient, status, sent_at }`), `emails` (a list of `{ direction, sent_at, subject, untrusted_content }`) |

@@ -23,7 +23,7 @@ module McpTools
   module_function
 
   def all
-    [ Check, CheckBulk, GetVerdict, Whois, Feedback ]
+    [ Check, CheckBulk, GetVerdict, Whois, Feedback, GetNextReview, Classify, MarkClean, SkipReview ]
   end
 
   # The tools that the person sees in tools/list: their account level is at

@@ -72,9 +72,18 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "custom connector"
 
     tools = css_select("#mcp-tools").text
-    McpTools.all.select { |tool| McpTools::Scopes::BY_NAME.fetch(tool.required_scope).phase == 1 }.each do |tool|
-      assert_includes tools, tool.name_value
-    end
+    McpTools.all.each { |tool| assert_includes tools, tool.name_value }
+    classify_row = css_select("#mcp-tools tr").find { |row| row.text.include?("pd_classify") }
+    assert_includes classify_row.text, "Trusted"
+
+    assert_includes response.body, "process-review-queue"
+    confirmation = css_select("#confirmation").text
+    assert_includes confirmation, "confirm"
+    assert_includes confirmation, "form elicitation"
+    assert_includes confirmation, "pd_skip_review"
+    assert_includes confirmation, "checks the item again"
+    assert_not_includes confirmation, "does not use the answer"
+    assert_not_includes response.body, "come later"
 
     McpTools::Scopes::NAMES.each { |name| assert_includes css_select("#scopes").text, name }
     assert_select "a[href=?]", "#{docs_page_path(page: 'oauth')}#mcp-scopes"

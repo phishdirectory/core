@@ -197,6 +197,10 @@ Layout (`app/services/mcp_tools/`):
   the server instructions (2,048 characters or fewer).
 - `BaseTool`: name, description, input and output schema, `requires_scope`, `min_level`. It adds
   the optional `intent` argument and turns `ToolError` and record errors into tool errors.
+- `BaseWriteTool` and `Confirmation`: a tool that changes data asks the person to confirm with form
+  elicitation on the 2026-07-28 protocol (`with_confirmation(message, unchanged:, version:, target:)`).
+  A client that cannot ask gets a tool error with `refusal_url(target)`. `version` is a value that
+  the change itself alters, so one answer cannot make the change twice.
 - `Scopes`: the five MCP scopes, their consent labels, minimum levels and phases.
 - `Schemas`: the shared output schemas.
 - `Skills` and `Prompts`: each `app/mcp_skills/<task>/SKILL.md` is a skill (Skills extension) and

@@ -118,6 +118,9 @@ module McpTools
 
         tool = new(user, server_context: server_context, intent: intent.is_a?(String) ? intent : nil)
         data = tool.perform(**arguments.symbolize_keys)
+        # A write tool asks the person to confirm first (McpTools::Confirmation).
+        return data if data.is_a?(MCP::Server::InputRequiredResult)
+
         content = [ { type: "text", text: data.to_json } ]
         tool.notes(data).each { |note| content << { type: "text", text: note } }
         MCP::Tool::Response.new(content, structured_content: data)

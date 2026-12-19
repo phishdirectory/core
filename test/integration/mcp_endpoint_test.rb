@@ -135,16 +135,79 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     assert_response :method_not_allowed
   end
 
-  test "tools/list gives five names for a user, a trusted reviewer and an admin" do
-    %i[user trusted admin].each do |level|
+  CHECK_TOOLS = %w[pd_check pd_check_bulk pd_feedback pd_get_verdict pd_whois].freeze
+  REVIEW_TOOLS = %w[pd_classify pd_get_next_review pd_mark_clean pd_skip_review].freeze
+
+  def tool_names_by_level
+    %i[user trusted admin].to_h do |level|
       user = create_test_user(access_level: level)
       Flipper.enable(:mcp_server, user)
-
       rpc("tools/list", token: token_for(user, scopes: MCP_SCOPES))
-
       assert_response :success
-      assert_equal %w[pd_check pd_check_bulk pd_feedback pd_get_verdict pd_whois], tool_names, level
+      [ level, tool_names ]
     end
+  end
+
+  test "with the staff flag off, tools/list gives five names for a user, a trusted reviewer and an admin" do
+    assert_equal({ user: CHECK_TOOLS, trusted: CHECK_TOOLS, admin: CHECK_TOOLS }, tool_names_by_level)
+  end
+
+  test "with the staff flag on, tools/list gives 5, 9 and 9 names" do
+    Flipper.enable(McpTools::Scopes::STAFF_FLAG)
+    names = tool_names_by_level
+
+    assert_equal CHECK_TOOLS, names[:user]
+    assert_equal (CHECK_TOOLS + REVIEW_TOOLS).sort, names[:trusted]
+    assert_equal (CHECK_TOOLS + REVIEW_TOOLS).sort, names[:admin]
+  end
+
+  # The confirmation round trip of a review tool on the 2026-07-28 protocol,
+  # as a client that declares form elicitation makes it.
+  test "pd_classify asks to confirm, and the answer with the sealed state makes the change" do
+    reviewer = create_test_user(access_level: :trusted)
+    Flipper.enable(:mcp_server, reviewer)
+    Flipper.enable(McpTools::Scopes::STAFF_FLAG, reviewer)
+    item = Phish::Domain.create!(domain: "confirm-#{SecureRandom.hex(3)}.com",
+                                 verdict: Verdict.create!(classification: "phishing", confidence_score: 0.9))
+    token = token_for(reviewer, scopes: "check review")
+    meta = { "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
+             "io.modelcontextprotocol/clientInfo" => { name: "test", version: "1" },
+             "io.modelcontextprotocol/clientCapabilities" => { elicitation: { form: {} } } }
+    params = { name: "pd_classify", arguments: { item_id: item.public_id, scam_category: "impersonation" }, _meta: meta }
+    headers = { "MCP-Protocol-Version" => "2026-07-28", "Mcp-Method" => "tools/call", "Mcp-Name" => "pd_classify" }
+
+    rpc("tools/call", params, token: token, headers: headers)
+
+    assert_response :success
+    result = response.parsed_body["result"]
+    assert_equal "input_required", result["resultType"], response.body
+    assert_equal "elicitation/create", result.dig("inputRequests", "confirm", "method")
+    assert_not item.classified_by?(reviewer)
+
+    answer = { "confirm" => { action: "accept", content: { confirm: true } } }
+    rpc("tools/call", params.merge(inputResponses: answer, requestState: result["requestState"]),
+        token: token, headers: headers)
+
+    assert_response :success
+    assert_equal true, response.parsed_body.dig("result", "structuredContent", "changed"), response.body
+    assert item.classified_by?(reviewer)
+  end
+
+  test "pd_classify on an older protocol refuses and names the page" do
+    reviewer = create_test_user(access_level: :trusted)
+    Flipper.enable(:mcp_server, reviewer)
+    Flipper.enable(McpTools::Scopes::STAFF_FLAG, reviewer)
+    item = Phish::Domain.create!(domain: "refuse-#{SecureRandom.hex(3)}.com",
+                                 verdict: Verdict.create!(classification: "phishing", confidence_score: 0.9))
+
+    rpc("tools/call", { name: "pd_classify", arguments: { item_id: item.public_id, scam_category: "impersonation" } },
+        token: token_for(reviewer, scopes: "check review"))
+
+    result = response.parsed_body["result"]
+    assert result["isError"]
+    assert_includes result.dig("content", 0, "text"), "cannot ask you to confirm"
+    assert_includes result.dig("content", 0, "text"), "/dashboard/classifications/domain/#{item.public_id}"
+    assert_not item.classified_by?(reviewer)
   end
 
   test "a tool call works and writes one api request with the tool and the intent" do

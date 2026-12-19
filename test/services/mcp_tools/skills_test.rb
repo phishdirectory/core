@@ -49,6 +49,17 @@ class McpTools::SkillsTest < ActiveSupport::TestCase
     %w[pd_check_bulk pd_get_verdict].each { |tool| assert_includes body, "`#{tool}`" }
   end
 
+  test "process-review-queue is for trusted reviewers in phase 2 and names the review tools" do
+    skill = McpTools::Skills.all.find { |entry| entry.name == "process-review-queue" }
+
+    assert skill, "process-review-queue is missing"
+    assert_equal "trusted", skill.frontmatter["min_level"]
+    assert_equal 2, skill.frontmatter["phase"]
+    body = McpTools::Skills.body(skill)
+    %w[pd_get_next_review pd_classify pd_mark_clean pd_skip_review].each { |tool| assert_includes body, "`#{tool}`" }
+    assert_match(/do not call `pd_check`/i, body)
+  end
+
   test "every skill has a level that exists and a phase of 1 or 2" do
     McpTools::Skills.all.each do |skill|
       assert_includes AccessLevel::NAMES, skill.frontmatter.fetch("min_level"), skill.name

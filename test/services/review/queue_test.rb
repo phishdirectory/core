@@ -55,6 +55,18 @@ class Review::QueueTest < ActiveSupport::TestCase
     assert_equal 1, stats[:my_total_classifications]
   end
 
+  test "count is the number of items that wait for this person" do
+    pending(Phish::Domain, "count-#{SecureRandom.hex(3)}.com")
+    pending(Phish::Url, "https://count-#{SecureRandom.hex(3)}.example/a")
+    assert_equal 2, @queue.count
+
+    Scam::Skip.record!(user: @user, classifiable: Phish::Domain.last)
+    assert_equal 2, @queue.count, "a skipped item still waits"
+
+    classify(Phish::Domain.last)
+    assert_equal 1, @queue.count
+  end
+
   test "find_item maps the dom_ and url_ prefixes to the model" do
     domain = pending(Phish::Domain, "find-#{SecureRandom.hex(3)}.com")
     url = pending(Phish::Url, "https://find-#{SecureRandom.hex(3)}.example/a")
