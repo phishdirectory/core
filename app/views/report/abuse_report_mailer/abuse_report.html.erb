@@ -76,6 +76,8 @@
 
 <p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">Please reply to this email with any updates regarding your investigation. Include the case reference <code style="font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 13px; background-color: #f1f1f1; border-radius: 3px; padding: 1px 5px;"><%= @payload[:case_reference] %></code> in your response.</p>
 
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">If you have an API you would rather we send these reports to, please email <a href="mailto:<%= Report::Identity::INTAKE_CHANNEL_EMAIL %>" style="color: #b01840; text-decoration: underline;"><%= Report::Identity::INTAKE_CHANNEL_EMAIL %></a> to let us know.</p>
+
 <p style="margin: 0;font-size: 14px; color: #3d3b4f;">Thank you for your cooperation in keeping the internet safe.</p>
 
 <% content_for :footnote do %>This is an automated report from <a href="https://phish.directory" style="color: #b01840; text-decoration: underline;">phish.directory</a>. For questions, contact us at <%= @payload[:reporter_email] %>.<br><strong style="font-weight: 500;">Case reference:</strong> <%= @payload[:case_reference] %><% end %>

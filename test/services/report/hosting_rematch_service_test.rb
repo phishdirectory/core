@@ -51,16 +51,17 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
     assert_equal "Vercel", report_case.reload.domain_info["hosting_provider"]
   end
 
-  test "a case that never started is started, and leaves manual review" do
+  test "a case that never started is started here, and leaves manual review" do
     report_case = case_for(tenant)
     report_case.mark_for_manual_review!("No abuse contacts found")
 
     added = without_network { @service.rematch!(report_case) }
 
     assert_equal [ @vercel ], added.map(&:abuse_contact)
-    assert_enqueued_with job: Report::ProcessCaseJob, args: [ report_case.id ]
-    assert_no_enqueued_jobs only: Report::SubmitReportJob
-    assert_not report_case.reload.requires_manual_review
+    assert_enqueued_with job: Report::SubmitReportJob, args: [ added.first.id ]
+    assert_no_enqueued_jobs only: Report::ProcessCaseJob
+    assert report_case.reload.submitting?
+    assert_not report_case.requires_manual_review
   end
 
   test "a contact the case already reported to is not added twice" do
@@ -100,14 +101,13 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
     assert_not_includes picked, closed
   end
 
-  test "a started case whose job was never queued is started on the next run" do
+  test "a second run adds nothing and sends nothing" do
     report_case = case_for(tenant)
-    report_case.add_submission!(@vercel)
+    without_network { @service.rematch!(report_case) }
+    clear_enqueued_jobs
 
-    added = without_network { @service.rematch!(report_case) }
-
-    assert_empty added
-    assert_enqueued_with job: Report::ProcessCaseJob, args: [ report_case.id ]
+    assert_empty without_network { @service.rematch!(report_case) }
+    assert_no_enqueued_jobs
   end
 
   test "a discarded site is not reported" do
@@ -122,5 +122,54 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
     report_case.reportable.verdict.update!(confidence_score: 0.1)
 
     assert_empty without_network { @service.rematch!(report_case) }
+  end
+
+  test "a pacer spreads the sends to one contact over the hour" do
+    pacer = Report::HostingRematchService::Pacer.new(per_hour: 2)
+    cases = Array.new(3) { submitting_case_for(tenant) }
+
+    travel_to Time.current do
+      without_network { cases.each { |report_case| @service.rematch!(report_case, pacer: pacer) } }
+
+      scheduled = enqueued_jobs.select { |job| job["job_class"] == "Report::SubmitReportJob" }
+                               .map { |job| job["scheduled_at"] ? Time.iso8601(job["scheduled_at"]) - Time.current : 0 }
+      assert_equal [ 0, 1800, 3600 ], scheduled.map(&:round).sort
+    end
+    assert_in_delta 3600, pacer.span, 1
+  end
+
+  test "each contact has its own pace" do
+    pacer = Report::HostingRematchService::Pacer.new(per_hour: 1)
+
+    assert_equal 0, pacer.wait_for(@vercel)
+    assert_equal 0, pacer.wait_for(@trusted)
+    assert_equal 1.hour, pacer.wait_for(@vercel)
+  end
+
+  test "a case that never started sends each submission on its own contact's turn" do
+    pacer = Report::HostingRematchService::Pacer.new(per_hour: 1)
+    pacer.wait_for(@vercel)
+    report_case = case_for(tenant)
+
+    travel_to Time.current do
+      added = without_network { @service.rematch!(report_case, pacer: pacer) }
+
+      job = enqueued_jobs.find { |queued| queued["job_class"] == "Report::SubmitReportJob" }
+      assert_equal [ added.first.id ], job["arguments"]
+      assert_in_delta 3600, Time.iso8601(job["scheduled_at"]) - Time.current, 1
+    end
+    assert_no_enqueued_jobs only: Report::ProcessCaseJob
+  end
+
+  test "a pending case with submissions waits for its own ProcessCaseJob" do
+    report_case = case_for(tenant)
+    earlier = report_case.add_submission!(@trusted)
+
+    added = without_network { @service.rematch!(report_case) }
+
+    assert report_case.reload.pending?
+    assert_equal [ @vercel ], added.map(&:abuse_contact)
+    Report::ProcessCaseJob.perform_now(report_case.id)
+    assert_enqueued_with job: Report::SubmitReportJob, args: [ earlier.id ]
   end
 end

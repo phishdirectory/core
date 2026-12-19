@@ -38,12 +38,36 @@ module Report
       reportable.domain
     end
 
-    # The submissions added. A case that never started (it had no contacts
-    # and went to manual review) is started through Report::ProcessCaseJob,
-    # which queues its sends. That also happens when nothing new was added,
-    # so a run that failed to queue the job is repaired by the next one.
-    # Otherwise each new submission is queued here.
-    def rematch!(report_case)
+    # Spreads the sends to each contact over time, so one run does not mail
+    # a platform's abuse desk thousands of reports in an hour. Each contact
+    # gets at most per_hour sends in any hour, counted from the run's start.
+    class Pacer
+      def initialize(per_hour:)
+        raise ArgumentError, "per_hour must be positive" unless per_hour.to_i.positive?
+
+        @per_hour = per_hour.to_i
+        @counts = Hash.new(0)
+      end
+
+      # How long to wait before the next send to this contact.
+      def wait_for(contact)
+        slot = @counts[contact.id]
+        @counts[contact.id] += 1
+        (slot * 3600.0 / @per_hour).seconds
+      end
+
+      # How long the last send waits, across all contacts.
+      def span
+        ((@counts.values.max || 0) - 1).clamp(0..) * 3600.0 / @per_hour
+      end
+    end
+
+    # The submissions added, each queued to send. A case that never started
+    # (it had no contacts and went to manual review) is started here, so that
+    # Report::ProcessCaseJob, which sends every ready submission at once,
+    # never runs for it. With a pacer, each send waits its turn for its
+    # contact.
+    def rematch!(report_case, pacer: nil)
       return [] unless still_reportable?(report_case)
 
       host = self.class.lookup_target(report_case)
@@ -52,12 +76,23 @@ module Report
       lookup = Report::DomainLookupService.new(logger: logger).lookup(host)
       return [] unless lookup
 
-      added = report_case.with_lock { add_missing_submissions(report_case, lookup) }
+      added = report_case.with_lock do
+        had_none = report_case.submissions.none?
+        submissions = add_missing_submissions(report_case, lookup)
+        # A pending case with submissions already has a ProcessCaseJob on the
+        # way, which sends ours too. Starting it here would make that job skip
+        # the older ones.
+        report_case.start_submitting! if had_none && submissions.any? && report_case.may_start_submitting?
+        submissions
+      end
 
-      if report_case.pending?
-        Report::ProcessCaseJob.perform_later(report_case.id) if report_case.submissions.any?
-      else
-        added.each { |submission| Report::SubmitReportJob.perform_later(submission.id) }
+      # If this run dies before the sends below are queued, the submissions
+      # stay unsent: a re-run adds nothing. The rake task logs such a case as
+      # FAILED, for a person to send by hand.
+
+      added.each do |submission|
+        wait = pacer ? pacer.wait_for(submission.abuse_contact) : 0.seconds
+        Report::SubmitReportJob.set(wait: wait).perform_later(submission.id)
       end
 
       added
