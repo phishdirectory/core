@@ -1,0 +1,168 @@
+<% content_for :title, "MCP server" %>
+<% code = "text-ink font-medium" %>
+<% block = "bg-nav border border-line font-mono text-sm p-4 overflow-x-auto rounded-[var(--radius-panel)]" %>
+
+<div>
+  <h1 class="text-3xl font-medium tracking-[-0.03em] mb-4">MCP server</h1>
+  <p class="text-lg text-secondary mb-8 font-light">
+    Let Claude and other AI clients check links, domains, email addresses and phone numbers with
+    phish.directory.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Overview</h2>
+  <p class="text-secondary mb-4">
+    phish.directory has a Model Context Protocol (MCP) server. An AI client connects to it, and
+    you sign in with your phish.directory account. The client then calls the tools as you, with
+    your account level. You can ask questions such as "is this link safe?", or paste a
+    suspicious message.
+  </p>
+  <p class="text-secondary mb-8">
+    The server URL is <code class="<%= code %>">https://phish.directory/mcp</code>. It uses
+    Streamable HTTP and OAuth 2.0. The client finds the sign-in pages by itself: you do not need
+    an API key or a client ID. We turn the server on account by account. If the client says that
+    the MCP server is not on for your account, write to <%= SiteIdentity::SUPPORT_EMAIL %>.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3" id="connect-claude">Connect Claude</h2>
+  <p class="text-secondary mb-4">
+    In claude.ai or the Claude desktop app, add phish.directory as a custom connector:
+  </p>
+  <ol class="list-decimal pl-6 space-y-2 mb-8 font-light">
+    <li>Open <strong>Settings</strong>, then <strong>Connectors</strong>.</li>
+    <li>Select <strong>Add custom connector</strong>.</li>
+    <li>Type the name <code class="<%= code %>">phish.directory</code> and the URL <code class="<%= code %>">https://phish.directory/mcp</code>. Then select <strong>Add</strong>.</li>
+    <li>Select <strong>Connect</strong>. Sign in to phish.directory if you are not signed in.</li>
+    <li>On the consent page, select <strong>Allow</strong>. The page always grants <code class="<%= code %>">check</code>.</li>
+  </ol>
+
+  <h2 class="text-xl font-medium mt-10 mb-3" id="connect-claude-code">Connect Claude Code</h2>
+  <p class="text-secondary mb-4">Add the server from a terminal:</p>
+  <div class="<%= block %> mb-4">
+<pre>claude mcp add --transport http phish-directory https://phish.directory/mcp</pre>
+  </div>
+  <p class="text-secondary mb-8">
+    Then start Claude Code, type <code class="<%= code %>">/mcp</code>, select
+    <code class="<%= code %>">phish-directory</code> and select <strong>Authenticate</strong>.
+    Your browser opens the sign-in and consent pages. Another MCP client that supports Streamable
+    HTTP and OAuth connects with the same URL.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Tools</h2>
+  <p class="text-secondary mb-4">
+    Every account can use the tools below. Each tool also takes an optional
+    <code class="<%= code %>">intent</code>: one or two sentences from the AI client on why it
+    calls the tool.
+  </p>
+  <div class="overflow-x-auto mb-4">
+    <table class="data-table" id="mcp-tools">
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>What it does</th>
+        </tr>
+      </thead>
+      <tbody class="text-sm">
+        <% [
+          ["pd_check", "Checks one link, domain, email address or phone number, and gives its verdict."],
+          ["pd_check_bulk", "Checks up to 100 values in one call."],
+          ["pd_get_verdict", "Explains a verdict: the sources, their confidence and the phishing kit rules that matched."],
+          ["pd_whois", "Gives the registration data of a domain, such as the date it was registered."],
+          ["pd_feedback", "Sends a report about a tool problem, or asks for a tool that does not exist."]
+        ].each do |name, line| %>
+          <tr>
+            <td class="font-mono whitespace-nowrap"><%= name %></td>
+            <td><%= line %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p class="text-secondary mb-4">
+    A new check does not wait for every source. When a check is still running, the result says
+    so, and the client calls again after <code class="<%= code %>">retry_after_seconds</code>.
+    A verdict of <code class="<%= code %>">unknown</code> means that no source knows the value
+    yet. It does not mean that the value is safe.
+  </p>
+  <p class="text-secondary mb-8">
+    Tools for staff (the review queue, report cases, protections and IOK indicators) come later.
+    They will be off until we turn them on for an account.
+  </p>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Prompts and skills</h2>
+  <p class="text-secondary mb-8">
+    The server gives the task <code class="<%= code %>">check-suspicious-message</code> as an MCP
+    prompt and as a skill. Use it with a suspicious email, text message or post. The client finds
+    every link, address and phone number in the message, checks them all in one call, and
+    explains each threat. In Claude Code, the prompt is a slash command.
+  </p>
+
+  <section id="scopes">
+    <h2 class="text-xl font-medium mt-10 mb-3">Scopes</h2>
+    <p class="text-secondary mb-4">
+      The consent page always grants <code class="<%= code %>">check</code>. It shows a checkbox for
+      each other scope that your account level allows. The four staff scopes are off until we turn
+      them on for your account. The
+      <%= link_to "MCP scopes table", "#{docs_page_path(page: 'oauth')}#mcp-scopes", class: "link" %>
+      on the OAuth page gives the details.
+    </p>
+    <div class="overflow-x-auto mb-8">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Scope</th>
+            <th>Consent page label</th>
+            <th>Who can grant it</th>
+          </tr>
+        </thead>
+        <tbody class="text-sm">
+          <% McpTools::Scopes::ALL.each do |scope| %>
+            <tr>
+              <td class="font-mono"><%= scope.name %></td>
+              <td><%= scope.name == McpTools::Scopes::ALWAYS ? "Always granted" : scope.label %></td>
+              <td>
+                <%= scope.min_level == :user ? "Every account" : "Accounts at #{scope.min_level} level or higher" %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="logging">
+    <h2 class="text-xl font-medium mt-10 mb-3">What we record</h2>
+    <ul class="space-y-2 mb-8 font-light">
+      <% [
+        ["Each request", "We store one API request record with your account, the AI client, the tool name, the intent and the request body with secrets removed. Admins use it to find problems and to improve the tools."],
+        ["Feedback reports", "When the AI client calls pd_feedback, we store its report: the category, the tool, a summary, the details and the intent. Admins of phish.directory read the reports."],
+        ["Checked values", "We store each value that a tool checks, as we do when you check a value on the website or with the API."]
+      ].each do |label, detail| %>
+        <li class="flex items-start gap-3">
+          <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+          <span><strong><%= label %></strong>: <%= detail %></span>
+        </li>
+      <% end %>
+    </ul>
+    <p class="text-secondary mb-8">
+      The AI client writes the intent and the reports. The server tells it to leave out names and
+      other personal details.
+    </p>
+  </section>
+
+  <section id="revoke">
+    <h2 class="text-xl font-medium mt-10 mb-3">Revoke access</h2>
+    <p class="text-secondary mb-8">
+      Open <%= link_to "Connected apps", oauth_authorized_applications_path, class: "link" %> in your
+      dashboard and select <strong>Revoke</strong> next to the client. The client loses access at
+      once, and must ask you to sign in again. You can also remove the connector in the client.
+    </p>
+  </section>
+
+  <h2 class="text-xl font-medium mt-10 mb-3">Limits</h2>
+  <p class="text-secondary mb-8">
+    Each token can make 60 requests in 10 seconds, 200 requests a minute and 1,000 requests an
+    hour. One tool call is one request, also a <code class="<%= code %>">pd_check_bulk</code> call
+    with 100 values. A client that goes over the limit gets HTTP
+    <code class="<%= code %>">429</code>. See <%= link_to "Rate limits", docs_page_path(page: "rate-limits"), class: "link" %>.
+  </p>
+</div>

@@ -54,7 +54,7 @@
 
         <div class="mb-6">
           <div class="label-mono px-2 mb-1.5">Features</div>
-          <% [["reporting", "Automated reporting"], ["trusted-sources", "Trusted sources"], ["iok", "IOK detection"], ["xarf", "X-ARF report tool"]].each do |page, label| %>
+          <% [["mcp", "MCP server"], ["reporting", "Automated reporting"], ["trusted-sources", "Trusted sources"], ["iok", "IOK detection"], ["xarf", "X-ARF report tool"]].each do |page, label| %>
             <%= link_to docs_page_path(page: page), class: link_class.call(params[:page] == page) do %>
               <span><%= label %></span>
             <% end %>
