@@ -210,8 +210,10 @@ jobs:
           HOST_KEY: ${{ vars.ARTHUR_HOST_KEY }}
           REF: ${{ env.IMAGE }}:${{ needs.pick.outputs.sha }}
         # The new slot pulls the image and migrates before it answers /up. The
-        # deploy command gives it 5 minutes after the start.
-        timeout-minutes: 20
+        # deploy command gives it 5 minutes after the start. If an earlier
+        # deploy still runs on arthur (a job that timed out), the command first
+        # waits up to 16 minutes for it.
+        timeout-minutes: 40
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
