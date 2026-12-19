@@ -24,8 +24,14 @@ class Rack::Attack
   ### Throttle Spammy Clients ###
   # If any single client IP is making tons of requests, then they're
   # having a problem that we can help with. (Alarm bells ring)
+  # Anthropic's servers send the sign-in and discovery requests of every
+  # claude.ai user from one small range, so they skip this rule (see the MCP
+  # rules below).
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    req.remote_ip unless req.path.start_with?("/assets")
+    next if req.path.start_with?("/assets")
+    next if mcp_platform?(req) && mcp_unauthenticated?(req)
+
+    req.remote_ip
   end
 
   ### Prevent Brute-Force Login Attacks ###
@@ -133,6 +139,44 @@ class Rack::Attack
   # bounds unauthenticated API traffic by source instead.
   throttle("api/unauthenticated/ip", limit: 30, period: 1.minute) do |req|
     req.remote_ip if api_request?(req) && ApiCredential.from(req).blank?
+  end
+
+  ### MCP OAuth ###
+  #
+  # MCP clients discover, register and sign in without a credential, so these
+  # requests are bounded by source. A token request with the
+  # client_credentials grant comes from a confidential client with its own
+  # secret, and is not one of them.
+  MCP_OAUTH_PATHS = %w[/oauth/register /oauth/authorize /oauth/token /oauth/revoke].freeze
+  MCP_REGISTER_PATH = "/oauth/register"
+  # Where claude.ai's servers send their requests from.
+  MCP_PLATFORM_RANGE = IPAddr.new("160.79.104.0/21")
+
+  def self.mcp_unauthenticated?(req)
+    path = req.path
+    return req.get_header("HTTP_AUTHORIZATION").blank? if path == "/mcp"
+    return true if path.start_with?("/.well-known/")
+    return false unless MCP_OAUTH_PATHS.include?(path)
+
+    !(path == "/oauth/token" && req.params["grant_type"] == "client_credentials")
+  end
+
+  def self.mcp_platform?(req)
+    MCP_PLATFORM_RANGE.include?(req.remote_ip)
+  rescue IPAddr::InvalidAddressError
+    false
+  end
+
+  throttle("mcp/platform", limit: 3_000, period: 1.minute) do |req|
+    "platform" if mcp_platform?(req) && mcp_unauthenticated?(req)
+  end
+
+  throttle("mcp/unauthenticated/ip", limit: 30, period: 1.minute) do |req|
+    req.remote_ip if !mcp_platform?(req) && mcp_unauthenticated?(req)
+  end
+
+  throttle("oauth_register/ip", limit: 10, period: 1.minute) do |req|
+    req.remote_ip if req.path == MCP_REGISTER_PATH && req.post? && !mcp_platform?(req)
   end
 
   ### Public XARF Utility ###

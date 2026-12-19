@@ -39,4 +39,22 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
       headers: :any,
       methods: [ :get ]
   end
+
+  # MCP clients that run in a browser (claude.ai) read the discovery documents,
+  # register, trade codes for tokens and call /mcp from their own origin. None
+  # of these uses cookies, so any origin may call them without credentials.
+  # The consent page (/oauth/authorize) is not here: it is a page the person
+  # opens, not an API.
+  allow do
+    origins "*"
+
+    %w[/mcp /.well-known/* /oauth/token /oauth/register /oauth/revoke].each do |path|
+      resource path,
+        headers: :any,
+        methods: %i[get post delete options],
+        expose: %w[WWW-Authenticate Mcp-Protocol-Version Mcp-Session-Id],
+        max_age: 600,
+        credentials: false
+    end
+  end
 end
