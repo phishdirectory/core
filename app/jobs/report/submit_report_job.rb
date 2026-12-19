@@ -20,6 +20,16 @@ module Report
       submission = Report::Submission.find_by(id: submission_id)
       return unless submission&.undelivered?
 
+      # A dispute overturned the case: the site is protected.
+      if submission.case.site_protected?
+        # A withdrawal can skip it between the read above and this line.
+        return unless submission.reload.may_skip?
+
+        submission.skip!
+        logger.info("[Report::SubmitReportJob] Skipped #{submission.public_id}: the reported site is protected")
+        return release_dependents(submission)
+      end
+
       # The dependency's own delivery enqueues this job again once it settles.
       return unless submission.dependency_satisfied?
 

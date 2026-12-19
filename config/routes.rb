@@ -238,6 +238,14 @@ Rails.application.routes.draw do
           post :resolve
           post :rotate_public_link
         end
+
+        resources :disputes, only: [], controller: "case_disputes" do
+          member do
+            post :uphold
+            post :overturn
+            post :dismiss
+          end
+        end
       end
     end
 

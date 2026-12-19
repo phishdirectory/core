@@ -1,0 +1,28 @@
+<%= @follow_up ? "DISPUTE FOLLOW-UP" : "CASE DISPUTED" %>
+<%= @follow_up ? "=================" : "=============" %>
+
+<% if @follow_up -%>
+The sender of this dispute wrote again. The dispute is <%= @dispute.status.humanize(capitalize: false) %>.
+<% else -%>
+Someone disputes the classification of this case. The case keeps
+reporting until you overturn the dispute. Uphold, overturn or dismiss it
+on the case page.
+<% end -%>
+
+CASE DETAILS
+------------
+Case Number: <%= @case.case_number %>
+Domain: <%= @case.domain_name %>
+<% if @case.url_value.present? -%>
+URL: <%= @case.url_value %>
+<% end -%>
+Verdict: <%= @case.verdict_snapshot&.classification %>
+
+EMAIL
+-----
+From: <%= @email.from_address %> (<%= @dispute.sender_verified? ? "SPF verified" : "not verified, we do not email this sender" %>)
+Subject: <%= @email.subject %>
+
+<%= @email.body_text.presence || strip_tags(@email.body_html.to_s) %>
+
+Review the dispute: <%= admin_report_case_url(@case) %>

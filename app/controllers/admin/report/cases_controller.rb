@@ -19,12 +19,16 @@ module Admin
           @cases = @cases.needs_manual_review
         end
 
+        @cases = @cases.disputed if params[:disputed] == "true"
+
         @cases = @cases.search(params[:q]) if params[:q].present?
+        @disputed_case_ids = ::Report::CaseDispute.under_review.where(case_id: @cases.map(&:id)).distinct.pluck(:case_id).to_set
       end
 
       def show
         @submissions = @case.submissions.includes(:abuse_contact).order(created_at: :asc)
         @emails = @case.emails.order(received_at: :desc)
+        @disputes = @case.disputes.includes(:emails, :resolved_by).order(created_at: :desc)
       end
 
       def retry_submission

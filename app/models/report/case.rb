@@ -45,6 +45,11 @@ class Report::Case < ApplicationRecord
            dependent: :destroy,
            inverse_of: :case
 
+  has_many :disputes, class_name: "Report::CaseDispute",
+           foreign_key: :case_id,
+           dependent: :destroy,
+           inverse_of: :case
+
   has_many :abuse_contacts, through: :submissions
 
   validates :case_number, presence: true, uniqueness: true
@@ -57,6 +62,7 @@ class Report::Case < ApplicationRecord
   # the same site would only send the same reports again.
   scope :unresolved, -> { where.not(status: "resolved") }
   scope :needs_manual_review, -> { where(requires_manual_review: true) }
+  scope :disputed, -> { where(id: Report::CaseDispute.under_review.select(:case_id)) }
 
   # Matches the case number, or the domain or URL the case reports.
   scope :search, ->(term) {
@@ -95,6 +101,13 @@ class Report::Case < ApplicationRecord
 
     event :resolve do
       transitions from: %i[awaiting_response partially_resolved escalated], to: :resolved
+      after { update!(resolved_at: Time.current) }
+    end
+
+    # A dispute showed the classification was wrong, whatever the case had
+    # sent so far.
+    event :withdraw do
+      transitions from: %i[pending submitting awaiting_response partially_resolved escalated], to: :resolved
       after { update!(resolved_at: Time.current) }
     end
 
@@ -225,12 +238,47 @@ class Report::Case < ApplicationRecord
     return if resolved? || escalated?
 
     if submissions.unfinished.none?
-      resolve! if may_resolve?
+      # SubmitReportJob skipped the last reports because the site is protected.
+      if site_protected?
+        withdraw! if may_withdraw?
+      elsif may_resolve?
+        resolve!
+      end
     elsif submissions.resolved.exists?
       partial_resolve! if may_partial_resolve?
     elsif submissions.undelivered.none? && submissions.awaiting_reply.exists?
       await_responses! if may_await_responses?
     end
+  end
+
+  # Someone disputes the classification and a person has not decided yet.
+  # A dispute holds nothing: reports keep going out while the team reviews
+  # it, so that one email cannot delay a takedown.
+  def disputed?
+    disputes.under_review.exists?
+  end
+
+  # Stops a case whose classification was wrong. The reported record is
+  # protected, which makes SubmitReportJob skip every report not sent yet,
+  # and the case is resolved. Reports already sent stay sent.
+  def withdraw_after_dispute!(user:, reason:)
+    protect_reportable!(user: user, reason: reason)
+    # A pending report has no job running. A queued one may be in the middle
+    # of its delivery, so its job skips it on its next run.
+    submissions.pending.find_each(&:skip!)
+
+    reload
+    withdraw! if may_withdraw?
+  end
+
+  # The reported record is protected, or the domain of a reported URL is:
+  # nothing about it may be reported.
+  def site_protected?
+    record = reportable
+    return true if record.nil? || record.protected?
+    return false unless record.is_a?(Phish::Url) && record.domain.present?
+
+    Phish::Domain.protection_for(record.domain).present?
   end
 
   def mark_for_manual_review!(reason)
@@ -244,6 +292,24 @@ class Report::Case < ApplicationRecord
 
   def generate_public_token
     self.public_token ||= self.class.generate_public_token
+  end
+
+  def protect_reportable!(user:, reason:)
+    record = reportable
+    return if record.nil? || record.protected?
+
+    # A savepoint, so that a protection someone else added at the same moment
+    # does not abort the caller's transaction. Either way the site is protected.
+    Phish::Protection.transaction(requires_new: true) do
+      Phish::Protection.create!(
+        protectable_type: record.class.name,
+        protectable_value: record.observed_value,
+        protected_by: user,
+        reason: reason
+      )
+    end
+  rescue ActiveRecord::RecordNotUnique
+    nil
   end
 
   def cleared?(record)

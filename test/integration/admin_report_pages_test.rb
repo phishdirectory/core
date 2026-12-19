@@ -81,4 +81,54 @@ class AdminReportPagesTest < ActionDispatch::IntegrationTest
     get old_url.delete_prefix(Rails.application.config.x.app_host)
     assert_response :not_found
   end
+
+  def open_dispute
+    email = @case.emails.create!(direction: "inbound", from_address: "owner@site.example",
+                                 subject: "Not phishing", body_text: "DISPUTE BODY TEXT")
+    Report::CaseDispute.open_or_continue!(@case, email).first
+  end
+
+  test "the case page shows an open dispute and the disputed filter finds it" do
+    dispute = open_dispute
+    other = create_test_report_case
+
+    get admin_report_case_path(@case)
+    assert_includes response.body, "DISPUTE BODY TEXT"
+    assert_select "form[action=?]", uphold_admin_report_case_dispute_path(@case, dispute)
+
+    get admin_report_cases_path(disputed: "true")
+    assert_includes response.body, @case.case_number
+    assert_not_includes response.body, other.case_number
+  end
+
+  test "upholding a dispute needs a reason for the sender" do
+    dispute = open_dispute
+
+    post uphold_admin_report_case_dispute_path(@case, dispute)
+    assert dispute.reload.under_review?
+
+    post uphold_admin_report_case_dispute_path(@case, dispute), params: { resolution_note: "Still a phishing kit." }
+    assert_redirected_to admin_report_case_path(@case, anchor: "disputes")
+    assert dispute.reload.upheld?
+  end
+
+  test "an admin can overturn a dispute" do
+    dispute = open_dispute
+
+    post overturn_admin_report_case_dispute_path(@case, dispute)
+
+    assert dispute.reload.overturned?
+    assert @case.reportable.reload.protected?
+  end
+
+  test "a closed dispute stays closed" do
+    dispute = open_dispute
+    post dismiss_admin_report_case_dispute_path(@case, dispute)
+
+    post overturn_admin_report_case_dispute_path(@case, dispute)
+
+    assert dispute.reload.dismissed?
+    assert_not @case.reportable.reload.protected?
+    assert_equal "This dispute is already closed.", flash[:alert]
+  end
 end

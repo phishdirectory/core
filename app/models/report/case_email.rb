@@ -9,6 +9,7 @@ class Report::CaseEmail < ApplicationRecord
 
   belongs_to :case, class_name: "Report::Case"
   belongs_to :submission, class_name: "Report::Submission", optional: true
+  belongs_to :dispute, class_name: "Report::CaseDispute", optional: true, inverse_of: :emails
   belongs_to :action_mailbox_inbound_email,
              class_name: "ActionMailbox::InboundEmail",
              optional: true
@@ -102,10 +103,11 @@ class Report::CaseEmail < ApplicationRecord
     info[:abuse_email].present? ? info : nil
   end
 
-  def self.create_from_outbound!(case_record:, submission: nil, mail:)
+  def self.create_from_outbound!(case_record:, mail:, submission: nil, dispute: nil)
     create!(
       case: case_record,
       submission: submission,
+      dispute: dispute,
       direction: :outbound,
       from_address: mail.from&.first,
       to_addresses: Array(mail.to),

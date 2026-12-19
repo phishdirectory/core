@@ -1,0 +1,11 @@
+We reviewed your dispute about <%= @target %> (case <%= @case.case_number %>) and removed the classification.
+
+We will not report <%= @target %> again, and we closed the case. Reports that we did not send yet are cancelled. Reports that we sent before the review stay with their recipients. To close their tickets, forward this email to them.
+<% if @dispute.resolution_note.present? -%>
+
+Note from the reviewer:
+
+<%= @dispute.resolution_note %>
+<% end -%>
+
+<%= Report::Identity::ORG %>

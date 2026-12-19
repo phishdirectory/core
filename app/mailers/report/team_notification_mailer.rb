@@ -31,6 +31,18 @@ module Report
       mail(subject: env_subject("[Report Failed] #{@contact.name} - Case #{@case.case_number}"))
     end
 
+    # Someone disputes a case's classification, or the sender of a dispute
+    # wrote again. A person upholds, overturns or dismisses it.
+    def case_disputed
+      @dispute = params[:dispute]
+      @email = params[:email]
+      @follow_up = params[:follow_up]
+      @case = @dispute.case
+
+      label = @follow_up ? "Dispute follow-up" : "Dispute"
+      mail(subject: env_subject("[#{label}] #{@case.domain_name} - Case #{@case.case_number}"))
+    end
+
     def case_escalated
       @case = params[:case]
       @reason = params[:reason]

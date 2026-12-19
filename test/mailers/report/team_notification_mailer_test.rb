@@ -32,4 +32,19 @@ class Report::TeamNotificationMailerTest < ActionMailer::TestCase
 
     assert_includes mail.html_part.body.decoded, @case.domain_name
   end
+
+  test "a dispute shows the sender's email and the follow-up label" do
+    email = @case.emails.create!(direction: "inbound", from_address: "owner@site.example",
+                                 subject: "Wrong flag", body_text: "This is my bakery.")
+    dispute, = Report::CaseDispute.open_or_continue!(@case, email)
+
+    mail = Report::TeamNotificationMailer.with(dispute: dispute, email: email, follow_up: false).case_disputed
+    follow_up = Report::TeamNotificationMailer.with(dispute: dispute, email: email, follow_up: true).case_disputed
+
+    assert_equal [ Report::Identity.team_email ], mail.to
+    assert_includes mail.subject, "[Dispute]"
+    assert_includes follow_up.subject, "[Dispute follow-up]"
+    assert_includes mail.text_part.body.decoded, "This is my bakery."
+    assert_includes mail.html_part.body.decoded, "owner@site.example"
+  end
 end

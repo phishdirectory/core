@@ -109,6 +109,41 @@ The `Report::CasesMailbox` (`app/mailboxes/report/cases_mailbox.rb`):
 3. Creates a `Report::CaseEmail` record with the email content
 4. Updates the case's `last_activity_at` timestamp
 
+## Disputes
+
+The public evidence page of a case tells site owners to email the case address to dispute the classification. `Report::CasesMailbox` sorts each email that arrives:
+
+- A reply from an abuse contact of the case moves its submission forward.
+- A reply from Cloudflare can name the real host, which then gets a report.
+- Mail from our own domain, from any known abuse contact, from the domain of any contact of the case (email, web form or API host), and automatic mail (`Auto-Submitted`, `Precedence: bulk`, `noreply@`) is kept on the case and nothing more.
+- Mail from any other sender opens a `Report::CaseDispute`. A later email from the same sender joins the open dispute, or a dispute that was overturned or dismissed in the last 30 days. A reply to an upheld dispute opens a new one, because it brings new information. Shared mail domains (`gmail.com` and others) and the reported site's own domain never count as a desk's domain.
+
+```mermaid
+flowchart TD
+    A[Email to case_x@cases.phish.directory] --> B{Sender}
+    B -->|abuse contact of the case| C[Submission progress]
+    B -->|own domain, known desk, automatic| D[Kept on the case only]
+    B -->|anyone else| E{Dispute from this sender?}
+    E -->|open, or overturned or dismissed in 30 days| F[Join it, tell the team]
+    E -->|no| G[Open a dispute, tell the team]
+    G --> V{SPF verified?}
+    V -->|yes| W[Acknowledge the sender]
+    V -->|no| X[No mail to the sender]
+    G --> I{Admin decides on the case page}
+    I -->|Uphold| J[Classification stays, verified sender gets the reason]
+    I -->|Overturn| K[Site protected, unsent reports skipped, case resolved, verified senders told]
+    I -->|Not a dispute| L[Nothing changes, nobody emailed]
+```
+
+Rules that keep the flow safe from abuse:
+
+- A dispute holds no reports. A phishing operator can write to the case address too, so one email must not delay a takedown.
+- The From header can be forged. A sender counts as verified only when the `Received-SPF` header from Postmark says `pass` and the envelope sender has the same domain as the From address. Only verified senders get mail from us, so the case address cannot send mail to people who did not write.
+- Past `Report::CasesMailbox::TEAM_ALERT_LIMIT` dispute emails in a day, a case emails the team only for new disputes from verified senders. A case has at most `MAX_OPEN_DISPUTES` open disputes; later senders are kept on the case only.
+- After an overturn, the reported record is protected. `Report::SubmitReportJob` skips every report about a protected site, including reports of URL cases on a protected domain, and a Cloudflare answer no longer adds a report to the real host. A case whose last reports were skipped this way resolves itself.
+
+Find open disputes at `/admin/report/cases?disputed=true`. The team gets a `[Dispute]` email for each new dispute and a `[Dispute follow-up]` email for each later email from the same sender.
+
 ## Local Development Testing
 
 ### Option 1: Conductor UI (No External Setup)
