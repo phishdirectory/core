@@ -19,7 +19,7 @@ module Phish
       checkphish: "Phish::CheckphishService",
       urldna: "Phish::UrldnaService",
       hybrid_analysis: "Phish::HybridAnalysisService",
-      cloudflare_radar: "Phish::CloudflareRadarService"
+      cloudflare_radar: "Phish::CloudflareRadarService",
       apivoid: "Phish::ApivoidService",
       iok: "Phish::IokService"
     }.freeze
@@ -40,6 +40,8 @@ module Phish
       checkphish: "CheckPhish",
       urldna: "urlDNA",
       hybrid_analysis: "Hybrid Analysis",
+      cloudflare_radar: "Cloudflare Radar",
+      apivoid: "APIVoid",
       iok: "IOK"
     }.freeze
 
