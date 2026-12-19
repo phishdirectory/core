@@ -63,10 +63,5 @@ module McpTools
       protection: nullable(object(protection_id: STRING, reason: nullable(STRING))),
       trusted_source: nullable(STRING)
     ).freeze
-
-    # The structured content of a tool error (McpTools::ToolError).
-    ERROR = object(
-      { error: object({ code: STRING, message: STRING, retry_after_seconds: INTEGER }, optional: %i[retry_after_seconds]) }
-    ).freeze
   end
 end

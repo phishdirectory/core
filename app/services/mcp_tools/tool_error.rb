@@ -5,15 +5,15 @@ module McpTools
   # a guard that fails. The message goes back to the client as a tool error,
   # so it says the cause and the next call that helps.
   #
-  # code is the error code in the structured result (Schemas::ERROR).
-  # retry_after_seconds is set when a later call can work.
+  # The client gets only the message (BaseTool.error_response), so when a
+  # later call can work, the message says when. code names the kind of
+  # error for the code that raises and rescues it.
   class ToolError < StandardError
-    attr_reader :code, :retry_after_seconds
+    attr_reader :code
 
-    def initialize(message, code: "invalid_argument", retry_after_seconds: nil)
+    def initialize(message, code: "invalid_argument")
       super(message)
       @code = code
-      @retry_after_seconds = retry_after_seconds
     end
   end
 end

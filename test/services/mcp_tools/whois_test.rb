@@ -79,13 +79,13 @@ class McpTools::WhoisTest < ActiveSupport::TestCase
     assert_equal "WHOIS is not available now, try later.", mcp_text(result)
   end
 
-  test "a rate limit gives a tool error with retry_after_seconds" do
+  test "a rate limit gives a tool error that says when to try again" do
     service = service_answering { |_domain| raise Phish::BaseService::RateLimitError.new("limited", retry_after: 42) }
 
     result = whois_with(service, domain: "example.com")
 
     assert result.error?
-    assert_match(/42/, mcp_text(result))
-    assert_equal 42, result.structured_content.dig(:error, :retry_after_seconds)
+    assert_includes mcp_text(result), "Try again in 42 seconds."
+    assert_nil result.structured_content
   end
 end

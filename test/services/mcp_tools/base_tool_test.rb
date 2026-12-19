@@ -39,4 +39,16 @@ class McpTools::BaseToolTest < ActiveSupport::TestCase
     assert result.error?
     assert_equal McpTools::BaseTool::INTERNAL_ERROR, mcp_text(result)
   end
+
+  # The output schema of a tool describes its success result. A strict
+  # client checks structuredContent against it, also on an error.
+  test "an error result has no structured content" do
+    tool = tool_raising(McpTools::ToolError.new("Pass a value."))
+
+    result = mcp_call(tool, user: @user)
+
+    assert result.error?
+    assert_nil result.structured_content
+    assert_not result.to_h.key?(:structuredContent)
+  end
 end

@@ -104,10 +104,10 @@ module McpTools
       def call(server_context:, **arguments)
         user = server_context[:user]
         unless Array(server_context[:scopes]).include?(required_scope)
-          return error_response(missing_scope_message, code: "missing_scope")
+          return error_response(missing_scope_message)
         end
         unless user&.at_least?(min_level)
-          return error_response("Your account level cannot use #{tool_name}.", code: "level_too_low")
+          return error_response("Your account level cannot use #{tool_name}.")
         end
 
         arguments = arguments.except(:intent, "intent")
@@ -120,14 +120,14 @@ module McpTools
         tool.notes(data).each { |note| content << { type: "text", text: note } }
         MCP::Tool::Response.new(content, structured_content: data)
       rescue ToolError => e
-        error_response(e.message, code: e.code, retry_after_seconds: e.retry_after_seconds)
+        error_response(e.message)
       rescue ActiveRecord::RecordNotFound
-        error_response(NOT_FOUND, code: "not_found")
+        error_response(NOT_FOUND)
       rescue ActiveRecord::RecordInvalid => e
         error_response(e.record.errors.full_messages.to_sentence.presence || e.message)
       rescue StandardError => e
         Rails.error.report(e, handled: true, context: { user_id: user&.id, tool: tool_name })
-        error_response(INTERNAL_ERROR, code: "internal_error")
+        error_response(INTERNAL_ERROR)
       end
 
       private
@@ -151,9 +151,12 @@ module McpTools
           "Do not call the tool again until then."
       end
 
-      def error_response(message, code: "invalid_argument", retry_after_seconds: nil)
-        error = { code: code, message: message, retry_after_seconds: retry_after_seconds }.compact
-        MCP::Tool::Response.new([ { type: "text", text: message } ], error: true, structured_content: { error: error })
+      # Only text. The output schema of the tool describes the success
+      # result, and a strict client checks structuredContent against it on
+      # an error too. So the message says all: the cause, the next step and,
+      # when a later call can work, when to try again.
+      def error_response(message)
+        MCP::Tool::Response.new([ { type: "text", text: message } ], error: true)
       end
     end
 

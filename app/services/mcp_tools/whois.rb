@@ -59,8 +59,7 @@ module McpTools
       raise ToolError.new("WHOIS is not available now, try later.", code: "unavailable")
     rescue Phish::BaseService::RateLimitError => e
       seconds = HttpClient.retry_wait(e.retry_after).to_i
-      raise ToolError.new("WHOIS lookups are rate limited. Try again in #{seconds} seconds.",
-                          code: "rate_limited", retry_after_seconds: seconds)
+      raise ToolError.new("WHOIS lookups are rate limited. Try again in #{seconds} seconds.", code: "rate_limited")
     end
   end
 end
