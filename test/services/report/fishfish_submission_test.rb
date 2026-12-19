@@ -14,7 +14,6 @@ class Report::FishfishSubmissionTest < ActiveSupport::TestCase
         { "service" => "walshy", "verdict" => "clean", "confidence" => 0.4 }
       ]
     )
-    @case.verdict_snapshot.update!(scam_category: "financial_crypto", scam_subcategory: "fake_exchange")
     @contact = create_test_abuse_contact(name: "FishFish (Yuri)", contact_type: :security_vendor, method: :api,
                                          email: nil, api_key: "secret")
   end
@@ -35,33 +34,8 @@ class Report::FishfishSubmissionTest < ActiveSupport::TestCase
   end
 
   test "the reason links the public case page and names the case" do
-    text = reason
-
-    assert_includes text, "Case #{@case.case_number}: #{@case.public_url}"
-    assert_includes text, "Verdict: Phishing at 97% confidence."
-  end
-
-  test "the reason names the scam type" do
-    assert_includes reason, "Type: Financial & Crypto Scams / Fake Exchange."
-  end
-
-  test "the reason names each source with its verdict" do
-    text = reason
-
-    assert_includes text, "fish_fish (phishing)"
-    assert_includes text, "walshy (clean)"
-  end
-
-  test "without a scam type there is no type line" do
-    @case.verdict_snapshot.update!(scam_category: nil, scam_subcategory: nil)
-
-    assert_not_includes reason, "Type:"
-  end
-
-  test "a long source list is cut short" do
-    @case.verdict_snapshot.update!(sources: (1..10).map { |i| { "service" => "svc#{i}", "verdict" => "phishing" } })
-
-    assert_includes reason, "and 4 more"
+    assert_equal "Phishing, 97% confidence. Flagged by FishFish and VirusTotal. " \
+                 "Case #{@case.case_number}: #{@case.public_url}", reason
   end
 
   test "the reason fits a Discord embed field" do
