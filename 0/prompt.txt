@@ -1,0 +1,15 @@
+<pasted_content id="800e">
+
+What you need to do:
+1. In the Backblaze console, make an application key with these settings:
+   - Bucket: the same bucket the other hosts use.
+   - File name prefix: arthur/.
+   - Access: read and write.
+2. In your own terminal, run the script below. It needs a real terminal for the hidden prompts, so the ! prefix here does not work. It asks for the keyID and the applicationKey without showing them, and then writes restic-env-arthur.age.
+bash /private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b/scratchpad/arthur-b2-key.sh
+3. Store a copy of arthur's restic password where you keep the other restic passwords. A backup is no use without its password. To get the password, run this command:
+agenix -d secrets/restic-password-arthur.age
+4. Merge PR #128, so CI builds the first image.
+</pasted_content id="800e">
+
+ you can do this with ego borwser
