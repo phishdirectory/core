@@ -1,0 +1,69 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA86DAM6CYY5BKKG5AK2W626",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-review-tools",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "app/mcp_skills/process-review-queue/SKILL.md",
+    "app/services/mcp_tools.rb",
+    "app/services/mcp_tools/base_tool.rb",
+    "app/services/mcp_tools/base_write_tool.rb",
+    "app/services/mcp_tools/classify.rb",
+    "app/services/mcp_tools/confirmation.rb",
+    "app/services/mcp_tools/get_next_review.rb",
+    "app/services/mcp_tools/get_verdict.rb",
+    "app/services/mcp_tools/mark_clean.rb",
+    "app/services/mcp_tools/review_item.rb",
+    "app/services/mcp_tools/skip_review.rb",
+    "app/services/review/queue.rb",
+    "test/integration/mcp_endpoint_test.rb",
+    "test/services/mcp_tools/classify_test.rb",
+    "test/services/mcp_tools/confirmation_test.rb",
+    "test/services/mcp_tools/get_next_review_test.rb",
+    "test/services/mcp_tools/mark_clean_test.rb",
+    "test/services/mcp_tools/output_schemas_test.rb",
+    "test/services/mcp_tools/server_test.rb",
+    "test/services/mcp_tools/skills_test.rb",
+    "test/services/mcp_tools/skip_review_test.rb",
+    "test/services/review/queue_test.rb",
+    "test/test_helper.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 2,
+    "cache_creation_tokens": 3064,
+    "cache_read_tokens": 282914,
+    "output_tokens": 742,
+    "api_call_count": 1,
+    "subagent_tokens": {
+      "input_tokens": 6,
+      "cache_creation_tokens": 1959,
+      "cache_read_tokens": 440864,
+      "output_tokens": 3287,
+      "api_call_count": 3
+    }
+  },
+  "redaction": {
+    "replacements": 58,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 30,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
