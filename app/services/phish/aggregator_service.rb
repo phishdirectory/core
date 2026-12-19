@@ -100,10 +100,19 @@ module Phish
     # The calls are IO bound, so threads run them side by side and a check
     # takes as long as the slowest vendor, not the sum of them. All of them
     # share one deadline; a vendor still running then counts as failed.
+    #
+    # A thread does not hold a database connection for its whole call. Each
+    # query checks one out and hands it back, so a vendor that waits 30
+    # seconds on HTTP holds no connection. Ten vendors on three job threads
+    # once held 30 connections from a pool of 5, and checks failed with
+    # "could not obtain a connection". The ensure returns anything a vendor
+    # leased for good.
     def call_services(services, method, value)
       threads = services.select { |service| service.respond_to?(method) }.to_h do |service|
         thread = Thread.new do
-          ActiveRecord::Base.connection_pool.with_connection { call_one(service, method, value) }
+          call_one(service, method, value)
+        ensure
+          ActiveRecord::Base.connection_handler.clear_active_connections!(:all)
         end
         [ service, thread ]
       end
