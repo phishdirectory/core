@@ -81,6 +81,9 @@ Rails.application.config.to_prepare do
   Doorkeeper::AuthorizedApplicationsController.layout "dashboard"
 
   # The MCP rules for applications and tokens (app/models/concerns/oauth/).
-  Doorkeeper::Application.include(Oauth::McpApplicationRules) unless Doorkeeper::Application < Oauth::McpApplicationRules
-  Doorkeeper::AccessToken.prepend(Oauth::McpTokenRules) unless Doorkeeper::AccessToken < Oauth::McpTokenRules
+  # Doorkeeper's classes are not reloaded, but these modules are, so the guard
+  # compares names: a reload must not add the rules a second time.
+  added = ->(klass, mod) { klass.ancestors.any? { |ancestor| ancestor.name == mod.name } }
+  Doorkeeper::Application.include(Oauth::McpApplicationRules) unless added.call(Doorkeeper::Application, Oauth::McpApplicationRules)
+  Doorkeeper::AccessToken.prepend(Oauth::McpTokenRules) unless added.call(Doorkeeper::AccessToken, Oauth::McpTokenRules)
 end

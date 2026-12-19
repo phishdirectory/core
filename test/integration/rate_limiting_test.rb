@@ -200,6 +200,33 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
   end
 
+  test "any format suffix on token or authorize does not skip the unauthenticated limit" do
+    30.times { post "/oauth/token.x-y", params: { grant_type: "authorization_code", code: "x" }, headers: from }
+    post "/oauth/token.x-y", params: { grant_type: "authorization_code", code: "x" }, headers: from
+    assert_response :too_many_requests
+
+    get "/oauth/authorize.x-y", headers: from
+    assert_response :too_many_requests
+  end
+
+  test "a basic header with no secret does not skip the unauthenticated limit" do
+    application = Doorkeeper::Application.create!(name: "Pub", redirect_uri: "https://example.com/cb",
+                                                  confidential: false, dynamic: true, scopes: "check")
+    basic = ActionController::HttpAuthentication::Basic.encode_credentials(application.uid, "")
+
+    31.times { post "/oauth/token", params: { grant_type: "authorization_code", code: "x" }, headers: from.merge("Authorization" => basic) }
+
+    assert_response :too_many_requests
+  end
+
+  test "a client_credentials body under another query grant does not skip the unauthenticated limit" do
+    31.times do
+      post "/oauth/token?grant_type=authorization_code", params: { grant_type: "client_credentials", code: "x" }, headers: from
+    end
+
+    assert_response :too_many_requests
+  end
+
   test "a confidential client that authenticates is not limited by the mcp rules" do
     application = Doorkeeper::Application.create!(name: "Partner", redirect_uri: "https://example.com/cb", scopes: "read")
 

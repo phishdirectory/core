@@ -153,10 +153,10 @@ class Rack::Attack
   MCP_PLATFORM_RANGE = IPAddr.new("160.79.104.0/21")
 
   # The path without a format suffix or a trailing slash. Rails serves
-  # /oauth/register.json and /oauth/token.json from the same actions, so a
-  # rule that compares the raw path would miss them.
+  # /oauth/token.json (and any other suffix) from the same action, so a rule
+  # that compares the raw path would miss it.
   def self.mcp_path(req)
-    req.path.sub(%r{\.\w+\z}, "").chomp("/")
+    req.path.sub(%r{\.[^/.]+\z}, "").chomp("/")
   end
 
   def self.mcp_unauthenticated?(req)
@@ -170,11 +170,30 @@ class Rack::Attack
 
   # A token or revoke request that carries a client secret comes from a
   # confidential client, which keeps the limits it had before (req/ip).
+  # The parameters are read the way Rails reads them (the query string wins
+  # over the body), so a request cannot show Rack::Attack one grant and
+  # Doorkeeper another. A Basic header counts only when it holds a secret.
   def self.confidential_client?(req, path)
     return false unless path == "/oauth/token" || path == "/oauth/revoke"
-    return true if req.params["grant_type"] == "client_credentials"
 
-    req.params["client_secret"].present? || req.get_header("HTTP_AUTHORIZATION").to_s.start_with?("Basic ")
+    params = rails_params(req)
+    return true if params["grant_type"] == "client_credentials"
+
+    params["client_secret"].present? || basic_secret?(req)
+  end
+
+  def self.rails_params(req)
+    ActionDispatch::Request.new(req.env).parameters
+  rescue ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError
+    {}
+  end
+
+  def self.basic_secret?(req)
+    header = req.get_header("HTTP_AUTHORIZATION").to_s
+    return false unless header.start_with?("Basic ")
+
+    _id, secret = Base64.decode64(header.delete_prefix("Basic ")).split(":", 2)
+    secret.present?
   end
 
   def self.mcp_platform?(req)
