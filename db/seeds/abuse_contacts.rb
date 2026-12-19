@@ -11,7 +11,7 @@ module Seeds
       # Registrars (priority: 10)
       { name: "1API", contact_type: :registrar, method: :email, email: "abuse@1api.net", priority: 10 },
       { name: "Alibaba Cloud", contact_type: :registrar, method: :email, email: "infosec@service.aliyun.com", priority: 10 },
-      { name: "Cloudflare", contact_type: :registrar, method: :web_form, web_form_url: "https://abuse.cloudflare.com/", priority: 10, hostname_patterns: [ "cloudflare.com", "cloudflare.net", "pages.dev" ], notes: "The abuse@cloudflare.com email will not work and will redirect you to the form." },
+      { name: "Cloudflare", contact_type: :registrar, method: :api, web_form_url: "https://abuse.cloudflare.com/", priority: 10, hostname_patterns: [ "cloudflare.com", "cloudflare.net", "pages.dev" ], notes: "Sent through the Abuse Reports API as our account, so reports show in the dashboard. The abuse@cloudflare.com email will not work." },
       { name: "Communigal Communications", contact_type: :registrar, method: :email, email: "abuse@galcomm.com", priority: 10 },
       { name: "Cosmotown", contact_type: :registrar, method: :email, email: "abuse@cosmotown.com", priority: 10 },
       { name: "Eranet International Limited", contact_type: :registrar, method: :email, email: "support@tnet.hk", priority: 10 },

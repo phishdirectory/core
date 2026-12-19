@@ -7,6 +7,7 @@ module Report
     # Handler => patterns in the contact name that select it.
     HANDLERS = {
       "cleandns" => [ "cleandns" ],
+      "cloudflare" => [ "cloudflare" ],
       "google_safe_browsing" => [ "google safe" ],
       "phishtank" => [ "phishtank" ],
       "urlscan" => [ "urlscan" ],
@@ -71,6 +72,60 @@ module Report
       Report::CheckCleandnsStatusJob.set(wait: Report::CheckCleandnsStatusJob::INTERVAL).perform_later(submission.id)
 
       response.dig("reports", 0, "id") || response["id"] if response.is_a?(Hash)
+    end
+
+    # https://developers.cloudflare.com/api/abuse-reports/methods/create/
+    #
+    # Sent as our own account, so each report shows under "Submitted by your
+    # account" in the dashboard. The token needs "Account > Trust and Safety:
+    # Edit". The host learns who reported; the site owner, who here is the
+    # phisher, does not.
+    def submit_cloudflare
+      account_id = cloudflare_credentials[:account_id]
+      raise ServiceError, "Cloudflare account_id not configured" if account_id.blank?
+
+      conn = connection(base_url: Phish::CloudflareRadarService::BASE_URL, headers: { "Authorization" => "Bearer #{cloudflare_abuse_token}" })
+      response = post(conn, "accounts/#{account_id}/abuse-reports/abuse_phishing", {
+        act: "abuse_phishing",
+        name: Report::Identity::ORG,
+        company: Report::Identity::ORG,
+        email: report_case.email_address,
+        email2: report_case.email_address,
+        urls: payload.target_url,
+        justification: report_text.truncate(5000),
+        host_notification: "send",
+        owner_notification: "send-anon"
+      })
+
+      raise ServiceError, "Cloudflare rejected report: #{cloudflare_errors(response)}" if response.is_a?(Hash) && response["success"] == false
+
+      cloudflare_report_id(response)
+    end
+
+    # A token of its own wins, because the scanner token in credentials does
+    # not usually carry the Trust and Safety permission.
+    def cloudflare_abuse_token
+      token = abuse_contact.api_key.presence ||
+              cloudflare_credentials[:abuse_api_token].presence ||
+              cloudflare_credentials[:api_token]
+      raise ServiceError, "Cloudflare abuse API token not configured" if token.blank?
+
+      token
+    end
+
+    def cloudflare_credentials
+      Rails.application.credentials.cloudflare || {}
+    end
+
+    def cloudflare_report_id(response)
+      return unless response.is_a?(Hash)
+
+      result = response["result"]
+      result.is_a?(Hash) ? result.values_at("id", "report_id", "abuse_rand").compact_blank.first : result.presence
+    end
+
+    def cloudflare_errors(response)
+      Array(response["errors"]).map { |error| error.is_a?(Hash) ? error["message"] : error }.compact.join(", ").presence || "unknown error"
     end
 
     # https://developers.google.com/safe-browsing/v4/submission-api

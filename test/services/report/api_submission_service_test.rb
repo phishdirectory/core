@@ -3,6 +3,10 @@
 require "test_helper"
 
 class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
+  class CloudflareAccountSubmission < Report::ApiSubmissionService
+    private def cloudflare_credentials = { account_id: "acct123" }
+  end
+
   setup do
     @case = create_test_report_case
   end
@@ -31,6 +35,31 @@ class Report::ApiSubmissionServiceTest < ActiveSupport::TestCase
 
     error = assert_raises(Report::BaseService::ServiceError) { Report::ApiSubmissionService.new(submission).deliver }
     assert_match "duplicate", error.message
+  end
+
+  test "a Cloudflare report goes to the account's abuse reports API as a phishing report" do
+    request = stub_request(:post, %r{\Ahttps://api\.cloudflare\.com/client/v4/accounts/[^/]+/abuse-reports/abuse_phishing\z})
+      .with(headers: { "Authorization" => "Bearer secret" }) { |req|
+        body = JSON.parse(req.body)
+        body["act"] == "abuse_phishing" && body["email"] == body["email2"] && body["owner_notification"] == "send-anon"
+      }
+      .to_return(status: 200, body: { success: true, result: "cf-report-1" }.to_json,
+                 headers: { "Content-Type" => "application/json" })
+    submission = submission_for(name: "Cloudflare")
+
+    assert_equal :sent, CloudflareAccountSubmission.new(submission).deliver
+
+    assert_requested request
+    assert_equal "cf-report-1", submission.reload.submission_reference
+  end
+
+  test "a Cloudflare report the API turns down is a failure" do
+    stub_request(:post, %r{api\.cloudflare\.com/client/v4/accounts/.+/abuse-reports/abuse_phishing})
+      .to_return(status: 200, body: { success: false, errors: [ { code: 1, message: "invalid urls" } ] }.to_json,
+                 headers: { "Content-Type" => "application/json" })
+
+    error = assert_raises(Report::BaseService::ServiceError) { CloudflareAccountSubmission.new(submission_for(name: "Cloudflare")).deliver }
+    assert_match "invalid urls", error.message
   end
 
   test "urlscan and Google Safe Browsing reports go to the vendor API paths" do

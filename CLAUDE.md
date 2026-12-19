@@ -210,6 +210,11 @@ apivoid:
 cloudflare:
   api_token: <token>
   account_id: <account id>
+  # Optional - abuse reports to Cloudflare go through the Abuse Reports API as
+  # this account, so they show under "Submitted by your account" in the
+  # dashboard. Needs "Account > Trust and Safety: Edit". Falls back to
+  # api_token, which then needs that permission too.
+  abuse_api_token: <token>
 
 # Optional - scoring weights (see credentials for values)
 scoring:
