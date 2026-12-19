@@ -17,7 +17,8 @@ Rails.application.routes.draw do
   use_doorkeeper do
     # The consent page with the MCP scope rules (Oauth::AuthorizationsController).
     controllers authorizations: "oauth/authorizations"
-    skip_controllers :applications, :authorized_applications
+    # authorized_applications is the Connected apps page.
+    skip_controllers :applications, :token_info
   end
 
   # OpenID Connect UserInfo endpoint

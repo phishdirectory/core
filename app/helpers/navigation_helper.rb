@@ -72,6 +72,8 @@ module NavigationHelper
 
     sections << { title: "Developer", items: [
       nav_item("API keys", dashboard_api_keys_path, :key, "keys tokens auth", controller: "dashboard/api_keys"),
+      nav_item("Connected apps", oauth_authorized_applications_path, :link, "oauth mcp claude apps revoke",
+               controller: "doorkeeper/authorized_applications"),
       nav_item("Documentation", docs_path, :book, "api reference help")
     ] }
     sections << { title: "Account", items: [

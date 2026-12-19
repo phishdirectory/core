@@ -47,5 +47,9 @@
       <%= submit_tag "Deny", form: "oauth-deny", class: "btn btn-outline w-full" %>
       <%= submit_tag "Allow", form: "oauth-allow", class: "btn btn-solid w-full" %>
     </div>
+
+    <p class="text-center text-xs text-secondary">
+      You can disconnect it at any time on the <%= link_to "Connected apps", oauth_authorized_applications_path, class: "link" %> page.
+    </p>
   </div>
 <% end %>

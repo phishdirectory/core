@@ -69,3 +69,9 @@ Doorkeeper.configure do
   # Grant flows available
   grant_flows %w[authorization_code client_credentials]
 end
+
+# The Connected apps page (/oauth/authorized_applications) sits in the
+# dashboard, next to the API keys.
+Rails.application.config.to_prepare do
+  Doorkeeper::AuthorizedApplicationsController.layout "dashboard"
+end
