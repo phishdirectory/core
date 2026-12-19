@@ -85,4 +85,18 @@ class ClassifiableTest < ActiveSupport::TestCase
     error = assert_raises(ArgumentError) { domain.mark_as_clean!(user: @user) }
     assert_equal Classifiable::REFUSAL_MESSAGES[:already_marked_clean], error.message
   end
+
+  test "mark_as_clean! on a stale copy of an item marked clean is refused and keeps the first mark" do
+    domain = domain_with("suspicious")
+    stale = Phish::Domain.find(domain.id)
+    first = create_test_user(access_level: :trusted)
+    domain.mark_as_clean!(user: first)
+    marked_at = domain.reload.marked_clean_at
+
+    error = assert_raises(ArgumentError) { stale.mark_as_clean!(user: @user) }
+    assert_equal Classifiable::REFUSAL_MESSAGES[:already_marked_clean], error.message
+    domain.reload
+    assert_equal first.id, domain.marked_clean_by_id
+    assert_equal marked_at, domain.marked_clean_at
+  end
 end

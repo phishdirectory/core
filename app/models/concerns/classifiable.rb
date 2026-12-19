@@ -107,14 +107,18 @@ module Classifiable
     end
   end
 
+  # The item row is locked and reloaded, as in add_classification!, so a
+  # second call at once finds the first mark and is refused.
   def mark_as_clean!(user:)
-    refusal = mark_clean_refusal
-    raise ArgumentError, REFUSAL_MESSAGES.fetch(refusal) if refusal
+    with_lock do
+      refusal = mark_clean_refusal
+      raise ArgumentError, REFUSAL_MESSAGES.fetch(refusal) if refusal
 
-    update!(
-      marked_clean_at: Time.current,
-      marked_clean_by_id: user.id
-    )
+      update!(
+        marked_clean_at: Time.current,
+        marked_clean_by_id: user.id
+      )
+    end
   end
 
   def recalculate_consensus!
