@@ -1,0 +1,47 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA867GZS78G3JHDP18VS5M6B",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-staff-models",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "test/integration/staff_model_paths_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 1245,
+    "cache_read_tokens": 564194,
+    "output_tokens": 479,
+    "api_call_count": 2,
+    "subagent_tokens": {
+      "input_tokens": 26,
+      "cache_creation_tokens": 15703,
+      "cache_read_tokens": 2501500,
+      "output_tokens": 13539,
+      "api_call_count": 13
+    }
+  },
+  "redaction": {
+    "replacements": 58,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 30,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
