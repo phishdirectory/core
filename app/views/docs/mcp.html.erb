@@ -134,7 +134,7 @@
     <ul class="space-y-2 mb-4 font-light">
       <% [
         ["Each request", "We store one API request record with your account, the AI client, the tool name, the intent and the request body with secrets removed. Admins use it to find problems and to improve the tools."],
-        ["Feedback reports", "When the AI client calls the pd_feedback tool, we store its report: the category, the tool, a summary, the details and the intent. Admins of phish.directory read the reports."],
+        ["Feedback reports", "When the AI client calls the pd_feedback tool, we store its report: the category, the tool, a summary, the details and the intent. Admins of phish.directory read the reports. One account can send 50 reports a day."],
         ["Checked values", "We store each value that a tool checks, as we do when you check a value on the website or with the API."]
       ].each do |label, detail| %>
         <li class="flex items-start gap-3">

@@ -67,6 +67,7 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", text: "MCP server"
     assert_includes response.body, "https://phish.directory/mcp"
+    assert_includes css_select("#logging").text, "50 reports a day"
     assert_includes response.body, "claude mcp add --transport http"
     assert_includes response.body, "custom connector"
 
