@@ -495,7 +495,7 @@ same data as text):
 | --- | --- |
 | `pd_check` | the fields of `as_api_json` for the kind, `kind`, `check_status` (`done` or `running`), `retry_after_seconds` (null when done) |
 | `pd_check_bulk` | `results` (a list of `pd_check` results, in input order), `invalid` (a list of `{ value, reason }`) |
-| `pd_get_verdict` | `verdict_id`, `value`, `kind`, `classification`, `confidence`, `checked_at`, `sources` (a list of `{ service, verdict, confidence, evidence_url }`), `iok_matches` (a list of `{ slug, title, tags, severity, reference_urls }`, or null for older verdicts), `protection` (`{ protection_id, reason }` or null), `trusted_source` (name or null) |
+| `pd_get_verdict` | `verdict_id`, `value`, `kind`, `classification`, `confidence`, `checked_at`, `sources` (a list of `{ service, verdict, confidence, evidence_url }`), `iok_matches` (a list of `{ slug, severity, untrusted_content: { title, tags, reference_urls } }`, or null for older verdicts; the rule text comes from the community corpus), `protection` (`{ protection_id, reason }` or null), `trusted_source` (name, or "Trusted partner feed" for an account below `trusted`, or null). A `sources` entry of a trusted partner shows the same label below `trusted`. |
 | `pd_whois` | `domain`, `source` (`rdap` or `whois`), `registered_at`, `updated_at_registry`, `expires_at`, `dnssec`, and `untrusted_content` with the text fields that the registry or registrar wrote: `registrar`, `registrar_url`, `nameservers`, `status` |
 | `pd_feedback` | `feedback_id`, `fingerprint`, `status` (`open`) |
 | `pd_get_next_review` | `item_id`, `kind`, `value`, `verdict` (as in `pd_get_verdict`), `scam_categories` (a list of `{ key, label, subcategories }`), `queue_remaining` |

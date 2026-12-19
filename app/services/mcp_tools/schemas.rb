@@ -42,12 +42,16 @@ module McpTools
     ).freeze
 
     # One IOK rule that matched the page (Iok::Indicator#to_match_summary).
+    # The text of the rule comes from the community corpus, so it is in
+    # untrusted_content.
     IOK_MATCH = object(
       slug: STRING,
-      title: nullable(STRING),
-      tags: array(STRING),
       severity: nullable(STRING),
-      reference_urls: array(STRING)
+      untrusted_content: object(
+        title: nullable(STRING),
+        tags: array(STRING),
+        reference_urls: array(STRING)
+      )
     ).freeze
 
     # Why a record has its verdict (McpTools::GetVerdict).

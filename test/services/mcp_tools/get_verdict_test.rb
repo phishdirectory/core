@@ -36,8 +36,9 @@ class McpTools::GetVerdictTest < ActiveSupport::TestCase
     assert_equal "phishing", data[:classification]
     assert_equal [ { service: "virustotal", verdict: "phishing", confidence: 0.8, evidence_url: "https://vt.example/x" },
                    { service: "iok", verdict: "phishing", confidence: 0.9, evidence_url: nil } ], data[:sources]
-    assert_equal [ { slug: "kit-a", title: "Kit A", tags: [ "kit" ], severity: "malicious",
-                     reference_urls: [ "https://example.com/ref" ] } ], data[:iok_matches]
+    assert_equal [ { slug: "kit-a", severity: "malicious",
+                     untrusted_content: { title: "Kit A", tags: [ "kit" ], reference_urls: [ "https://example.com/ref" ] } } ],
+                 data[:iok_matches]
     assert_nil data[:protection]
     assert_nil data[:trusted_source]
   end

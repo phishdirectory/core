@@ -102,7 +102,9 @@ class McpTools::OutputSchemasTest < ActiveSupport::TestCase
                                                          sources: [ { "service" => "iok", "verdict" => "suspicious",
                                                                       "confidence" => 0.5, "matched_indicators" => [ MATCH ],
                                                                       "url" => "https://evidence.example" } ]))
-    assert_valid(McpTools::GetVerdict, verdict_id: record.verdict.public_id)
+    data = assert_valid(McpTools::GetVerdict, verdict_id: record.verdict.public_id)
+    assert_equal "Kit A", data[:iok_matches].first.dig(:untrusted_content, :title),
+                 "the text of a community IOK rule goes in untrusted_content"
 
     protected_domain = Phish::Domain.create!(domain: "kept.example.com", last_checked_at: 1.minute.ago,
                                              verdict: Verdict.create!(classification: "protected", confidence_score: 1.0, sources: []))
