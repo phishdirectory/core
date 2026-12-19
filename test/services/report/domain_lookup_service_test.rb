@@ -50,4 +50,49 @@ class Report::DomainLookupServiceTest < ActiveSupport::TestCase
       assert_equal document, result[:raw_rdap]
     end
   end
+
+  FakeSweep = Struct.new(:records) do
+    def sweep(_domain) = records
+  end
+
+  def with_sweep(records = {}, &block)
+    Report::DnsSweepService.stub(:new, ->(**) { FakeSweep.new(records) }, &block)
+  end
+
+  test "a tenant of a hosting platform is matched to the platform without asking the registry" do
+    vercel = create_test_abuse_contact(name: "Vercel", hostname_patterns: [ "vercel.app" ])
+    rdap = ->(*) { flunk "the registry must not be asked about a platform tenant" }
+
+    lookup = with_sweep({ "A" => [ "76.76.21.21" ] }) do
+      Phish::RdapRecord.stub(:fetch, rdap) { @service.lookup("1nstagram.vercel.app") }
+    end
+
+    assert_equal vercel, lookup.matched_hosting_contact
+    assert_nil lookup.matched_registrar_contact
+    assert_equal [ vercel ], lookup.matched_contacts
+  end
+
+  test "a subdomain is looked up in the registry under its registered domain" do
+    asked = []
+    rdap = ->(domain) { asked << domain; nil }
+
+    with_sweep do
+      Phish::RdapRecord.stub(:fetch, rdap) do
+        @service.stub(:lookup_whois, nil) { @service.lookup("login.bank.example.co.uk") }
+      end
+    end
+
+    assert_equal [ "example.co.uk" ], asked
+  end
+
+  test "the zone is still swept when the registry has nothing" do
+    lookup = with_sweep({ "A" => [ "192.0.2.10" ] }) do
+      Phish::RdapRecord.stub(:fetch, nil) do
+        @service.stub(:lookup_whois, nil) { @service.lookup("bad.example") }
+      end
+    end
+
+    assert_equal [ "192.0.2.10" ], lookup.a_records
+    assert_not lookup.fresh?, "a lookup without registry data must be asked again next time"
+  end
 end

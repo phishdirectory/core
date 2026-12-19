@@ -192,4 +192,26 @@ class Report::DomainLookupTest < ActiveSupport::TestCase
     assert_equal [ "24.144.65.10" ], lookup.a_records
     assert_equal [ "2604:a880::1" ], lookup.aaaa_records
   end
+
+  test "the host's own name names the platform serving it" do
+    platform = create_test_abuse_contact(hostname_patterns: [ "vercel.app" ])
+    # A tenant on the shared domain has no CNAME, and its address is anycast.
+    lookup = lookup_for(domain: "1nstagram.vercel.app", a_records: [ "76.76.21.21" ])
+
+    lookup.match_contacts!
+
+    assert_equal platform, lookup.matched_hosting_contact
+  end
+
+  test "the registered domain ignores the subdomains and platform suffixes" do
+    assert_equal "example.co.uk", Report::DomainLookup.registered_domain("a.b.example.co.uk")
+    assert_equal "vercel.app", Report::DomainLookup.registered_domain("1nstagram.vercel.app")
+  end
+
+  test "a host on a platform's shared domain is a tenant" do
+    assert Report::DomainLookup.platform_tenant?("1nstagram.vercel.app")
+    assert Report::DomainLookup.platform_tenant?("someone.github.io")
+    assert_not Report::DomainLookup.platform_tenant?("login.example.com")
+    assert_not Report::DomainLookup.platform_tenant?("example.co.uk")
+  end
 end

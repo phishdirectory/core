@@ -10,20 +10,31 @@ module Report
       cached = Report::DomainLookup.for_domain(domain)
       return cached if cached&.fresh?
 
-      result = lookup_rdap(domain) || lookup_whois(domain)
+      result = registration(domain) || {}
 
-      if result
-        # The hosting provider is named by the zone, not by the registration
-        # record, so sweep it here.
-        result[:dns_records] = DnsSweepService.new(logger: logger).sweep(domain)
-        save_lookup(domain, result)
-      else
-        log_info("No lookup data found for #{domain}")
-        nil
-      end
+      # The hosting provider is named by the zone, not by the registration
+      # record, so sweep the full host, even when the registry had nothing.
+      result[:dns_records] = DnsSweepService.new(logger: logger).sweep(domain)
+      save_lookup(domain, result)
     end
 
     private
+
+    # The registry only knows the registered domain, so "a.b.example.com" is
+    # looked up as "example.com". A host on a platform's shared domain, such
+    # as "x.vercel.app", gets no lookup: the registry record names the
+    # platform's own registrar, who cannot act on one of its tenants.
+    def registration(domain)
+      if Report::DomainLookup.platform_tenant?(domain)
+        log_info("#{domain} is a tenant of a hosting platform, skipping the registry")
+        return nil
+      end
+
+      registered = Report::DomainLookup.registered_domain(domain)
+      result = lookup_rdap(registered) || lookup_whois(registered)
+      log_info("No registration data found for #{registered}") unless result
+      result
+    end
 
     def lookup_rdap(domain)
       log_info("Looking up #{domain} via RDAP")
@@ -122,7 +133,8 @@ module Report
         dns_records: result[:dns_records] || {},
         lookup_source: result[:lookup_source],
         looked_up_at: Time.current,
-        expires_at: Phish::DomainRegistration::CACHE_TTL.from_now
+        # Without registry data the lookup is not kept: the next case asks again.
+        expires_at: result[:lookup_source] ? Phish::DomainRegistration::CACHE_TTL.from_now : Time.current
       }
 
       if result[:lookup_source] == "rdap"
