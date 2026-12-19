@@ -3,7 +3,7 @@
 module Report
   # Starts a new case by queuing the submissions that have nothing to wait for.
   class ProcessCaseJob < ApplicationJob
-    queue_as QUEUE_DEFAULT
+    queue_as QUEUE_REPORTS
 
     def perform(case_id)
       report_case = Report::Case.find_by(id: case_id)

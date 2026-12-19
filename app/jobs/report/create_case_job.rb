@@ -4,7 +4,7 @@ module Report
   # Opens a report case for a domain or URL that was found to be phishing.
   # Report::CaseCreationService decides whether the verdict qualifies.
   class CreateCaseJob < ApplicationJob
-    queue_as QUEUE_DEFAULT
+    queue_as QUEUE_REPORTS
 
     def perform(reportable_type, reportable_id)
       reportable = reportable_type.constantize.find_by(id: reportable_id)

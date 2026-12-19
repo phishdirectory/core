@@ -38,7 +38,7 @@ bin/ci                              # Run all checks
 - **User Auth**: Magic links only (passwordless) → `User::Session` records
 - **API Auth**: User keys (`pdat_*` prefix) or service keys (no prefix)
 - **Encryption**: Lockbox for at-rest encryption, BlindIndex for searchable encrypted fields
-- **Background Jobs**: Solid Queue with 5 priority levels (critical → low_priority)
+- **Background Jobs**: Solid Queue, two workers over seven queues (see Job Queues)
 - **State Machines**: AASM for User, Service, Service::Key states
 - **Soft Deletes**: Discard gem via `SoftDeletable` concern
 - **Audit Logging**: Paper Trail for model changes
@@ -107,12 +107,18 @@ identification rule must never produce a verdict on its own. Severity is
 recomputed on every sync; an admin correction lives in `severity_override` and
 survives.
 
-**Job Queue Priorities** (`config/solid_queue.yml`):
+**Job Queues** (`ApplicationJob`, workers in `config/queue.yml`):
 1. `critical` - Security incidents, ops alerts
 2. `webhooks` - External notifications
-3. `default` - Normal operations (phish checks, emails)
-4. `maintenance` - Cleanup jobs
-5. `low_priority` - Retries, background processing
+3. `emails` - Mail that users wait for
+4. `default` - Phish checks
+5. `maintenance` - Feed syncs, cleanup jobs
+6. `reports` - Report cases, submissions, PDFs (slow)
+7. `low_priority` - Retries, background processing (`PhishServiceRetryJob` runs at priority 10)
+
+Two workers run them. The first takes only queues 1 to 5, in that order, so a
+report or retry backlog cannot hold up checks and feed syncs. The second takes
+every queue by priority and then age, and runs `JOB_CONCURRENCY` processes.
 
 ### Directory Structure
 

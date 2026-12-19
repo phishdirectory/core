@@ -4,7 +4,7 @@ module Report
   # Renders the PDF for a case no abuse contact matched, and sends it to the
   # team to report by hand.
   class GeneratePdfJob < ApplicationJob
-    queue_as QUEUE_MAINTENANCE
+    queue_as QUEUE_REPORTS
 
     def perform(case_id)
       report_case = Report::Case.find_by(id: case_id)

@@ -4,7 +4,7 @@ module Report
   # Polls CleanDNS for progress on one submission, once a day, until it is
   # resolved or a month has passed since it was sent.
   class CheckCleandnsStatusJob < ApplicationJob
-    queue_as QUEUE_MAINTENANCE
+    queue_as QUEUE_REPORTS
 
     INTERVAL = 24.hours
     MAX_CHECK_DAYS = 30

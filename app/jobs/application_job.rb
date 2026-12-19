@@ -1,20 +1,31 @@
 # frozen_string_literal: true
 
 class ApplicationJob < ActiveJob::Base
-  # Queues, highest priority first (see config/solid_queue.yml):
+  # Queues (see config/queue.yml for the workers that run them):
   #   CRITICAL     - Security incidents, ops alerts. Processed immediately.
   #   WEBHOOKS     - External notifications. Time-sensitive delivery.
   #   EMAILS       - User-facing emails (magic links, welcome). Users are waiting.
-  #   DEFAULT      - Normal operations (phish checks, reports).
-  #   MAINTENANCE  - Cleanup jobs. Can be delayed during high load.
+  #   DEFAULT      - Normal operations (phish checks).
+  #   MAINTENANCE  - Feed syncs and cleanup jobs.
+  #   REPORTS      - Abuse report cases, submissions and PDFs. Slow: each one
+  #                  waits on vendor APIs, mail or wkhtmltopdf.
   #   LOW_PRIORITY - Retry jobs, background processing. Lowest urgency.
   #
+  # The first five have a worker of their own that never runs REPORTS or
+  # LOW_PRIORITY, so a backlog of those cannot hold up checks and feed syncs.
   QUEUE_CRITICAL     = :critical
   QUEUE_WEBHOOKS     = :webhooks
   QUEUE_EMAILS       = :emails
   QUEUE_DEFAULT      = :default
   QUEUE_MAINTENANCE  = :maintenance
+  QUEUE_REPORTS      = :reports
   QUEUE_LOW_PRIORITY = :low_priority
+
+  # The other worker takes every queue, by priority and then age.
+  # PhishServiceRetryJob runs at this priority, so a day of rate-limited vendor
+  # retries cannot hold up reports. Bulk imports keep the default, because a
+  # user waits on them.
+  LOW_PRIORITY = 10
 
   retry_on ActiveRecord::Deadlocked, wait: :polynomially_longer, attempts: 5
 
