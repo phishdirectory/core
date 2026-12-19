@@ -200,7 +200,8 @@ Layout (`app/services/mcp_tools/`):
 - `BaseWriteTool` and `Confirmation`: a tool that changes data asks the person to confirm with form
   elicitation on the 2026-07-28 protocol (`with_confirmation(message, unchanged:, version:, target:)`).
   A client that cannot ask gets a tool error with `refusal_url(target)`. `version` is a value that
-  the change itself alters, so one answer cannot make the change twice.
+  the change itself alters and that no later change sets back (not a status that can cycle), so one
+  answer cannot make the change twice. A question cuts a value with `label_value`.
 - `Scopes`: the five MCP scopes, their consent labels, minimum levels and phases.
 - `Schemas`: the shared output schemas.
 - `Skills` and `Prompts`: each `app/mcp_skills/<task>/SKILL.md` is a skill (Skills extension) and
