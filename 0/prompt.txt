@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bq0wwkatt</task-id>
+<tool-use-id>toolu_01F9cxXJBggA3iynsBDc1cHW</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/da064441-2ab5-49a6-add2-a2a26f02cd0d/tasks/bq0wwkatt.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for the PR checks to finish" completed (exit code 0)</summary>
+</task-notification>
