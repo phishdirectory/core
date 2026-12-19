@@ -1,0 +1,1 @@
+can we design an mcp server for this app?
