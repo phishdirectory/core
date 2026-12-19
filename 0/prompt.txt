@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b7o7eqf35</task-id>
+<tool-use-id>toolu_01CDSBrW8kkEA1gZjD4GhbSE</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/ae34c878-51b9-4189-8b8c-962d087a8ce9/tasks/b7o7eqf35.output</output-file>
+<status>completed</status>
+<summary>Background command "bash /Users/jsp/.claude/skills/adversarial-review/scripts/opencode-reviewer.sh "google/gemini-3.6-flash" "$(pwd)" /private/var/folders/0f/06bmds313dv5175rptbhjrnc0000gn/T/tmp.UeGn5FJZoJ /private/var/folders/0f/06bmds313dv5175rptbhjrnc0000gn/T/tmp.UeGn5FJZoJ/seat-a.md; echo "exit=$?"" completed (exit code 0)</summary>
+</task-notification>
