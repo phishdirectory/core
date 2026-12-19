@@ -49,9 +49,10 @@
 
   <h2 class="text-xl font-medium mt-10 mb-3">Tools</h2>
   <p class="text-secondary mb-4">
-    Every account can use the tools below. Each tool also takes an optional
-    <code class="<%= code %>">intent</code>: one or two sentences from the AI client on why it
-    calls the tool.
+    Every account can use the check tools below. The review tools are staff tools: only trusted
+    accounts (trusted level or higher) see them, and only when we turn on staff tools for the
+    account. Each tool also takes an optional <code class="<%= code %>">intent</code>: one or two
+    sentences from the AI client on why it calls the tool.
   </p>
   <div class="overflow-x-auto mb-4">
     <table class="data-table" id="mcp-tools">
@@ -59,19 +60,27 @@
         <tr>
           <th>Tool</th>
           <th>What it does</th>
+          <th>Who can use it</th>
         </tr>
       </thead>
       <tbody class="text-sm">
+        <% everyone = "Every account" %>
+        <% staff = "Trusted accounts, staff tools on" %>
         <% [
-          ["pd_check", "Checks one link, domain, email address or phone number, and gives its verdict."],
-          ["pd_check_bulk", "Checks up to 100 values in one call."],
-          ["pd_get_verdict", "Explains a verdict: the sources, their confidence and the phishing kit rules that matched."],
-          ["pd_whois", "Gives the registration data of a domain, such as the date it was registered."],
-          ["pd_feedback", "Sends a report about a tool problem, or asks for a tool that does not exist."]
-        ].each do |name, line| %>
+          ["pd_check", "Checks one link, domain, email address or phone number, and gives its verdict.", everyone],
+          ["pd_check_bulk", "Checks up to 100 values in one call.", everyone],
+          ["pd_get_verdict", "Explains a verdict: the sources, their confidence and the phishing kit rules that matched.", everyone],
+          ["pd_whois", "Gives the registration data of a domain, such as the date it was registered.", everyone],
+          ["pd_feedback", "Sends a report about a tool problem, or asks for a tool that does not exist.", everyone],
+          ["pd_get_next_review", "Gives the next domain or URL in your review queue, with its verdict and the scam categories.", staff],
+          ["pd_classify", "Adds your scam category to a review item. Asks you to confirm first.", staff],
+          ["pd_mark_clean", "Marks a suspicious review item as clean. Asks you to confirm first.", staff],
+          ["pd_skip_review", "Moves a review item to the end of your own queue.", staff]
+        ].each do |name, line, who| %>
           <tr>
             <td class="font-mono whitespace-nowrap"><%= name %></td>
             <td><%= line %></td>
+            <td><%= who %></td>
           </tr>
         <% end %>
       </tbody>
@@ -84,17 +93,56 @@
     yet. It does not mean that the value is safe.
   </p>
   <p class="text-secondary mb-8">
-    Tools for staff (the review queue, report cases, protections and IOK indicators) come later.
-    They will be off until we turn them on for an account.
+    To use the review tools, a trusted account must also check <strong>Review queue</strong> on
+    the consent page. We turn on staff tools account by account. Tools for report cases,
+    protections and IOK indicators are not available yet.
   </p>
 
+  <section id="confirmation">
+    <h2 class="text-xl font-medium mt-10 mb-3">Confirm a change</h2>
+    <p class="text-secondary mb-4">
+      A tool that changes data, such as <code class="<%= code %>">pd_classify</code> or
+      <code class="<%= code %>">pd_mark_clean</code>, asks you to confirm before it changes
+      anything. The AI client shows the question, for example "Classify example.com (dom_...) as
+      Impersonation Scams?", with a box to check. If you do not check the box, or you cancel,
+      nothing changes. <code class="<%= code %>">pd_skip_review</code> does not ask, because it
+      changes only the order of your own queue.
+    </p>
+    <p class="text-secondary mb-4">
+      To ask, the client must support MCP form elicitation on the protocol version 2026-07-28.
+      A client that does not gets an error with a link to the page for the change, for example
+      the review page of the item. Make the change on that page. A tool never makes a change
+      that you did not confirm, because text from another party could tell the AI client to call it.
+    </p>
+    <p class="text-secondary mb-8">
+      Your answer is good for 10 minutes and for that one change. If the item changes before you
+      answer, the tool does not use the answer.
+    </p>
+  </section>
+
   <h2 class="text-xl font-medium mt-10 mb-3">Prompts and skills</h2>
-  <p class="text-secondary mb-8">
-    The server gives the task <code class="<%= code %>">check-suspicious-message</code> as an MCP
-    prompt and as a skill. Use it with a suspicious email, text message or post. The client finds
-    every link, address and phone number in the message, checks them all in one call, and
-    explains each threat. In Claude Code, the prompt is a slash command.
+  <p class="text-secondary mb-4">
+    The server gives each task below as an MCP prompt and as a skill. In Claude Code, a prompt is
+    a slash command.
   </p>
+  <ul class="space-y-2 mb-8 font-light">
+    <li class="flex items-start gap-3">
+      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+      <span>
+        <code class="<%= code %>">check-suspicious-message</code>, for every account. Use it with a
+        suspicious email, text message or post. The client finds every link, address and phone
+        number in the message, checks them all in one call, and explains each threat.
+      </span>
+    </li>
+    <li class="flex items-start gap-3">
+      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+      <span>
+        <code class="<%= code %>">process-review-queue</code>, for trusted accounts with staff tools
+        on. The client reads the review queue one item at a time, proposes a scam category from the
+        evidence, and classifies, clears or skips the item after you decide.
+      </span>
+    </li>
+  </ul>
 
   <section id="scopes">
     <h2 class="text-xl font-medium mt-10 mb-3">Scopes</h2>
