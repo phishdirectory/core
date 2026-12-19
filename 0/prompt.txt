@@ -1,0 +1,234 @@
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summary:
+1. Primary Request and Intent:
+   The user ran the `/untangle-codebase` skill on phishdirectory/core, a Rails 8.1 app at `/Users/jsp/dev/projects/phishdirectory/core`. The skill asks for a thorough refactor of the whole codebase, done "as a goal" to the end. The steps are:
+   - Ask which additions to do.
+   - List every problem: hidden links, needless links, surplus and special cases.
+   - Redesign from first principles. Pieces that change together end up together, and everything depends on what changes less.
+   - Fix everything on the list.
+   - Check with subagents and repeat until nothing worth fixing is left.
+   - Verify at the end that intended behavior is unchanged, apart from bugs the refactor fixed.
+
+   User answers so far:
+   - Additions: **"Comments"** only (remove comments that only restate the code). The user did NOT choose the Tests addition, so there is no test cleanup pass. Tests that the changes break must still be updated, and new shared behavior and each fixed bug get tests.
+   - Scoring: **"One algorithm (Recommended)"**. Email and phone use the domain/URL scorer and the credentials weights.
+   - Email/phone API: **"Queue checks (Recommended)"**. `/api/v1/email/check` and `/phone/check` queue the shared check job when the record is new or older than 4 hours, the same as domains and URLs.
+
+   The global user CLAUDE.md rules apply, and some must be preserved verbatim:
+   - Write all user-facing text in Simplified Technical English (ASD-STE100): short sentences, active voice, no em dashes, no idioms.
+   - Commits: Conventional Commits, one short line. "Never add: `Co-Authored-By:` trailers for Claude, Anthropic or any bot account. `Claude-Session:`… claude.ai links… 'Generated with Claude Code'…" (no attribution text of any kind).
+   - "Commit with the git identity the repo already has… Never set an author or committer to hide that an agent did the work." Commits are GPG signed.
+   - Secrets: "A secret is any value in `.env`, `.env.*`, `secrets.*`, `*.age`, a credential file, or a command output that prints one… Reading a secret value into context needs my explicit permission." "When you use a value, never log, echo or commit it." The credential key files were only symlinked into the worktrees, never read.
+   - "Report a check, deploy or migration as passed only when you ran it and saw it pass. In the final message, list the checks that failed, were skipped or could not run."
+   - "Two-way doors swing freely… Stop at one-way doors." Ask questions one at a time, with the AskUserQuestion tool and a recommendation.
+   - "Before you commit, run the checks the repo has: formatter, linter, type checker, tests."
+   - "Change only the dependencies the task needs. Upgrade nothing unrelated."
+   - Memory: phial (via Executor, accountId `acc_cd091d54-34a7-4096-8804-69cf777ab379`) is the source of truth, and facts are mirrored to the built-in memory at `/Users/jsp/.claude/projects/-Users-jsp-dev-projects-phishdirectory-core/memory/`. get_context was called at session start and worked.
+   - PRs: the repo uses PRs (recent commits reference #88). Use the `wut` worktrees. A PR body has no attribution.
+   - "alastor and `mrm-prod` serve production… Never delete volumes, databases or backups as cleanup." Do not drop tables or columns.
+   - Focus mode is on: the user sees only the final message of each turn.
+
+2. Key Technical Concepts:
+   - Rails 8.1, PostgreSQL, Solid Queue, Zeitwerk, AASM, Discard (SoftDeletable), Lockbox/BlindIndex, PaperTrail, EncodedIds public IDs (`set_public_id_prefix`), Flipper, Faraday, Phonelib, validates_email_format_of (`ValidatesEmailFormatOf.validate_email_format(v)` returns nil when valid), PublicSuffix, Minitest.
+   - Phish detection pipeline: vendor services (`Phish::*Service < Phish::BaseService` with `RateLimitable`), the aggregator with weighted scoring and the authoritative override by fish_fish and sinking_yachts, the Verdict model, check jobs and retry jobs.
+   - Rails `normalizes` plus `normalize_value_for(attr, value)` as the single normalization source.
+   - `ApplicationRecord.find_or_create_by_natural_key!` and `ApplicationJob.enqueue_once(*args, key:, window: 10.minutes)`.
+   - A separate test DB per worktree: `export DATABASE_URL=postgresql:///phish_directory_test_<name>; RAILS_ENV=test bin/rails db:create db:schema:load; bin/rails test`. This was verified to work. The Postgres socket needs `dangerouslyDisableSandbox: true`.
+   - RuboCop in a hidden-dir worktree inspects 0 files unless run as `bin/rubocop --cache-root $TMPDIR/rcache` (that run inspected 364 files and was clean).
+   - Brakeman: `bin/brakeman` adds `--ensure-latest` and fails because 8.1.1 exists. Use `bundle exec brakeman --quiet --no-pager` (0 warnings).
+   - The sandbox blocks git index writes in the worktree (`.git/worktrees/... index.lock: Operation not permitted`). git add and commit need to run outside the sandbox. `wut new` also needs the sandbox off.
+   - `rm` is aliased to `rm -i`. Use `command rm -f`. Use Python scripts in `$TMPDIR` for multi-line edits (a heredoc python run after `rm -i` hung once).
+
+3. Files and Code Sections:
+   **Setup**
+   - The worktree `/Users/jsp/dev/projects/phishdirectory/core/.worktrees/refactor-untangle` (branch `refactor-untangle`, from cb92cc1) is mine. Symlinks: `config/credentials/test.key` and `development.key` point to the main checkout's keys (not read).
+   - Agent worktrees, branched from refactor-untangle and with key symlinks: `.worktrees/refactor-untangle-report`, `.worktrees/refactor-untangle-identity`, `.worktrees/refactor-untangle-ui`.
+   - My own test DB `phish_directory_test_core` was created and the schema loaded. `test/models` gave 157 runs, 0 failures.
+
+   **Scratchpad** (`/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b/scratchpad/`)
+   - `decision-log.md`: my notes plus condensed audit findings from all 4 audits, the user decisions and the redesign F1–F6.
+   - `common-brief.md`: shared rules for the agents (comments addition, no test cleanup, per-agent test DB, rubocop/brakeman commands, commit rules without attribution, keep old job class names as thin subclasses, no table drops, final report format).
+   - `brief-report.md`, `brief-identity.md`, `brief-ui.md`: area ownership and findings.
+   - `$TMPDIR` holds `rubric.md`, `cls.py`, `base.py` and `vendors.py`.
+
+   **Background agents launched (still running, no results yet)**
+   - Report agent (opus) owns: services/report, xarf (except public_report_service), models/report, mailboxes, all mailers, report jobs, NotifyOpsOnSecurityIncidentJob, admin/report controllers, xarf_controller, and the generate_xarf_report parts of the admin phish_domains and phish_urls controllers.
+   - Identity agent (opus) owns: users, services, keys, saml, api_request, webhook_delivery, application_controller, auth, oauth, api/v1 base/auth/identity/user/webhooks/health/admin, webhook_service, metrics, identity jobs, config/initializers, routes and lib/admin_constraint. It may add a `service_webhook_id` column to webhook_deliveries. It must keep `ApiMetricsService.record_phish_check(type:, verdict:, cached:)`.
+   - UI agent (sonnet) owns: quick search controllers, the admin dashboard/verdicts/protections/api_requests/webhook_deliveries/iok_indicators/phish_* controllers (not generate_xarf_report), helpers, most views (not dashboard/checks, report, xarf, mailer, admin/users, admin/services, auth, users or saml views), javascript, ahoy models and solid_queue.yml. Note that the UI agent owns `app/views/dashboard/classifications/*` and the admin phish show views, which read verdict sources with several key spellings.
+
+   **My edits so far in refactor-untangle (uncommitted)**
+   - Created `app/models/concerns/phish/observable.rb` (`Phish::Observable`). It holds:
+     - `ACTIVE_QUERY_THRESHOLD = 4.hours`, `STALE_AFTER = 24.hours` and `MEANINGFUL_CLASSIFICATIONS`.
+     - `self.kinds` → {"domain"=>Phish::Domain, "url"=>Phish::Url, "email"=>Phish::Email, "phone_number"=>Phish::PhoneNumber} and `self.kind(name)`.
+     - An `included` block that includes SoftDeletable, EncodedIds::UuidIdentifiable and Classifiable, sets `belongs_to :verdict`, declares the class_attributes `observed_attribute` and `vendor_check_method`, and adds scopes (checked, unchecked, stale, needs_check, with_verdict, seen_recently, not_seen_recently, classified_as, phishing, suspicious, clean) and the verdict delegations.
+     - Class methods: `observes(attribute, check_with:)` (adds presence/uniqueness and the `observed_value_is_valid` validate), `kind` (model_name.element), `normalize(value)`, `valid_value?` (abstract), `invalid_value_message`, `find_or_create_for(value)`, `protection_for(value)` (Phish::Protection.protection_for(name, normalize(value))), `attributes_from_check(results)` (default {}).
+     - Instance methods: `observed_value`, `checked?`, `stale?`, `needs_check?`, `protection`, `protected?`, `touch_last_seen!`.
+     - `enqueue_check` → `PhishCheckJob.enqueue_once(self.class.kind, id, key: "#{kind}:#{id}")`. PhishCheckJob does NOT exist yet.
+     - `check!(aggregator: Phish::AggregatorService.new)` → `aggregator.check(self.class, observed_value)`, then record_check!. The aggregator `check` method does NOT exist yet.
+     - `record_check!(result)`: the unknown-downgrade guard for all kinds, then write_verdict! with sources from `details[:service_results]`, metadata from details, and extra column attributes from `details[:attributes]`.
+     - `record_trusted_verdict!(classification:, confidence:, source:, metadata:)` writes sources as {service, verdict, confidence, checked_at} with string keys.
+     - `after_phishing_verdict` (a no-op hook) and `as_api_json` (id, the observed attribute, api_attributes, verdict||"unknown", confidence, scam_category, scam_subcategory, verdict_id, last_checked, created_at).
+     - Private: `api_attributes`, `write_verdict!` (a transaction that updates the verdict and the record, including last_checked_at and the attributes) and `observed_value_is_valid`.
+   - Rewrote `app/models/phish/domain.rb`:
+     - Adds `include Phish::Observable`, `FORMAT = /\A[a-z0-9]+([\-.][a-z0-9]+)*\.[a-z]{2,}\z/i` and `observes :domain, check_with: :check_domain`.
+     - Keeps `belongs_to :tld`.
+     - Adds `normalizes :domain`: strip, downcase, remove any scheme, cut at /?#, drop userinfo before @, drop the port, chomp ".".
+     - Keeps `before_validation :associate_tld, if: :domain_changed?` and the scopes needs_availability_check and without_tld. Adds `valid_value?`, `invalid_value_message` ("must be a valid domain format") and `update_availability!`.
+     - `after_phishing_verdict` → `WebhookService.notify_domain_verdict(self, verdict)` and `Report::CreateCaseJob.perform_later(self.class.name, id) if Flipper.enabled?(:auto_reporting)`.
+     - Deleted: update_verdict!, mark_checked!, find_or_create_for_check, extract_domain, tld_name, available?, needs_availability_check?, touch_last_seen! (now in the concern), the protectable_value private method and the unused scopes.
+   - Rewrote `app/models/phish/url.rb`:
+     - Adds `observes :url, check_with: :check_url`.
+     - `normalizes :url` adds https:// unless a case-insensitive http(s) scheme is present, downcases the scheme and the host, and falls back on InvalidURIError.
+     - `valid_value?` uses URI::HTTP plus a host check. Message: "must be a valid HTTP/HTTPS URL".
+     - Keeps parsed_uri/domain/path/query_string.
+     - `after_phishing_verdict` → notify_url_verdict plus the auto-report job. `api_attributes` = {domain:}.
+   - Rewrote `app/models/phish/email.rb`:
+     - Adds `observes :email, check_with: :check_email` and keeps the reputation_score validation.
+     - `normalizes` does strip.downcase. `before_validation :extract_domain` runs on change.
+     - `valid_value?` uses ValidatesEmailFormatOf. Message: "must be a valid email format".
+     - `self.attributes_from_check(results)` picks the first non-nil disposable, free_provider (or free_email), deliverable and valid_mx. reputation_score comes from fraud_score as (100-x)/100 or from overall_score/4.
+     - `api_attributes` returns domain, disposable, free_provider, deliverable, valid_mx and reputation_score.
+     - Deleted: risky?, trusted?, update_metadata!, local_part, domain_part, the class helpers and the scopes.
+   - Rewrote `app/models/phish/phone_number.rb`:
+     - Adds `E164`, `PHONE_TYPES`, `observes :phone_number, check_with: :check_phone` and keeps `belongs_to :carrier` and the phone_type inclusion.
+     - `normalizes` uses Phonelib e164, with a fallback of `gsub(/[^\d+]/, "")`.
+     - Adds `before_validation :extract_country_code` and `valid_value?` against E164. Message: "must be in E.164 format (e.g., +14155551234)".
+     - `VENDOR_LINE_TYPES` maps wireless/mobile→mobile, voip, landline, and "toll free"→toll_free, else unknown. `attributes_from_check` returns phone_type (mapped) and country_code. This fixes a latent bug: raw IPQS line_type failed the inclusion validation.
+     - `api_attributes` returns phone_type, country_code and the carrier name.
+     - Deleted: the type predicates and scopes and the parsed_phone helpers.
+   - Deleted `app/models/concerns/protectable.rb` (with `command rm -f`; the git rm was blocked by the sandbox and the file is not staged yet).
+   - `app/models/concerns/classifiable.rb`: new header comment. Added `belongs_to :marked_clean_by, class_name: "User", optional: true` in the included block (Email and PhoneNumber declared it before; Domain and Url lacked it). Removed banner comments and restating comments.
+   - Rewrote `app/models/verdict.rb`:
+     - Adds `SourceEntry = Data.define(:service, :verdict, :confidence, :checked_at)`, one-line predicates and `sources_list`.
+     - Adds `source_entries`, which normalizes the legacy name/result/service_name keys. The views have not adopted it yet.
+     - Keeps `metadata_hash`.
+     - Deleted add_source, set_metadata and flagged_by?.
+   - `app/services/phish/base_service.rb` (via base.py):
+     - New header comment. Adds the error class `NotFoundError < ServiceError` and maps 404 to it in handle_client_error.
+     - Removed REQUEST_ENCODINGS, the check_domain/check_url NotImplementedError stubs and the restating comments.
+     - `connection(base_url: nil, timeout:, headers:, request_encoding: :json, accept: "application/json")`.
+     - Added `with_rate_limit(...)` override: `super`, with `rescue RateLimitable::RateLimitExceeded` → raise RateLimitError. This is the single translation.
+     - normalize_domain/url/email/phone delegate to the model `.normalize`.
+     - `credentials = Rails.application.credentials.public_send(service_name) || {}`, `api_key = REDACTED, `api_key!` (raises AuthenticationError "#{service_name} API key not configured") and one `ensure_hash_response`.
+     - `self.user_agent` is now a CLASS method. It currently sits after `build_result` inside the protected section and should be moved near certificate_store.
+   - The vendors.py script edited domain_expiry, iok, urlscan, hybrid_analysis, urldna, checkphish, sinking_yachts, pulsedive, emailrep, walshy, google_safe_browsing, virustotal, fish_fish and ipqualityscore:
+     - Removed every `rescue RateLimitable::RateLimitExceeded => e; raise RateLimitError.new(...)` pair.
+     - Removed the duplicated `def credentials` (when its key equals service_name), `def api_key` and `ensure_hash_response`.
+     - Replaced `api_key = REDACTED; raise ... unless api_key` with `api_key!`, and sed changed `api_key = REDACTED to `api_key!`.
+     - sed changed the checkphish, urldna and hybrid_analysis "API key not configured" raises to `api_key!`.
+     - virustotal: `rescue Faraday::ResourceNotFound` (dead before, because `get` wraps 404 as ServiceError) is now `rescue NotFoundError`, so submit_url is now reachable. This is a bug fix with a VT quota impact, to be reported.
+   - Not yet changed, with remaining items found:
+     - cleandns_tld, phishdestroy, sinking_yachts (lines 60 and 76), reddit and openphish still `rescue RateLimitable::RateLimitExceeded`. They must rescue `RateLimitError` instead, because base with_rate_limit now raises that.
+     - fish_fish and sinking_yachts still `rescue Faraday::ResourceNotFound`, and their raw `Faraday.new` connections call `user_agent` as an instance method. That is BROKEN now (NoMethodError), because user_agent became a class method. Raw Faraday.new with `user_agent` is in phishdestroy:42-43, sinking_yachts:88-91, reddit:114-116, fish_fish:111-114 and openphish:42-43.
+     - iok/page_snapshot.rb:190 has its own user_agent copy.
+     - pulsedive overrides handle_client_error to return nil on 404 (works, could use NotFoundError).
+     - ipqualityscore still has its normalize_email/normalize_phone private methods (lines ~158-166), which override the base, plus empty banner sections.
+     - emailrep has its own normalize_email.
+     - Comments that the service is "kept for old callers" (IokService::MATCH_CONFIDENCE) are still there.
+
+   **Key existing code read (for the remaining work)**
+   - `Phish::AggregatorService` (aggregator_service.rb, ~412 lines):
+     - Holds DEFAULT_SERVICES %i[walshy google_safe_browsing virustotal fish_fish sinking_yachts openphish ipqualityscore checkphish iok] and OVERALL_TIMEOUT=35.
+     - `initialize(services:)` instantiates through ServiceFactory. It has check_domain/check_url with protection checks and `record:`, which no caller passes, so **retries were never scheduled: a bug**.
+     - Has the concurrent `call_services` (threads + `connection_pool.with_connection`, join with timeout, kill), `call_one_service` (rescue RateLimitError/ServiceError/StandardError) and `aggregate_results`.
+     - Scoring: phase 1 is `check_authoritative_sources` (AUTHORITATIVE_SOURCES fish_fish/sinking_yachts, confidence ≥0.9, overridden only if uncontested or corroborated). Phase 2 is weighted: filter by min_confidence, normalized phishing/clean scores; phishing if p>c and ≥min, clean if c>p and ≥min, else suspicious.
+     - Has build_unknown_result (all_services_failed flag) and build_protected_result. scoring_config comes from `Rails.application.credentials.scoring` (min_confidence 0.3, default_weight 1.0, weights).
+     - Tests (test/services/phish/aggregator_service_test.rb) inject fakes via `instance_variable_set(:@services, fakes)` and `@scoring_config`, then call `.check_domain(...)`/`.check_url(...)`. FakeService responds to service_name and check_domain/check_url.
+   - `BaseAggregatorService`, `EmailAggregatorService` and `PhoneAggregatorService` are to be deleted (second scorer, `build_service` case maps, extract_metadata now in the models).
+   - `ServiceFactory`: SERVICE_REGISTRY maps names to class-name strings for walshy, google_safe_browsing, virustotal, urlscan, fish_fish, sinking_yachts, openphish, ipqualityscore, pulsedive, checkphish, urldna, hybrid_analysis and iok. emailrep is missing. `build` rescues NameError and returns nil. registered_services and registered? are dead except that urldna_service_test uses `registered?`.
+   - `VerdictService`: update_verdict!, apply_trusted_source!, downgrade_to_unknown?, check_domain!/check_url!/check_email!/check_phone!, update_email_verdict!, update_phone_verdict!. Callers:
+     - jobs PhishDomainCheckJob/PhishUrlCheckJob
+     - dashboard checks `run`
+     - TrustedSourceUpsertService (apply_trusted_source!)
+     - tests: verdict_service_test, trusted_source_upsert_service_test:224, xarf_tool_test (stubs check_domain!/check_url!), dashboard_checks_test (stubs all 4)
+     - xarf/public_report_service.rb (uses Dashboard::Checks::Base.for and record.needs_check?)
+   - Jobs:
+     - PhishDomainCheckJob(domain_id)/PhishUrlCheckJob(url_id): retry_on RateLimitError/Faraday timeouts, discard_on AuthenticationError/RecordNotFound. After the check they record metrics (`ApiMetricsService.record_phish_check(type:, verdict:, cached: false)`), and if phishing they notify the webhook and auto-report.
+     - PhishServiceRetryJob(record_type:, record_id:, service_name:) merges by hand with a severity table.
+     - Enqueuers: domains/urls controllers, bulk_domain_import_job, and feed import_domain in phishdestroy, sinking_yachts, reddit, openphish and fish_fish (`perform_later`, not enqueue_once).
+     - Tests: check_scheduling_test asserts PhishDomainCheckJob/PhishUrlCheckJob with args [domain.id], and phish_url_check_job_test stubs `Phish::AggregatorService.new`.
+   - API controllers (domain/url/email/phone) have copy-pasted check/bulk. Their messages must stay: "Missing required parameter: X", "Invalid domain format", "Maximum 100 domains per request" / "URLs" / "emails" / "phone numbers", "invalid_domains" etc., and the long phone message "Invalid phone number format. Expected E.164 format (e.g., +14155551234)". The serializers match the new `as_api_json` fields. whois_controller has its own normalize/valid copies.
+   - Dashboard::Checks::{Base,Domain,Url,Email,Phone} and Dashboard::ChecksController (Result struct, `perform_check` with needs_check? and run_check rescue StandardError). The routes use type "phone", not "phone_number".
+   - TrustedSourceUpsertService: TYPES map with the keys "domain"/"url"/"email"/"phone_number" (same as Observable.kinds), normalize/valid per type, protection only for domain/url (Phish::Protection::PROTECTABLE_TYPES = Domain and Url), and an upsert that calls VerdictService.apply_trusted_source!.
+   - WebhookService (identity agent's file) has notify_domain_verdict(domain, verdict) and notify_url_verdict(url, verdict).
+
+4. Errors and fixes:
+   - Postgres socket "Operation not permitted": ran rails and tests with dangerouslyDisableSandbox.
+   - `wut new` failed (.git/worktrees not writable): reran outside the sandbox. The cwd moved to the ui worktree once; I cd'd back.
+   - RuboCop "0 files inspected": a cache dir permission problem plus the hidden dir. Fixed with `--cache-root $TMPDIR/rcache`.
+   - Brakeman `--ensure-latest` failure: used `bundle exec brakeman`. This is a pre-existing CI issue, not mine to fix.
+   - phial get_context 422: the input must be `{accountId, input:{...}}`.
+   - `git rm` blocked by the sandbox: used a plain rm. The `rm -i` alias hung a command (stopped with TaskStop). Use `command rm -f`.
+   - My user_agent change broke the subclasses that call `user_agent` (not yet fixed).
+
+5. Problem Solving:
+   - Baseline before any change: 774 tests, 0 failures, 0 errors; RuboCop 364 files clean; Brakeman 0 warnings.
+   - Bugs found that the structural fixes cover. Each must be reported:
+     - URL controller case-sensitive scheme ("HTTP://x" → "https://HTTP://x").
+     - Aggregator retries never scheduled (record: was never passed).
+     - The unknown-downgrade guard was missing for email/phone.
+     - The VT 404 submit path was dead.
+     - IPQS phone line_type failed validation.
+     - Email/phone API never ran checks (user approved queuing).
+     - Email/phone aggregators raised when every service was rate limited.
+     - normalize_domain("") raised.
+     - API email validation mismatched the model, so an invalid input caused a 500.
+     - The retry job bypassed protection and the guard.
+   - Intended behavior changes to report:
+     - One scorer for all kinds (user approved).
+     - Checks from the dashboard and retries now also run the metrics, webhook and auto-report after-effects (planned).
+     - Bulk invalid lists might return the original inputs (decided: report original inputs for all kinds).
+     - Feed connections get the base timeouts and raise_error.
+   - Optional vendors (urlscan, pulsedive, urldna, hybrid_analysis) were recently and deliberately added as "on demand". KEEP them; they are not dead.
+   - Pre-existing items to report and not fix: Brakeman ensure-latest.
+
+6. All user messages:
+   - `/untangle-codebase` invocation (the skill text: "Start a thorough refactor of this codebase and complete it to the end. Treat this as a goal…" with steps 1–5, tips and the decision log example).
+   - Answer to the additions question: "Comments".
+   - Answer to the scoring question: "One algorithm (Recommended)".
+   - Answer to the email/phone question: "Queue checks (Recommended)".
+   - (The agent reports arrived as agent messages, not user messages.)
+
+7. Pending Tasks:
+   - Finish the phish core (my area):
+     - Fix the vendor feed services: raw Faraday.new + user_agent, change `RateLimitExceeded` rescues to RateLimitError, change `ResourceNotFound` to NotFoundError, remove the ipqs/emailrep normalize overrides, add a shared feed cache/`import_domain` that uses `find_or_create_for` + `enqueue_check`, and make sync jobs raise on failure if feasible.
+     - Rewrite `Phish::AggregatorService`:
+       - `new(services: nil, scoring: ..., logger:)`, where services is a list of names or instances.
+       - `DEFAULT_SERVICES` per kind: domain and url get the 9 current services; email and phone_number get [:ipqualityscore].
+       - `check(model, value)`: protection check, concurrent calls through `model.vendor_check_method`, one scorer, and details with service_results, rate_limited_services, failed_services, and `attributes: model.attributes_from_check(results)`.
+       - A `rescore` path for retries.
+       - Extract a Phish::Scoring object. Make ServiceFactory a class registry including emailrep, without the NameError swallow.
+     - Delete BaseAggregatorService, EmailAggregatorService, PhoneAggregatorService and VerdictService. Move the callers to `record.check!`, `record.record_trusted_verdict!` and `record_check!`.
+     - Add `PhishCheckJob(kind, id)` with the after-effects (metrics, `after_phishing_verdict` on phishing, scheduling retries from rate_limited_services). Keep `PhishDomainCheckJob`/`PhishUrlCheckJob` as thin subclasses with the comment "kept so jobs queued before the deploy still run".
+     - Rewrite PhishServiceRetryJob to use `Phish::Observable.kind(record_type)`, a single service call, a merge into the stored sources, the rescore, and record_check!.
+     - Make one API concern for the check/bulk endpoints of the 4 kinds (email/phone now enqueue checks). The whois controller uses Phish::Domain.normalize/valid_value?. Update bulk_domain_import_job, domain/availability_service, trusted_source_upsert_service (use the kinds registry and the model normalize/valid/protection_for), dashboard checks (the model normalize/valid/find_or_create_for/check!, with the "phone" route type mapped to phone_number), dashboard classifications controller (the kinds registry), and xarf/public_report_service.
+     - Remove dead code: IokService::MATCH_CONFIDENCE, FishFish#invalidate_cache, CleandnsTld#tld_supported?, Tld#supported_by_cleandns?, the dead RateLimitable methods (rate_limit_available?, remaining_requests, rate_limit_status, services_rate_limit_status) and their tests, and Phish::Protection.protected?. Decide whether Iok::Severity and IokService::OUTCOMES are duplicates.
+     - Update the tests (aggregator tests use the constructor injection, plus verdict_service_test, check_scheduling_test, phish_url_check_job_test, dashboard_checks_test, xarf_tool_test, urldna/iok/hybrid factory tests, rate_limitable_test). Add tests for the fixed bugs.
+     - Do the comments pass on the files I touch.
+   - Commit in logical steps (outside the sandbox for git), signed, with no attribution trailers.
+   - Wait for the 3 agents' reports. Merge the branches refactor-untangle-report, refactor-untangle-identity and refactor-untangle-ui into refactor-untangle and resolve conflicts (routes, admin phish controllers, views using verdict sources: switch them to `Verdict#source_entries`; dashboard/classifications views: use observed_value).
+   - Run the full checks (tests, RuboCop, Brakeman). Spawn verification subagents to look for the remaining special cases, hidden links, needless links and surplus. Repeat until clean.
+   - Update CLAUDE.md docs (detection flow, directory structure, queue list) where the refactor changes them.
+   - Write phial and the memory mirror for any durable facts (for example, the test DB per worktree via DATABASE_URL, and the rubocop cache-root and brakeman notes).
+   - Final report in STE: the changes, the bugs fixed, the behavior changes, the checks with their results, anything skipped. Probably open a PR (the repo uses PRs) or ask first.
+
+8. Current Work:
+   I was fixing the vendor services after the BaseService rewrite. The last command, `grep -rn "user_agent\|Faraday.new" app/services app/jobs | grep -v "base_service.rb"`, showed that raw Faraday connections still call the instance method `user_agent`, which no longer exists, because BaseService now defines `def self.user_agent`. The affected places:
+   - app/services/phish/phishdestroy_service.rb:42-43 (`conn = Faraday.new do |f| f.headers["User-Agent"] = user_agent`)
+   - sinking_yachts_service.rb:88-91
+   - reddit_service.rb:114-116 (`"#{user_agent} (phishing research)"`)
+   - fish_fish_service.rb:111-114 (`public_connection`)
+   - openphish_service.rb:42-43
+   - Also: iok/page_snapshot.rb:179-190 (its own user_agent), domain/availability_service.rb:73 and report/api_submission_service.rb:661 (report agent's file).
+   - Also still to fix: `rescue RateLimitable::RateLimitExceeded` in cleandns_tld:39, phishdestroy:54, sinking_yachts:60 and 76, reddit:106 and openphish:54 (→ RateLimitError), and `rescue Faraday::ResourceNotFound` in fish_fish:47 and sinking_yachts:41.
+   - The plan for these was to replace the raw Faraday connections with `connection(base_url: BASE_URL)` (or `connection(accept: ...)` for text feeds), so the feeds get the shared timeouts, raise_error and cert store, and to use `NotFoundError`.
+
+9. Optional Next Step:
+   Continue the phish core refactor in `/Users/jsp/dev/projects/phishdirectory/core/.worktrees/refactor-untangle`. The first step is to fix the feed services, which are broken by the `user_agent` class-method change: phishdestroy, sinking_yachts, reddit, fish_fish and openphish should use `connection(...)` from BaseService (or `self.class.user_agent`), rescue `RateLimitError` instead of `RateLimitable::RateLimitExceeded`, and rescue `NotFoundError` instead of `Faraday::ResourceNotFound`. Also move `def self.user_agent` next to `certificate_store` in base_service.rb. After that, write the new `Phish::AggregatorService#check(model, value)` with per-kind DEFAULT_SERVICES, a Scoring object, PhishCheckJob and the retry job rewrite, then the API concern, and then run `DATABASE_URL=postgresql:///phish_directory_test_core bin/rails test` (sandbox off) until it is green, then commit. In parallel, wait for the notifications from the three background agents (report, identity, ui) and then merge their branches.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /Users/jsp/.claude/projects/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
