@@ -1,0 +1,11 @@
+<task-notification>
+<task-id>af28b4a0935c6e6a9</task-id>
+<tool-use-id>toolu_01WYqndXtn6ECN6zzMyDRtXH</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/8f475dd6-b270-4ff7-a971-ee2ac80b35a6/tasks/af28b4a0935c6e6a9.output</output-file>
+<status>completed</status>
+<summary>Agent "Research shortener abuse APIs" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>This agent's report was delivered to you as a message from "af28b4a0935c6e6a9" (its SubagentHandback call). Read it there; it is not repeated here.
+</result>
+<usage><subagent_tokens>92117</subagent_tokens><tool_uses>27</tool_uses><duration_ms>85799</duration_ms></usage>
+</task-notification>
