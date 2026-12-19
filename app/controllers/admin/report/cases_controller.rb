@@ -32,13 +32,7 @@ module Admin
       end
 
       def retry_submission
-        submission_id = params[:submission_id]
-        submission = @case.submissions.find_by_public_id!(submission_id)
-
-        if submission.may_retry_submission?
-          submission.retry_submission!
-          ::Report::SubmitReportJob.perform_later(submission.id)
-
+        if @case.retry_submission_by!(params[:submission_id])
           redirect_to admin_report_case_path(@case),
                       notice: "Submission queued for retry."
         else
@@ -48,13 +42,7 @@ module Admin
       end
 
       def escalate
-        if @case.may_escalate?
-          @case.escalate!
-
-          ::Report::TeamNotificationMailer.with(case: @case, reason: "Manual escalation by #{current_user.pd_id}")
-            .case_escalated
-            .deliver_later
-
+        if @case.escalate_by!(current_user)
           redirect_to admin_report_case_path(@case),
                       notice: "Case escalated. Team has been notified."
         else

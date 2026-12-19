@@ -3,6 +3,9 @@
 require "test_helper"
 
 class Report::CaseTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+  include ActionMailer::TestHelper
+
   test "a new case gets a random public token" do
     first = create_test_report_case
     second = create_test_report_case
@@ -101,5 +104,111 @@ class Report::CaseTest < ActiveSupport::TestCase
 
     assert report_case.versions.any?
     assert_not_includes stored, "public_token"
+  end
+
+  test "escalate_by! escalates the case and emails the team with the author" do
+    report_case = create_test_report_case
+    user = create_test_user(access_level: :admin)
+
+    assert_enqueued_email_with Report::TeamNotificationMailer, :case_escalated,
+                               params: { case: report_case, reason: "Manual escalation by #{user.pd_id}" } do
+      assert report_case.escalate_by!(user)
+    end
+    assert report_case.reload.escalated?
+  end
+
+  test "escalate_by! does nothing to a case that cannot be escalated" do
+    report_case = create_test_report_case
+    report_case.update_columns(status: "resolved")
+    user = create_test_user(access_level: :admin)
+
+    assert_no_enqueued_emails do
+      assert_not report_case.escalate_by!(user)
+    end
+    assert report_case.reload.resolved?
+  end
+
+  def failed_submission(report_case)
+    submission = create_test_submission(report_case, create_test_abuse_contact)
+    submission.update_columns(status: "failed", attempts: 3, last_error: "boom")
+    submission
+  end
+
+  test "retry_submission_by! sets a failed submission back to pending and queues it" do
+    report_case = create_test_report_case
+    submission = failed_submission(report_case)
+
+    assert_enqueued_with(job: Report::SubmitReportJob, args: [ submission.id ]) do
+      assert report_case.retry_submission_by!(submission.public_id)
+    end
+    submission.reload
+    assert submission.pending?
+    assert_equal 0, submission.attempts
+    assert_nil submission.last_error
+  end
+
+  test "retry_submission_by! does nothing to a submission that has not failed" do
+    report_case = create_test_report_case
+    submission = create_test_submission(report_case, create_test_abuse_contact)
+
+    assert_no_enqueued_jobs(only: Report::SubmitReportJob) do
+      assert_not report_case.retry_submission_by!(submission.public_id)
+    end
+    assert submission.reload.pending?
+  end
+
+  test "retry_submission_by! finds only the submissions of this case" do
+    report_case = create_test_report_case
+    other = failed_submission(create_test_report_case)
+
+    assert_raises(ActiveRecord::RecordNotFound) { report_case.retry_submission_by!(other.public_id) }
+    assert other.reload.failed?
+  end
+
+  test "escalate_by! on a stale copy of an escalated case does nothing and sends no second email" do
+    report_case = create_test_report_case
+    stale = Report::Case.find(report_case.id)
+    user = create_test_user(access_level: :admin)
+
+    assert report_case.escalate_by!(user)
+    assert_no_enqueued_emails do
+      assert_not stale.escalate_by!(user)
+    end
+  end
+
+  test "escalate_by! with no user changes nothing" do
+    report_case = create_test_report_case
+
+    assert_raises(NoMethodError) { report_case.escalate_by!(nil) }
+    assert report_case.reload.pending?
+  end
+
+  test "escalate_by! records the whodunnit that the caller set" do
+    report_case = create_test_report_case
+    user = create_test_user(access_level: :admin)
+
+    PaperTrail.request(whodunnit: user.pd_id) { report_case.escalate_by!(user) }
+
+    assert_equal user.pd_id, report_case.versions.last.whodunnit
+  end
+
+  test "retry_submission_by! on a stale copy of a retried submission queues no second job" do
+    report_case = create_test_report_case
+    submission = failed_submission(report_case)
+    stale_case = Report::Case.find(report_case.id)
+
+    assert report_case.retry_submission_by!(submission.public_id)
+    assert_no_enqueued_jobs(only: Report::SubmitReportJob) do
+      assert_not stale_case.retry_submission_by!(submission.public_id)
+    end
+  end
+
+  test "retry_submission_by! records the whodunnit that the caller set" do
+    report_case = create_test_report_case
+    submission = failed_submission(report_case)
+
+    PaperTrail.request(whodunnit: "pd_admin") { report_case.retry_submission_by!(submission.public_id) }
+
+    assert_equal "pd_admin", submission.versions.last.whodunnit
   end
 end

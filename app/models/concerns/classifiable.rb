@@ -6,6 +6,17 @@
 module Classifiable
   extend ActiveSupport::Concern
 
+  # The reasons that classification_refusal_for and mark_clean_refusal give.
+  # The text is the message of the ArgumentError that add_classification! and
+  # mark_as_clean! raise. The dashboard shows its own text for each reason.
+  REFUSAL_MESSAGES = {
+    already_classified: "User has already classified this item",
+    not_classifiable: "Item is not classifiable (must be phishing or suspicious)",
+    marked_clean: "Item has been marked as clean",
+    not_suspicious: "Item is not suspicious",
+    already_marked_clean: "Item has already been marked clean"
+  }.freeze
+
   included do
     belongs_to :marked_clean_by, class_name: "User", optional: true
     has_many :scam_classifications, as: :classifiable, class_name: "Scam::Classification", dependent: :destroy
@@ -54,29 +65,60 @@ module Classifiable
     Scam::Skip.record!(user: user, classifiable: self)
   end
 
-  def add_classification!(user:, category:, subcategory: nil, notes: nil)
-    raise ArgumentError, "User has already classified this item" if classified_by?(user)
-    raise ArgumentError, "Item is not classifiable (must be phishing or suspicious)" unless classifiable?
-    raise ArgumentError, "Item has been marked as clean" if marked_clean?
-
-    scam_classifications.create!(
-      user: user,
-      scam_category: category,
-      scam_subcategory: subcategory,
-      notes: notes
-    )
-
-    recalculate_consensus!
+  # Why this person cannot classify the item, or nil when they can.
+  #
+  # @return [Symbol, nil] :already_classified, :not_classifiable or :marked_clean
+  def classification_refusal_for(user)
+    if classified_by?(user)
+      :already_classified
+    elsif !classifiable?
+      :not_classifiable
+    elsif marked_clean?
+      :marked_clean
+    end
   end
 
-  def mark_as_clean!(user:)
-    raise ArgumentError, "Item is not suspicious" unless verdict&.suspicious?
-    raise ArgumentError, "Item has already been marked clean" if marked_clean?
+  # Why the item cannot be marked clean, or nil when it can.
+  #
+  # @return [Symbol, nil] :not_suspicious or :already_marked_clean
+  def mark_clean_refusal
+    if !verdict&.suspicious?
+      :not_suspicious
+    elsif marked_clean?
+      :already_marked_clean
+    end
+  end
 
-    update!(
-      marked_clean_at: Time.current,
-      marked_clean_by_id: user.id
-    )
+  # The item row is locked and reloaded, so two calls at once see each other:
+  # the second one finds the first classification and is refused.
+  def add_classification!(user:, category:, subcategory: nil, notes: nil)
+    with_lock do
+      refusal = classification_refusal_for(user)
+      raise ArgumentError, REFUSAL_MESSAGES.fetch(refusal) if refusal
+
+      scam_classifications.create!(
+        user: user,
+        scam_category: category,
+        scam_subcategory: subcategory,
+        notes: notes
+      )
+
+      recalculate_consensus!
+    end
+  end
+
+  # The item row is locked and reloaded, as in add_classification!, so a
+  # second call at once finds the first mark and is refused.
+  def mark_as_clean!(user:)
+    with_lock do
+      refusal = mark_clean_refusal
+      raise ArgumentError, REFUSAL_MESSAGES.fetch(refusal) if refusal
+
+      update!(
+        marked_clean_at: Time.current,
+        marked_clean_by_id: user.id
+      )
+    end
   end
 
   def recalculate_consensus!
