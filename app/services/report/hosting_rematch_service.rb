@@ -38,23 +38,52 @@ module Report
       reportable.domain
     end
 
-    # The submissions added, each one queued to send.
+    # The submissions added. A case that never started (it had no contacts
+    # and went to manual review) is started through Report::ProcessCaseJob,
+    # which queues its sends. Otherwise each new submission is queued here.
     def rematch!(report_case)
+      return [] unless still_reportable?(report_case)
+
       host = self.class.lookup_target(report_case)
       return [] if host.blank?
 
       lookup = Report::DomainLookupService.new(logger: logger).lookup(host)
       return [] unless lookup
 
+      added = report_case.with_lock { add_missing_submissions(report_case, lookup) }
+      return added if added.empty?
+
+      if report_case.pending?
+        Report::ProcessCaseJob.perform_later(report_case.id)
+      else
+        added.each { |submission| Report::SubmitReportJob.perform_later(submission.id) }
+      end
+
+      added
+    end
+
+    private
+
+    # The same gates as Report::CaseCreationService: reporting is on and the
+    # site is still judged phishing.
+    def still_reportable?(report_case)
+      return false unless Flipper.enabled?(:auto_reporting)
+
+      report_case.reportable&.verdict&.classification == "phishing"
+    end
+
+    def add_missing_submissions(report_case, lookup)
+      had_none = report_case.submissions.none?
       report_case.update!(domain_info: lookup.to_summary) if report_case.domain_info.blank?
 
       added = lookup.matched_contacts.reject { |contact| report_case.submissions.exists?(abuse_contact: contact) }
-      added.map do |contact|
-        submission = report_case.add_submission!(contact)
-        Report::SubmitReportJob.perform_later(submission.id)
-        log_info("Added #{contact.name} to case #{report_case.case_number}")
-        submission
-      end
+                    .map { |contact| report_case.add_submission!(contact) }
+
+      # The case went to manual review only because it had no contacts.
+      report_case.update!(requires_manual_review: false) if had_none && added.any?
+
+      added.each { |submission| log_info("Added #{submission.abuse_contact.name} to case #{report_case.case_number}") }
+      added
     end
   end
 end

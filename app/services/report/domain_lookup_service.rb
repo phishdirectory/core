@@ -137,6 +137,10 @@ module Report
         expires_at: result[:lookup_source] ? Phish::DomainRegistration::CACHE_TTL.from_now : Time.current
       }
 
+      # A registry that did not answer this time leaves what an earlier
+      # lookup learned in place.
+      attrs = attrs.slice(:dns_records, :looked_up_at, :expires_at) unless result[:lookup_source]
+
       if result[:lookup_source] == "rdap"
         attrs[:raw_rdap] = result[:raw_rdap]
       elsif result[:lookup_source] == "whois"
@@ -144,7 +148,14 @@ module Report
       end
 
       lookup.assign_attributes(attrs)
-      lookup.match_contacts!
+      begin
+        lookup.match_contacts!
+      rescue ActiveRecord::RecordNotUnique
+        # Another job saved this domain first: update its row instead.
+        lookup = Report::DomainLookup.find_by!(domain: domain)
+        lookup.assign_attributes(attrs)
+        lookup.match_contacts!
+      end
 
       log_info("Saved lookup for #{domain} (registrar: #{lookup.registrar_name})")
 

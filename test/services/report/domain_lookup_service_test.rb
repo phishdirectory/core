@@ -95,4 +95,20 @@ class Report::DomainLookupServiceTest < ActiveSupport::TestCase
     assert_equal [ "192.0.2.10" ], lookup.a_records
     assert_not lookup.fresh?, "a lookup without registry data must be asked again next time"
   end
+
+  test "a registry that does not answer leaves the earlier registration in place" do
+    domain = "known-#{SecureRandom.hex(3)}.example"
+    Report::DomainLookup.create!(domain: domain, registrar_name: "Example Registrar", lookup_source: "rdap",
+                                 nameservers: [ "ns1.example.net" ], expires_at: 1.minute.ago)
+
+    lookup = with_sweep({ "A" => [ "192.0.2.20" ] }) do
+      Phish::RdapRecord.stub(:fetch, nil) do
+        @service.stub(:lookup_whois, nil) { @service.lookup(domain) }
+      end
+    end
+
+    assert_equal "Example Registrar", lookup.reload.registrar_name
+    assert_equal [ "ns1.example.net" ], lookup.nameservers
+    assert_equal [ "192.0.2.20" ], lookup.a_records
+  end
 end

@@ -214,4 +214,23 @@ class Report::DomainLookupTest < ActiveSupport::TestCase
     assert_not Report::DomainLookup.platform_tenant?("login.example.com")
     assert_not Report::DomainLookup.platform_tenant?("example.co.uk")
   end
+
+  test "a glob pattern never matches the site's own name" do
+    create_test_abuse_contact(hostname_patterns: [ "*awsdns-*" ])
+    lookup = lookup_for(domain: "awsdns-login-#{SecureRandom.hex(3)}.com", a_records: [ "192.0.2.1" ])
+
+    lookup.match_contacts!
+
+    assert_nil lookup.matched_hosting_contact
+  end
+
+  test "the site's own name only names a hosting contact" do
+    create_test_abuse_contact(contact_type: :registrar, priority: 10, hostname_patterns: [ "dns-only.example" ])
+    host = create_test_abuse_contact(ip_ranges: [ "24.144.64.0/22" ])
+    lookup = lookup_for(domain: "evil-#{SecureRandom.hex(3)}.dns-only.example", a_records: [ "24.144.65.10" ])
+
+    lookup.match_contacts!
+
+    assert_equal host, lookup.matched_hosting_contact
+  end
 end

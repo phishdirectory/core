@@ -87,12 +87,16 @@ namespace :report do
     service = Report::HostingRematchService.new(logger: Logger.new($stdout))
     cases = 0
     added = 0
+    failed = 0
 
     Report::HostingRematchService.each_platform_tenant_case do |report_case|
       cases += 1
       added += service.rematch!(report_case).size
+    rescue StandardError => e
+      failed += 1
+      puts "  [FAILED] Case #{report_case.case_number}: #{e.class}: #{e.message}"
     end
 
-    puts "Done! Cases checked: #{cases}, submissions added: #{added}"
+    puts "Done! Cases checked: #{cases}, submissions added: #{added}, failed: #{failed}"
   end
 end
