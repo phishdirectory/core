@@ -58,6 +58,27 @@ class McpTools::RemoveProtectionTest < ActiveSupport::TestCase
     assert_equal versions, @protection.versions.count
   end
 
+  test "a confirmed removal of a protection that another admin removed meanwhile is not found" do
+    # The tool loads the protection before the person confirms. Another
+    # admin removes it while the question is open.
+    protection_id = @protection.id
+    other_admin = Object.new
+    other_admin.define_singleton_method(:call) do |*, **|
+      Phish::Protection.find(protection_id).discard!
+      :accept
+    end
+
+    result = McpTools::Confirmation.stub(:new, ->(*, **) { other_admin }) do
+      mcp_call(McpTools::RemoveProtection, user: @admin, scopes: %w[check protections],
+                                           protection_id: @protection.public_id)
+    end
+    versions = @protection.versions.count
+
+    assert result.error?
+    assert_includes mcp_text(result), "not found"
+    assert_equal 2, versions, "one version for the create and one for the removal of the other admin"
+  end
+
   test "a cancel changes nothing" do
     result = remove(answer: mcp_confirmation("cancel"))
 
