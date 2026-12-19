@@ -33,7 +33,8 @@ module Report
       # A contact can pin "generic" in web_form_fields to keep its own
       # api_endpoint when its name also matches a vendor handler.
       handler = abuse_contact.handler_in(HANDLERS.merge("generic" => [])) || "generic"
-      return :skipped if handler == "fishfish" && out_of_fishfish_scope?
+      # A site FishFish already lists needs no scope check: nothing is sent.
+      return :skipped if handler == "fishfish" && !already_on_fishfish? && out_of_fishfish_scope?
 
       log_info("Submitting #{handler} report to #{abuse_contact.name}")
 
@@ -209,7 +210,7 @@ module Report
 
     # FishFish takes community reports through Lilly's yuri bot.
     def submit_fishfish
-      if payload.domain.present? && domain_already_on_fishfish?(payload.domain)
+      if already_on_fishfish?
         log_info("Domain #{payload.domain} already on FishFish list, skipping Yuri submission")
         submission.record_response!(status_code: 200, body: { skipped: true, reason: "already_on_fishfish" })
         return nil
@@ -240,9 +241,11 @@ module Report
       scope = Report::FishfishScope.new(payload, logger: logger).check
       return false if scope.in_scope?
 
-      log_info("Skipping #{abuse_contact.name}: #{payload.target_url} is out of scope (#{scope.target}, #{scope.probability})")
+      log_info("Skipping #{abuse_contact.name}: #{payload.target_url} is out of scope (#{scope.target}, #{scope.probability.round(3)})")
       submission.record_response!(status_code: nil, body: { skipped: true, reason: "out_of_fishfish_scope", scope: scope.to_h })
       true
+    rescue Phish::ClefService::NotConfigured => e
+      raise ServiceError, "FishFish scope check failed: #{e.message}"
     rescue Phish::BaseService::AuthenticationError => e
       raise ServiceError, "FishFish scope check failed: #{e.message}. The Cloudflare token needs Account > Workers AI: Read"
     end
@@ -259,6 +262,12 @@ module Report
         "Flagged by #{flagged_by}",
         ("Case #{payload.case_reference}: #{report_case.public_url}" if payload.case_reference.present?)
       ].compact.join(". ")
+    end
+
+    def already_on_fishfish?
+      return @already_on_fishfish if defined?(@already_on_fishfish)
+
+      @already_on_fishfish = payload.domain.present? && domain_already_on_fishfish?(payload.domain)
     end
 
     def domain_already_on_fishfish?(domain)

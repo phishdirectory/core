@@ -275,7 +275,10 @@ scoring:
     that the site is in scope. Below 0.5, the submission is skipped and keeps the answer in its
     `response_body`. When Clef cannot answer, the submission fails and is tried again, so no
     unclassified report goes out. With the flag off, every report goes to FishFish. Cloudflare
-    setup: add "Account > Workers AI: Read" to the token in `cloudflare.api_token`.
+    setup: add "Account > Workers AI: Read" to the token in `cloudflare.api_token`. Before you turn
+    the flag on, run `Report::FishfishScope.new(Report::Payload.new(domain: "example.com")).check`
+    in a console and see an answer. The response shape was written from the Clef 2 docs, without
+    a live call.
 - **Background Jobs**: `/admin/jobs` (Mission Control)
 - **Analytics**: `/admin/blazer`
 - **Console Audits**: `/admin/console_audits`

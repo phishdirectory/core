@@ -9,6 +9,12 @@ class Report::FishfishScopeTest < ActiveSupport::TestCase
     def credentials = { api_token: "test_token", account_id: "acct123" }
   end
 
+  class ClefWithoutAccount < Phish::ClefService
+    private
+
+    def credentials = { api_token: "test_token" }
+  end
+
   CLEF_URL = "https://api.cloudflare.com/client/v4/accounts/acct123/ai/run/@cf/cloudflare/clef-2"
   YURI_URL = "https://yuri.bots.lostluma.dev/phish/report"
   PAGE = <<~HTML
@@ -27,6 +33,7 @@ class Report::FishfishScopeTest < ActiveSupport::TestCase
     @submission = create_test_submission(@case, @contact)
     @page = stub_request(:get, "https://#{@case.domain_name}/")
       .to_return(status: 200, body: PAGE, headers: { "Content-Type" => "text/html" })
+    stub_request(:get, %r{\Ahttps://api\.fishfish\.gg/}).to_return(status: 404)
     @yuri = stub_request(:post, YURI_URL)
       .to_return(status: 200, body: { accepted: true }.to_json, headers: { "Content-Type" => "application/json" })
   end
@@ -72,6 +79,82 @@ class Report::FishfishScopeTest < ActiveSupport::TestCase
     stub_clef(0.49)
 
     assert_equal :skipped, deliver
+    assert_not_requested @yuri
+  end
+
+  test "a probability just under the threshold is skipped, and is not rounded up first" do
+    stub_clef(0.4996)
+
+    assert_equal :skipped, deliver
+    assert_not_requested @yuri
+  end
+
+  test "a probability at the threshold goes" do
+    stub_clef(0.5)
+
+    assert_equal :sent, deliver
+    assert_requested @yuri
+  end
+
+  test "an answer that is not a number sends nothing" do
+    stub_clef("yes")
+
+    assert_raises(Phish::BaseService::ServiceError) { deliver }
+    assert_not_requested @yuri
+  end
+
+  test "Clef gets a URL without its user info, query string and fragment" do
+    url = Phish::Url.create!(url: "https://user:pw@#{@case.domain_name}/login?token=abc#frag")
+    report_case = Report::Case.create!(reportable: url, verdict_snapshot: @case.verdict_snapshot, confidence_at_creation: 0.95)
+    @submission = create_test_submission(report_case, @contact)
+    assert_includes @submission.report_payload.target_url, "token=abc"
+    stub_request(:get, /#{Regexp.escape(@case.domain_name)}/).to_return(status: 200, body: PAGE)
+    clef = stub_clef(0.9).with do |request|
+      state = JSON.parse(request.body)["state"]
+
+      state.include?("URL: https://#{@case.domain_name}/login\n") && state.exclude?("token=abc") &&
+        state.exclude?("pw@") && state.exclude?("frag")
+    end
+
+    deliver
+
+    assert_requested clef
+  end
+
+  test "a long title is cut before it goes to Clef" do
+    remove_request_stub(@page)
+    stub_request(:get, "https://#{@case.domain_name}/")
+      .to_return(status: 200, body: "<html><head><title>#{'T' * 5000}</title></head><body>hi</body></html>")
+    clef = stub_clef(0.9).with { |request| JSON.parse(request.body)["state"].size < 1000 }
+
+    deliver
+
+    assert_requested clef
+  end
+
+  test "a site already on the FishFish list is not classified" do
+    listed = Object.new
+    def listed.check_domain(_) = { verdict: "phishing" }
+
+    outcome = Phish::FishFishService.stub(:new, listed) { Report::ApiSubmissionService.new(@submission).deliver }
+
+    assert_equal :sent, outcome
+    assert_not_requested :post, CLEF_URL
+    assert_not_requested @yuri
+    assert_equal "already_on_fishfish", JSON.parse(@submission.reload.response_body)["reason"]
+  end
+
+  test "a missing account id is named, without the permission hint" do
+    error = Phish::ClefService.stub(:new, ClefWithoutAccount.new) do
+      not_listed = Object.new
+      def not_listed.check_domain(_) = nil
+      Phish::FishFishService.stub(:new, not_listed) do
+        assert_raises(Report::BaseService::ServiceError) { Report::ApiSubmissionService.new(@submission).deliver }
+      end
+    end
+
+    assert_includes error.message, "account_id not configured"
+    assert_not_includes error.message, "Workers AI"
     assert_not_requested @yuri
   end
 

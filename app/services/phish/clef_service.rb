@@ -15,6 +15,9 @@ module Phish
     MODEL = "clef-2"
     MODEL_PATH = "@cf/cloudflare/#{MODEL}".freeze
 
+    # The token or the account id is missing, which no token permission fixes.
+    class NotConfigured < AuthenticationError; end
+
     # A typical request takes about 100 ms.
     TIMEOUT = 20
 
@@ -32,7 +35,8 @@ module Phish
       end
 
       answers = answers_in(body)
-      raise ServiceError, "#{service_name} gave no answers" unless answers.is_a?(Hash)
+      # The keys say what shape came back, without the content.
+      raise ServiceError, "#{service_name} gave no answers (response keys: #{response_keys(body)})" unless answers.is_a?(Hash)
 
       answers
     end
@@ -53,13 +57,20 @@ module Phish
       result["answers"]
     end
 
+    def response_keys(body)
+      body = ensure_hash_response(body)
+      result = body["result"]
+
+      (body.keys + (result.is_a?(Hash) ? result.keys.map { |key| "result.#{key}" } : [])).first(20).join(", ")
+    end
+
     def account_id
-      credentials[:account_id].presence || raise(AuthenticationError, "Cloudflare account_id not configured")
+      credentials[:account_id].presence || raise(NotConfigured, "Cloudflare account_id not configured")
     end
 
     def api_connection
       token = credentials[:api_token].presence
-      raise AuthenticationError, "Cloudflare API token not configured" unless token
+      raise NotConfigured, "Cloudflare API token not configured" unless token
 
       connection(base_url: BASE_URL, timeout: TIMEOUT, headers: { "Authorization" => "Bearer #{token}" })
     end

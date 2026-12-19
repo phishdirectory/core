@@ -55,9 +55,10 @@ class Phish::ClefServiceTest < ActiveSupport::TestCase
   end
 
   test "ask fails when the response has no answers" do
-    stub_clef({ success: true, result: {} })
+    stub_clef({ success: true, result: { response: "text" } })
 
-    assert_raises(Phish::BaseService::ServiceError) { ask }
+    error = assert_raises(Phish::BaseService::ServiceError) { ask }
+    assert_includes error.message, "result.response"
   end
 
   test "ask fails as an authentication error when the token may not run Workers AI" do
