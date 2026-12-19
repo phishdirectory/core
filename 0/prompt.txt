@@ -1,0 +1,1 @@
+now that the service is back live, can we see why domains arent feeding back into the fishfish automated reports yet
