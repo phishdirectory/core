@@ -23,8 +23,8 @@ class ApplicationJob < ActiveJob::Base
 
   # The other worker takes every queue, by priority and then age.
   # PhishServiceRetryJob runs at this priority, so a day of rate-limited vendor
-  # retries cannot hold up reports. Scan collection and bulk imports keep the
-  # default: a scan collected too late is dropped, and a user waits on imports.
+  # retries cannot hold up reports. Bulk imports keep the default, because a
+  # user waits on them.
   LOW_PRIORITY = 10
 
   retry_on ActiveRecord::Deadlocked, wait: :polynomially_longer, attempts: 5

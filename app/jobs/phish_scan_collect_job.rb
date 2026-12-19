@@ -7,8 +7,11 @@
 # when measured against the live API, and stops answering 409 for that URL well
 # before then. A later check therefore submits a fresh scan rather than finding
 # the finished one, so this job is the only way that verdict arrives.
+#
+# It runs with the checks, in the first worker: a collection that waits
+# behind a report backlog past MAX_DELAY loses its verdict.
 class PhishScanCollectJob < ApplicationJob
-  queue_as QUEUE_LOW_PRIORITY
+  queue_as QUEUE_DEFAULT
 
   # Anything shorter than the 142 seconds above mostly reschedules itself.
   COLLECT_AFTER = 3.minutes

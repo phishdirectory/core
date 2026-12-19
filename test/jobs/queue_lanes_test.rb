@@ -45,8 +45,11 @@ class QueueLanesTest < ActiveSupport::TestCase
 
   # A scan collected after its MAX_DELAY is dropped, so it must not wait
   # behind a report backlog.
-  test "scan collection and bulk imports keep the default priority" do
-    assert_nil PhishScanCollectJob.new.priority
+  test "scan collection runs with the checks in the first worker" do
+    assert_includes @fast_lane["queues"], PhishScanCollectJob.new.queue_name
+  end
+
+  test "bulk imports keep the default priority" do
     assert_nil BulkDomainImportJob.new.priority
   end
 end
