@@ -72,7 +72,7 @@ class McpTools::FeedbackTest < ActiveSupport::TestCase
     result = report
 
     assert result.error?
-    assert_equal "rate_limited", result.structured_content.dig(:error, :code)
+    assert_nil result.structured_content
     assert_includes mcp_text(result), "50 reports a day"
     assert_equal 50, McpFeedback.where(user: @user).count
   end
