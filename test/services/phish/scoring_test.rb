@@ -77,4 +77,33 @@ class Phish::ScoringTest < ActiveSupport::TestCase
 
     assert_nil outcome[:details][:authoritative_source]
   end
+
+  test "unknown and pending answers do not dilute the vote when min_confidence is 0" do
+    config = SCORING.merge(min_confidence: 0.0)
+    outcome = score_from([ [ "virustotal", "phishing", 0.95 ], [ "checkphish", "unknown", 0.0 ], [ "urlscan", "pending", 0.0 ] ], config)
+
+    assert_equal({ verdict: "phishing", confidence: 0.95 }, outcome.slice(:verdict, :confidence))
+    assert_equal %w[virustotal], outcome[:details][:service_results].map { |result| result[:service] }
+  end
+
+  test "only unknown answers stay unknown when min_confidence is 0" do
+    outcome = score_from([ [ "iok", "unknown", 0.0 ] ], SCORING.merge(min_confidence: 0.0))
+
+    assert_equal({ verdict: "unknown", confidence: 0.0 }, outcome.slice(:verdict, :confidence))
+  end
+
+  test "an unknown answer with a confidence is still not counted" do
+    outcome = score_from([ [ "urldna", "unknown", 0.5 ] ])
+
+    assert_equal({ verdict: "unknown", confidence: 0.0 }, outcome.slice(:verdict, :confidence))
+    assert_empty outcome[:details][:service_results]
+  end
+
+  test "a min_confidence outside 0 to 1 falls back to the default" do
+    [ 30, -1, "0.3", nil ].each do |threshold|
+      outcome = score_from([ [ "virustotal", "phishing", 0.4 ] ], SCORING.merge(min_confidence: threshold))
+
+      assert_equal({ verdict: "phishing", confidence: 0.4 }, outcome.slice(:verdict, :confidence), threshold.inspect)
+    end
+  end
 end

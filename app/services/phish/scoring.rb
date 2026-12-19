@@ -26,6 +26,7 @@ module Phish
   class Scoring
     AUTHORITATIVE_SOURCES = %w[fish_fish sinking_yachts].freeze
     RISK_VERDICTS = %w[phishing suspicious].freeze
+    JUDGEMENTS = (RISK_VERDICTS + %w[clean]).freeze
     AUTHORITATIVE_CONFIDENCE = 0.9
     DEFAULT_MIN_CONFIDENCE = 0.3
     DEFAULT_WEIGHT = 1.0
@@ -127,8 +128,11 @@ module Phish
       ))
     end
 
+    # Only a judgement counts. An unknown or pending answer at 0.0 would
+    # otherwise add its weight when min_confidence is 0.
     def confident?(result)
-      result[:confidence] && result[:confidence] >= min_confidence
+      JUDGEMENTS.include?(result[:verdict]) &&
+        result[:confidence] && result[:confidence] >= min_confidence
     end
 
     # Answers below the confidence bar that still say something. A vendor
@@ -170,8 +174,11 @@ module Phish
       (@config[:weights] || {})[service_name.to_sym] || @config[:default_weight] || DEFAULT_WEIGHT
     end
 
+    # A threshold outside 0..1 (30 for 0.3, a string) would quietly make every
+    # record unknown or raise in a job, so it falls back to the default.
     def min_confidence
-      @config[:min_confidence] || DEFAULT_MIN_CONFIDENCE
+      value = @config[:min_confidence]
+      value.is_a?(Numeric) && value.between?(0, 1) ? value : DEFAULT_MIN_CONFIDENCE
     end
   end
 end
