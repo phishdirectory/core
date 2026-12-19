@@ -114,7 +114,7 @@ survives.
 4. `default` - Phish checks
 5. `maintenance` - Feed syncs, cleanup jobs
 6. `reports` - Report cases, submissions, PDFs (slow)
-7. `low_priority` - Retries, background processing (job priority 10)
+7. `low_priority` - Retries, background processing (`PhishServiceRetryJob` runs at priority 10)
 
 Two workers run them. The first takes only queues 1 to 5, in that order, so a
 report or retry backlog cannot hold up checks and feed syncs. The second takes

@@ -38,10 +38,15 @@ class QueueLanesTest < ActiveSupport::TestCase
     end
   end
 
-  test "low priority jobs go after everything else in the second worker" do
-    [ PhishServiceRetryJob, PhishScanCollectJob, BulkDomainImportJob ].each do |job|
-      assert_equal ApplicationJob::LOW_PRIORITY, job.new.priority, job.name
-    end
+  test "vendor retries go after everything else in the second worker" do
+    assert_equal ApplicationJob::LOW_PRIORITY, PhishServiceRetryJob.new.priority
     assert_nil Report::SubmitReportJob.new.priority
+  end
+
+  # A scan collected after its MAX_DELAY is dropped, so it must not wait
+  # behind a report backlog.
+  test "scan collection and bulk imports keep the default priority" do
+    assert_nil PhishScanCollectJob.new.priority
+    assert_nil BulkDomainImportJob.new.priority
   end
 end
