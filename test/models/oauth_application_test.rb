@@ -21,4 +21,15 @@ class OauthApplicationTest < ActiveSupport::TestCase
     assert_includes Doorkeeper::AccessGrant.column_names, "code_challenge"
     assert_includes Doorkeeper::AccessGrant.column_names, "code_challenge_method"
   end
+
+  test "only a dynamic application can list an mcp scope" do
+    app = Doorkeeper::Application.new(name: "Partner", redirect_uri: "https://example.com/cb", scopes: "read check")
+    assert_not app.valid?
+    assert_includes app.errors[:scopes].join, "MCP"
+
+    app.dynamic = true
+    app.confidential = false
+    app.scopes = "check cases"
+    assert app.valid?
+  end
 end

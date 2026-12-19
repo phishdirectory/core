@@ -156,6 +156,17 @@ class OauthMcpFlowTest < ActionDispatch::IntegrationTest
     assert_equal "invalid_grant", response.parsed_body["error"]
   end
 
+  test "two sign-ins of one dynamic client get separate tokens" do
+    client_id = register
+    sign_in create_test_user
+
+    first = approve_and_exchange(client_id)
+    second = approve_and_exchange(client_id)
+
+    assert_not_equal first["access_token"], second["access_token"]
+    assert_not_equal first["refresh_token"], second["refresh_token"]
+  end
+
   class ConfidentialTest < ActionDispatch::IntegrationTest
     REDIRECT = "https://example.com/callback"
 
@@ -190,6 +201,24 @@ class OauthMcpFlowTest < ActionDispatch::IntegrationTest
 
     test "confidential app, scope=write check: token keeps write and drops check" do
       assert_equal "write", token_scope(scope: "write check")
+    end
+
+    test "confidential app, client_credentials: an mcp scope is refused" do
+      %w[check cases].each do |scope|
+        post oauth_token_path, params: { grant_type: "client_credentials", client_id: @application.uid,
+                                         client_secret: @application.secret, scope: scope }
+
+        assert_response :bad_request
+        assert_equal "invalid_scope", response.parsed_body["error"]
+      end
+    end
+
+    test "confidential app, client_credentials: read still works" do
+      post oauth_token_path, params: { grant_type: "client_credentials", client_id: @application.uid,
+                                       client_secret: @application.secret, scope: "read" }
+
+      assert_response :success
+      assert_equal "read", response.parsed_body["scope"]
     end
 
     test "confidential app consent page has no checkboxes" do

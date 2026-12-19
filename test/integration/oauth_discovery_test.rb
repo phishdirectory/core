@@ -29,4 +29,10 @@ class OauthDiscoveryTest < ActionDispatch::IntegrationTest
       assert_equal [ "http://www.example.com" ], response.parsed_body["authorization_servers"]
     end
   end
+
+  test "protected resource metadata for another path is not found" do
+    get "/.well-known/oauth-protected-resource/other"
+
+    assert_response :not_found
+  end
 end

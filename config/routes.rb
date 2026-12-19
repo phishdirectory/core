@@ -25,14 +25,15 @@ Rails.application.routes.draw do
   get "/oauth/userinfo", to: "oauth/userinfo#show"
 
   # RFC 7591 dynamic client registration, for MCP clients.
-  post "/oauth/register", to: "oauth/registrations#create", as: :oauth_registration
+  post "/oauth/register", to: "oauth/registrations#create", as: :oauth_registration, format: false
 
   # RFC 8414 and RFC 9728 discovery, for MCP clients. A client may add the MCP
   # path after the protected resource path, so the suffix is optional.
   get "/.well-known/oauth-authorization-server", to: "oauth/metadata#authorization_server",
                                                  as: :oauth_authorization_server_metadata, format: false
-  get "/.well-known/oauth-protected-resource(/*resource_path)", to: "oauth/metadata#protected_resource",
-                                                                as: :oauth_protected_resource_metadata, format: false
+  get "/.well-known/oauth-protected-resource(/:resource_path)", to: "oauth/metadata#protected_resource",
+                                                               as: :oauth_protected_resource_metadata, format: false,
+                                                               constraints: { resource_path: "mcp" }
 
   # ===========================================
   # Development Tools (unauthenticated)

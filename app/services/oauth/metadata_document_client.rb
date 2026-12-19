@@ -30,10 +30,17 @@ module Oauth
 
     class FetchError < StandardError; end
 
+    # timeout: the limit for the whole fetch (DNS, connect, TLS and body),
+    # and for each step. A per-read limit alone lets a server send one byte
+    # every few seconds and hold a web thread for hours.
+    def initialize(timeout: TIMEOUT)
+      @timeout = timeout
+    end
+
     def fetch(uri)
       raise FetchError, "the client id must use https on port 443" unless uri.scheme == "https" && uri.port == 443
 
-      code, body = request(uri, public_address(uri.host))
+      code, body = Timeout.timeout(@timeout) { request(uri, public_address(uri.host)) }
       raise FetchError, "the client metadata document answered #{code}" unless code == "200"
 
       document = JSON.parse(body)
@@ -68,9 +75,10 @@ module Oauth
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl       = true
       http.ipaddr        = address
-      http.open_timeout  = TIMEOUT
-      http.read_timeout  = TIMEOUT
-      http.write_timeout = TIMEOUT
+      http.open_timeout  = @timeout
+      http.read_timeout  = @timeout
+      http.write_timeout = @timeout
+      http.max_retries   = 0
 
       http.start do
         get = Net::HTTP::Get.new(uri.request_uri, "Accept" => "application/json")

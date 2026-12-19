@@ -68,6 +68,17 @@ class Oauth::MetadataDocumentClientTest < ActiveSupport::TestCase
     assert_fetch_error(/could not fetch/)
   end
 
+  test "the whole fetch has one deadline" do
+    slow_dns = ->(_host) { sleep(1) && [ "93.184.215.14" ] }
+
+    error = Resolv.stub(:getaddresses, slow_dns) do
+      assert_raises(Oauth::MetadataDocumentClient::FetchError) do
+        Oauth::MetadataDocumentClient.new(timeout: 0.2).fetch(URI(URL))
+      end
+    end
+    assert_match(/could not fetch/, error.message)
+  end
+
   %w[127.0.0.1 10.1.2.3 172.16.0.1 192.168.1.1 169.254.169.254 100.64.0.1 0.0.0.0
      ::1 fc00::1 fd00::1 fe80::1 ::ffff:127.0.0.1 nonsense].each do |address|
     test "blocks #{address}" do

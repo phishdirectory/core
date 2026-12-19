@@ -184,6 +184,38 @@ class RateLimitingTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
   end
 
+  test "a format suffix does not skip the registration limit" do
+    10.times { post "/oauth/register.json", params: "{}", headers: from.merge("Content-Type" => "application/json") }
+
+    post "/oauth/register.json", params: "{}", headers: from.merge("Content-Type" => "application/json")
+
+    assert_response :too_many_requests
+  end
+
+  test "a format suffix does not skip the unauthenticated limit" do
+    30.times { post "/oauth/token.json", params: { grant_type: "authorization_code", code: "x" }, headers: from }
+
+    post "/oauth/token.json", params: { grant_type: "authorization_code", code: "x" }, headers: from
+
+    assert_response :too_many_requests
+  end
+
+  test "a confidential client that authenticates is not limited by the mcp rules" do
+    application = Doorkeeper::Application.create!(name: "Partner", redirect_uri: "https://example.com/cb", scopes: "read")
+
+    31.times do
+      post "/oauth/token", params: { grant_type: "refresh_token", refresh_token: "unknown", client_id: application.uid,
+                                     client_secret: application.secret }, headers: from
+      assert_not_equal 429, response.status
+    end
+
+    basic = ActionController::HttpAuthentication::Basic.encode_credentials(application.uid, application.secret)
+    31.times do
+      post "/oauth/revoke", params: { token: "unknown" }, headers: from.merge("Authorization" => basic)
+      assert_not_equal 429, response.status
+    end
+  end
+
   test "the claude platform range is not throttled and does not count toward req/ip" do
     301.times do
       get "/.well-known/oauth-protected-resource", headers: from(PLATFORM_IP)

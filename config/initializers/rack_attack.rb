@@ -152,13 +152,29 @@ class Rack::Attack
   # Where claude.ai's servers send their requests from.
   MCP_PLATFORM_RANGE = IPAddr.new("160.79.104.0/21")
 
+  # The path without a format suffix or a trailing slash. Rails serves
+  # /oauth/register.json and /oauth/token.json from the same actions, so a
+  # rule that compares the raw path would miss them.
+  def self.mcp_path(req)
+    req.path.sub(%r{\.\w+\z}, "").chomp("/")
+  end
+
   def self.mcp_unauthenticated?(req)
-    path = req.path
+    path = mcp_path(req)
     return req.get_header("HTTP_AUTHORIZATION").blank? if path == "/mcp"
-    return true if path.start_with?("/.well-known/")
+    return true if req.path.start_with?("/.well-known/")
     return false unless MCP_OAUTH_PATHS.include?(path)
 
-    !(path == "/oauth/token" && req.params["grant_type"] == "client_credentials")
+    !confidential_client?(req, path)
+  end
+
+  # A token or revoke request that carries a client secret comes from a
+  # confidential client, which keeps the limits it had before (req/ip).
+  def self.confidential_client?(req, path)
+    return false unless path == "/oauth/token" || path == "/oauth/revoke"
+    return true if req.params["grant_type"] == "client_credentials"
+
+    req.params["client_secret"].present? || req.get_header("HTTP_AUTHORIZATION").to_s.start_with?("Basic ")
   end
 
   def self.mcp_platform?(req)
@@ -176,7 +192,7 @@ class Rack::Attack
   end
 
   throttle("oauth_register/ip", limit: 10, period: 1.minute) do |req|
-    req.remote_ip if req.path == MCP_REGISTER_PATH && req.post? && !mcp_platform?(req)
+    req.remote_ip if mcp_path(req) == MCP_REGISTER_PATH && req.post? && !mcp_platform?(req)
   end
 
   ### Public XARF Utility ###

@@ -38,6 +38,11 @@ Doorkeeper.configure do
   # Oauth::AuthorizationsController.
   optional_scopes :write, :admin, :check, :review, :cases, :protections, :iok
 
+  # A confidential client that asks for a token for itself gets only the
+  # scopes it had before. Without this, an application with no scopes of its
+  # own could ask for any server scope, MCP scopes included.
+  scopes_by_grant_type client_credentials: %i[read write admin]
+
   # Forbids creating/updating applications with arbitrary scopes
   enforce_configured_scopes
 
@@ -74,4 +79,8 @@ end
 # dashboard, next to the API keys.
 Rails.application.config.to_prepare do
   Doorkeeper::AuthorizedApplicationsController.layout "dashboard"
+
+  # The MCP rules for applications and tokens (app/models/concerns/oauth/).
+  Doorkeeper::Application.include(Oauth::McpApplicationRules) unless Doorkeeper::Application < Oauth::McpApplicationRules
+  Doorkeeper::AccessToken.prepend(Oauth::McpTokenRules) unless Doorkeeper::AccessToken < Oauth::McpTokenRules
 end
