@@ -8,8 +8,7 @@ module Oauth
   # - RFC 9728 protected resource metadata for the MCP endpoint, at
   #   /.well-known/oauth-protected-resource
   #
-  # The URLs come from the routes and the request host. The MCP endpoint
-  # (/mcp) is built as a string, because its route arrives with the server.
+  # The URLs come from the routes and the request host.
   class Metadata
     def self.from_request(request)
       new(host: request.host, port: request.port, protocol: request.protocol)
@@ -24,7 +23,7 @@ module Oauth
     end
 
     def resource
-      "#{issuer}/mcp"
+      routes.mcp_url(**@url_options)
     end
 
     def resource_metadata_url
