@@ -1,0 +1,14 @@
+<task-notification>
+<task-id>bax2gsxpb</task-id>
+<tool-use-id>toolu_01Ak45u8zJ37GmJW7oKzshek</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/5c6da5fe-e85e-4ead-81de-2fcc8721ebe1/tasks/bax2gsxpb.output</output-file>
+<status>completed</status>
+<summary>Background command "tmp=$(cat /Users/jsp/dev/projects/phishdirectory/core/.worktrees/feat-mcp-oauth/.superpowers/sdd/2026-12-19-mcp-pr1-oauth/review_tmp.txt)
+s="/Users/jsp/.claude/skills/adversarial-review/scripts/opencode-reviewer.sh"
+r=/Users/jsp/dev/projects/phishdirectory/core/.worktrees/feat-mcp-oauth
+a= b=
+trap 'kill -TERM $a $b 2&gt;/dev/null; exit 143' INT TERM
+bash "$s" "google/gemini-3.6-flash" "$r" "$tmp" "$tmp/seat-a.md" &amp; a=$!
+bash "$s" "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free" "$r" "$tmp" "$tmp/seat-b.md" &amp; b=$!
+wait "$a"; echo "seat-a exit=$?"; wait "$b"; echo "seat-b exit=$?"" completed (exit code 0)</summary>
+</task-notification>
