@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b4ri1ee8n</task-id>
+<tool-use-id>toolu_01BLkSYr8J2hSBBQJYFdib82</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b/tasks/b4ri1ee8n.output</output-file>
+<status>completed</status>
+<summary>Background command "t=/private/var/folders/0f/06bmds313dv5175rptbhjrnc0000gn/T/tmp.r8gA3qF5qh; r=/Users/jsp/dev/projects/phishdirectory/core/.worktrees/feature-public-case-pages; s="/Users/jsp/.claude/skills/adversarial-review/scripts/opencode-reviewer.sh"; a= b=; trap 'kill -TERM $a $b 2&gt;/dev/null; exit 143' INT TERM; bash "$s" "opencode/deepseek-v4.1-flash-free" "$r" "$t" "$t/seat-a.md" &amp; a=$!; bash "$s" "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free" "$r" "$t" "$t/seat-b.md" &amp; b=$!; wait "$a"; echo "seat-a exit=$?"; wait "$b"; echo "seat-b exit=$?"" completed (exit code 0)</summary>
+</task-notification>
