@@ -31,7 +31,12 @@ Doorkeeper.configure do
 
   # Define access token scopes for your provider
   default_scopes :read
-  optional_scopes :write, :admin
+  # The last five are the MCP scopes. An initializer cannot load
+  # McpTools::Scopes, so they are literals here, and
+  # test/integration/oauth_scopes_config_test.rb keeps the two lists in step.
+  # Only a dynamic (MCP) application can get them: see
+  # Oauth::AuthorizationsController.
+  optional_scopes :write, :admin, :check, :review, :cases, :protections, :iok
 
   # Forbids creating/updating applications with arbitrary scopes
   enforce_configured_scopes
@@ -39,8 +44,15 @@ Doorkeeper.configure do
   # Change the way access token is authenticated from the request object
   access_token_methods :from_bearer_authorization, :from_access_token_param
 
-  # Forces the usage of the HTTPS protocol in non-native redirect uris
-  force_ssl_in_redirect_uri !Rails.env.development?
+  # Redirect URIs use https. A loopback URI (localhost, 127.0.0.1, [::1]) may
+  # use http in every environment, so a local MCP client such as Claude Code
+  # can sign in to production.
+  force_ssl_in_redirect_uri { |uri| !Oauth::RedirectUris.loopback?(uri) }
+
+  # PKCE with S256 only. force_pkce applies to public (non-confidential)
+  # applications, which is what MCP clients are.
+  pkce_code_challenge_methods %w[S256]
+  force_pkce
 
   # WWW-Authenticate Realm
   realm "phish.directory"
