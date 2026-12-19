@@ -5,15 +5,18 @@ default: &default
   workers:
     # Checks and feed syncs. It never runs reports or low_priority, so a
     # backlog of slow report jobs or vendor retries cannot hold them up
-    # (on 2026-12-19 one did for over 20 minutes). Keep this list in step
-    # with ApplicationJob's queues.
-    - queues: [ critical, webhooks, emails, default, maintenance ]
+    # (on 2026-12-19 one did for over 20 minutes). maintenance comes before
+    # default: a feed sync queues thousands of checks, and the next sync must
+    # not wait behind them, or its time window misses domains. Keep this list
+    # in step with ApplicationJob's queues.
+    - queues: [ critical, webhooks, emails, maintenance, default ]
       threads: 3
       processes: 1
       polling_interval: 0.1
     # Everything else, and the first worker's queues when it is busy:
     # reports, low_priority and the queues of gems (ahoy, recurring tasks).
-    # It goes by job priority, then age; low_priority jobs set priority 10.
+    # It goes by job priority, then age: reports (0), then checks (5), then
+    # vendor retries (10).
     - queues: "*"
       threads: 3
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>

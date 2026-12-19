@@ -11,7 +11,7 @@ class QueueLanesTest < ActiveSupport::TestCase
   end
 
   test "the first worker runs checks and feed syncs and never reports or retries" do
-    assert_equal %w[critical webhooks emails default maintenance], @fast_lane["queues"]
+    assert_equal %w[critical webhooks emails maintenance default], @fast_lane["queues"]
     assert_includes @fast_lane["queues"], PhishCheckJob.new.queue_name
     assert_includes @fast_lane["queues"], SinkingYachtsSyncJob.new.queue_name
     assert_includes @fast_lane["queues"], FishFishSyncJob.new.queue_name
@@ -36,6 +36,11 @@ class QueueLanesTest < ActiveSupport::TestCase
       Report::GeneratePdfJob, Report::CheckCleandnsStatusJob ].each do |job|
       assert_equal "reports", job.new.queue_name, job.name
     end
+  end
+
+  test "checks go after reports and before vendor retries in the second worker" do
+    assert_operator Report::CreateCaseJob.new.priority.to_i, :<, PhishCheckJob.new.priority
+    assert_operator PhishCheckJob.new.priority, :<, PhishServiceRetryJob.new.priority
   end
 
   test "vendor retries go after everything else in the second worker" do
