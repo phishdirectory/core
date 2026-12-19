@@ -9,7 +9,8 @@
 # sets @current_user when a person made the request.
 #
 # api_request_extra_attributes returns more columns for the row. The default
-# adds none.
+# adds none. touch_api_activity? says if the request moves the person's
+# last_api_activity_at. The default is every logged request.
 module ApiRequestLogging
   extend ActiveSupport::Concern
 
@@ -42,7 +43,7 @@ module ApiRequestLogging
     duration_ms = ((Time.current - start_time) * 1000).round
     status = response_code || response.status
 
-    @current_user&.touch_api_activity
+    @current_user&.touch_api_activity if touch_api_activity?(status)
 
     ApiRequest.create!(
       authenticatable: loggable_authenticatable,
@@ -66,6 +67,11 @@ module ApiRequestLogging
   # More columns for the row. A controller overrides it.
   def api_request_extra_attributes
     {}
+  end
+
+  # A controller overrides it.
+  def touch_api_activity?(_status)
+    true
   end
 
   # Bodies are only worth keeping when something went wrong. Storing up to

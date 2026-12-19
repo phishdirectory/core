@@ -99,6 +99,24 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  test "a refused request does not move the last api activity, and a served one does" do
+    @user.update!(locked_at: Time.current, last_api_activity_at: nil)
+    rpc("tools/list")
+    assert_response :forbidden
+    assert_nil @user.reload.last_api_activity_at
+
+    @user.update!(locked_at: nil)
+    Flipper.disable(:mcp_server, @user)
+    rpc("tools/list")
+    assert_response :forbidden
+    assert_nil @user.reload.last_api_activity_at
+
+    Flipper.enable(:mcp_server, @user)
+    rpc("tools/list")
+    assert_response :success
+    assert @user.reload.last_api_activity_at.present?
+  end
+
   test "403 with the mcp_server flag off" do
     Flipper.disable(:mcp_server, @user)
 

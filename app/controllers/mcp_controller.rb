@@ -124,6 +124,12 @@ class McpController < ActionController::API
     @oauth_application
   end
 
+  # A refused request (a locked account, the flag off, a missing scope) is
+  # logged, but it is not activity of the person.
+  def touch_api_activity?(status)
+    status.to_i < 400
+  end
+
   # The JSON-RPC method, or the tool name of a tools/call, and the intent
   # argument. A body that does not parse, or that is over the size limit,
   # gives nil for both. This runs while the row is written, so it never
