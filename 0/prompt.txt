@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bs1ygq23c</task-id>
+<tool-use-id>toolu_017Damxa2MfnyLp61G3Nk6Tn</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/4cf86b0c-d20b-4d3d-8f55-01d3ea901ecf/tasks/bs1ygq23c.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the Seat A fallback on Gemini" completed (exit code 0)</summary>
+</task-notification>
