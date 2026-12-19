@@ -1,0 +1,164 @@
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summary:
+1. Primary Request and Intent:
+   - The user showed a Cloudflare "Error 1000: DNS points to prohibited IP" screenshot for phish.directory and asked "whats up here". They then said they had moved the domain to another Cloudflare account and that this "shouldnt matter tho?". Later: "can you fix pls". This was done: DNS was fixed in the new Cloudflare zone.
+   - "ok great, why are things being super slow to load"; "like queries are taking a long time and im wondering if its the code, the server, smth else?"; "it could also be smth on my side". This was diagnosed: the server was overloaded by the Solid Queue backlog running inside Puma on a 2 vCPU VM.
+   - "lets merge the pr now and remove the stale retries". PR #133 was already merged. The stale-job deletion was approved with "yea sure" and done.
+   - "yea sure lets do that": move Solid Queue into its own CPU-capped container in the infra repo. This was done, pushed, deployed by the user, and the swap was run by the user ("im running it", "done").
+   - "how do we fix this? we could temp run some workers here" / "or we may just need to let it clear", then "ok great yea do those as a pre" (meaning a PR) for the retry fixes. PR #141 was opened.
+
+2. Key Technical Concepts:
+   - Cloudflare zone move between accounts. The scan import copied the proxied apex as Cloudflare edge IPs, which causes Error 1000. SSL mode Full (strict). Workers custom domains are bound to an account (mta-sts Worker).
+   - Executor MCP gateway: the cloudflare app (mcp.execute running cloudflare.request) and the phial app (memory).
+   - Hosting: arthur (NixOS VM, 2 vCPU, ~4 GB RAM, pve01 VMID 170, 10.20.3.74). Blue/green web slots `phish-directory-web@a/b` (Docker, Thruster+Puma). alastor runs Traefik with a /up health check (2 s timeout, 5 s interval). Postgres 17 runs in a container `phish-directory-db` (databases phish_directory_production, *_queue, etc.).
+   - Solid Queue 1.7.0. The supervisor kind is "Supervisor(fork)". Heartbeat interval 60 s, alive threshold 5 min. `solid_queue_processes.hostname` is the container short id. FK cascade from solid_queue_jobs to the executions tables.
+   - cgroup v2 + systemd driver. Docker `--cpu-shares 256` becomes weight 35 (runc maps on a log scale; 1024→100). `--cpus 1.5` gives cpu.max 150000 100000.
+   - NixOS module patterns: systemd template units, Wants with %i, BindsTo + After, restartIfChanged=false, startLimitIntervalSec=0. deploy-rs with remoteBuild.
+   - Rails app: Phish::Observable concern, AggregatorService, RateLimitable (own quota is reserved before the HTTP call and raises RateLimitError with retry_after = period), PhishServiceRetryJob, ApplicationJob.enqueue_once (Rails.cache marker), RECHECK_AFTER = 4.hours.
+   - The adversarial-review skill (council of Opus, Sonnet and free opencode seats), the file-pr skill, the wut/worktree workflow.
+
+3. Files and Code Sections:
+   - Cloudflare (no files): the new zone 54d33244c3ebf65131139fcecb9feea0 in account 20fde964749ab39d4d30d1a578ddc11b ("phish.directory"). The old zone 18fc921bb6c1b6b4b1be86599b9764fe in account 6a91a275654f6930effc7a216be3b6a3 ("Jasper Mayone") has status "moved".
+     - Deleted 4 apex A/AAAA records that pointed at Cloudflare IPs.
+     - Added A phish.directory → 129.213.163.213 (proxied).
+     - Copied the missing records from the old zone: Stripe DKIM CNAMEs x5, issue-board, openpgpkey, pm-bounces.transactional, MX cases→inbound.postmarkapp.com, MX envelope.mail→SES, Postmark DKIM TXT x2, _dmarc.transactional, envelope.mail SPF, _gh-phish-directory-o TXT.
+     - Unproxied the bounce CNAME. Set SSL to strict.
+     - Deployed the `mta-sts` Worker script to the new account and attached the custom domain mta-sts.phish.directory. This also deleted the AAAA 100:: record I had added, because the custom domain owns the hostname.
+     - Verified: the site returns 200 and the mta-sts policy file returns 200.
+   - arthur production queue DB: deleted 33,365 stale jobs in batches of 1000 per transaction, after a single-transaction attempt deadlocked and rolled back. The deleted jobs were scheduled+failed PhishServiceRetryJob, failed SinkingYachtsSyncJob, and duplicate ready SinkingYachtsSyncJob (newest kept). Backup: `/var/tmp/stale-jobs-batched-2026-12-19.csv` on arthur (33,365 rows). Temp SQL files in /tmp on arthur were removed.
+   - ~/dev/infra (jaspermayone/infra; repo rule: commit to main directly). Work was done in a temporary detached worktree at the scratchpad path infra-jobs, which has since been removed. Pushed commits:
+     - 6eaecc8 "fix(arthur): run phish.directory solid queue in its own cpu-capped container"
+     - 194fdc4 "docs(arthur): give the measured cpu weight of the phish.directory jobs container"
+     - `nix/modules/services/phish-directory/default.nix` changes:
+       - Header JOBS comment.
+       - Removed `--env SOLID_QUEUE_IN_PUMA=true` from startWeb.
+       - Added `removeJobsContainer` and `startJobs` (docker run `phish-directory-jobs-$SLOT`, env-file, PGHOST, storage volume, `--cpu-shares ${toString cfg.jobs.cpuShares}`, `--cpus ${cfg.jobs.cpus}`, image from /run/phish-directory-image-$SLOT, command `./bin/jobs`).
+       - Options `jobs.cpus` (strMatching "([1-9][0-9]*(\\.[0-9]+)?|0?\\.[0-9]*[1-9][0-9]*)", default "1.5") and `jobs.cpuShares` (ints.between 2 1024, default 256).
+       - web@ `wants` includes "phish-directory-jobs@%i.service".
+       - New `systemd.services."phish-directory-jobs@"`: after/bindsTo web@%i, restartIfChanged=false, startLimitIntervalSec=0, Restart=on-failure, RestartSec=30s, ExecStop docker stop --time 30, SyslogIdentifier phish-directory-jobs.
+       - Deploy script:
+         - New `jobs_up()`: checks that jobs@slot is active, gets the hex hostname via docker inspect, then runs psql `select bool_or(kind like 'Supervisor%') and bool_or(kind = 'Worker') from solid_queue_processes where hostname = '$host' and last_heartbeat_at > now() - interval '150 seconds'` and requires the result `t`.
+         - The already-running shortcut also requires jobs_up.
+         - reset-failed now covers the jobs unit in the start and cleanup paths.
+         - After /up, it waits up to 180 s for jobs_up, then sleeps 15 s and checks again with the same hostname, failing otherwise.
+         - The earlier-deploy wait was raised from 960 to 1200 s (20 minutes).
+     - `docs/arthur.md`: jobs container description (weight 35 vs 100, 1.5 CPU cap, the PostgreSQL caveat), deploy step 3 jobs check, step 5 wording, the jobs unit has no start limit plus how to recover (`--swap`), 20-minute wait, logs line includes `-u 'phish-directory-jobs@*'`.
+   - App repo worktree `/Users/jsp/dev/projects/phishdirectory/core/.worktrees/fix-skip-useless-vendor-retries`, branch `fix/skip-useless-vendor-retries` from origin/main 15db917. Commits fb5fc19 "fix: queue one vendor retry per record and none past an hour" and f2c994e "fix: keep the retry marker through a backlog and drop it when the retry starts". PR #141 https://github.com/phishdirectory/core/pull/141 (OPEN, head fix/skip-useless-vendor-retries → main; upstream is origin/fix/skip-useless-vendor-retries; main was not touched).
+     - `app/models/concerns/phish/observable.rb` schedule_retries:
+       ```ruby
+       def schedule_retries(rate_limited)
+         rate_limited.each do |info|
+           wait = HttpClient.retry_wait(info[:retry_after])
+           next if wait > PhishServiceRetryJob::MAX_WAIT
+           # The retries run at low priority and can wait in a backlog for hours, ...
+           PhishServiceRetryJob.enqueue_once(
+             record_type: self.class.kind, record_id: id, service_name: info[:service],
+             key: PhishServiceRetryJob.once_key(self.class.kind, id, info[:service]),
+             window: wait + RECHECK_AFTER, wait: wait
+           )
+         end
+       end
+       ```
+       The comment above it refers to PhishServiceRetryJob::MAX_WAIT.
+     - `app/jobs/phish_service_retry_job.rb`: `MAX_WAIT = 1.hour`; `def self.once_key(record_type, record_id, service_name) = "#{record_type}:#{record_id}:#{service_name}"`; perform starts with `self.class.release_once(self.class.once_key(record_type, record_id, service_name))`.
+     - `app/jobs/application_job.rb`:
+       ```ruby
+       def self.enqueue_once(*args, key:, window: 10.minutes, wait: nil, **job_kwargs)
+         return false unless Rails.cache.write(enqueue_once_key(key), true, expires_in: window, unless_exist: true)
+         (wait ? set(wait: wait) : self).perform_later(*args, **job_kwargs)
+         true
+       end
+       def self.release_once(key)
+         Rails.cache.delete(enqueue_once_key(key))
+       end
+       def self.enqueue_once_key(key) = "enqueue_once:#{name}:#{key}"
+       ```
+     - `test/models/concerns/phish/observable_test.rb`: new tests:
+       - waits retry_after (at: 60.seconds.from_now)
+       - no retry past an hour (86400 and 3601)
+       - a retry at exactly 1 hour is kept
+       - a second check does not queue a duplicate (with_real_cache)
+       - a retry still waiting in a backlog is not queued again (travel 3.hours)
+       - once the retry started, a new rate limit queues a new retry (stub ServiceFactory.build with SilentService)
+       - each vendor gets its own retry
+       - private helpers `SilentService` and `with_real_cache` (MemoryStore swap).
+     - `CLAUDE.md` step 7: documents one retry per vendor and no retry past MAX_WAIT.
+   - Memory written:
+     - phial ph_5ea94ac9374e56886585a6e0 (Cloudflare zone move gotcha)
+     - phial ph_62ecec6d63ff3c2cc4836d81 (jobs container decision)
+     - phial ph_4f591860c09cf258fbd83766 (the arthur deploy command gotcha)
+     - The local memory file `production-hosting.md` was updated with the new zone account, the jobs container and the deploy command lines.
+
+4. Errors and fixes:
+   - The sandbox blocked dig/curl/gh/ssh. Fix: allowed_domains, or dangerouslyDisableSandbox where a command needs ssh or the GitHub TLS chain.
+   - The auto-mode classifier denied the Cloudflare DNS edit and the job delete. Fix: I asked the user, and they approved ("can you fix pls", "yea sure").
+   - The single-transaction delete deadlocked with the Solid Queue dispatcher and rolled back, so nothing was deleted. Fix: batches of 1000, explicit deletes of the execution rows, with a backup appended per batch.
+   - The jobs_up first version used `kind in ('Supervisor','Worker')`, which never matches "Supervisor(fork)". Found by Opus and Sonnet in round 2. Fix: `bool_or(kind like 'Supervisor%')`, and a window of 150 s instead of 1 min. Verified live: the real host returns t and a fake host returns empty.
+   - I wrongly claimed cgroup weight 10. The measured weight is 35. Fixed in commit 194fdc4.
+   - The user's deploy attempts failed:
+     - `scripts/deploy` failed: remus has no nixos-rebuild.
+     - A github: ref returned 404 because the repo is private.
+     - deploy-rs's flake check failed: luna's stylix palette needs the x86_64 nix-docker-builder.
+     - Fix: the user ran `deploy .#arthur --remote-build --skip-checks` from the clean worktree. It succeeded: the activation finished at 13:14:35 and the canary was removed.
+   - App tests: a cp alias (`cp -i`) prompted and silently did not restore files during red checks, and $TMPDIR differed between sandboxed and unsandboxed runs. Fix: restored from /var/folders/.../T copies with `command cp -f` and verified with grep counts. The red checks confirmed the new tests fail without each fix.
+   - Free council seats failed: opencode quota cooldown, Gemini daily quota exhausted, Nvidia nemotron endpoint DEGRADED. Reported as not run.
+
+5. Problem Solving:
+   - Error 1000 root cause: the zone scan import resolved the proxied apex to Cloudflare edge IPs. Solved.
+   - Slowness root cause: on 2 vCPUs, Solid Queue ran inside Puma with a backlog of about 32k retries and 4.6k checks, so /up exceeded Traefik's 2 s timeout and the site returned 503. A deploy overlap made it worse. Solved by the jobs container. After the swap, `https://phish.directory/` responded in 0.40 to 0.63 s.
+   - Retry pile-up root cause: feed imports (`import_domain`) queue a full check per new domain, and each check queues about 12 retries (rate-limited vendors). Daily-quota retries were scheduled about 24 h out. More workers would not help: the limit is quota, not CPU. Addressed by PR #141. I also found that "fix 1" (pre-checking own quota) was effectively already there, because RateLimitable raises before any HTTP call; the only cost was the retry it created.
+   - After the swap, the queue had about 7,544 ready, 3,687 scheduled and 66 failed jobs, with about 297 finished per 5 minutes.
+
+6. All user messages:
+   - [screenshot of Cloudflare Error 1000 for phish.directory]
+   - "whats up here"
+   - "i moved cloudlfare accounts for that domain....."
+   - "that shouldnt matter tho?"
+   - "can you fix pls"
+   - "ok great, why are things being super slow to load"
+   - "like queries are taking a long time and im wondering if its the code, the server, smth else?"
+   - "it could also be smth on my side"
+   - "lets merge the pr now and remove the stale retries"
+   - "yea sure" (approving the deletion of about 32,250 stale jobs in arthur's production queue database with a backup first)
+   - "yea sure lets do that" (the infra change that moves Solid Queue into its own container)
+   - [pasted terminal output: scripts/deploy failed with nixos-rebuild not found]
+   - [pasted terminal output: the github: ref 404, then deploy from the worktree failed on the x86 builder for luna]
+   - [pasted terminal output: `deploy .#arthur --remote-build --skip-checks` building and activating]
+   - "im running it" (the swap)
+   - "done"
+   - "Not done: - Retries are piling up again. ... how do we fix this? we could temp run some workers here"
+   - "or we may just need to let it clear"
+   - "ok great yea do those as a pre" (do fixes 1 and 2 as a PR)
+   - Standing security constraints from the user's CLAUDE.md, which remain in effect:
+     - Secrets live in agenix. "Reading a secret value into context needs my explicit permission." Without permission, you may only check existence or list key names with the values redacted. Never log, echo or commit secret values.
+     - `nrs`, `darwin-rebuild`, `nixos-rebuild`, `home-manager switch`, `deploy` and `scripts/deploy` "always need my explicit permission for each run". Auto-mode rules deny Bash `deploy *` and `scripts/deploy*`.
+     - "alastor and mrm-prod serve production. Back up persistent data before a destructive migration. Never delete volumes, databases or backups as cleanup."
+     - Attribution rule: never add Co-Authored-By, session trailers, claude.ai links or "Generated with" footers in commits or PRs.
+     - Commit with the repo's existing git identity. Do not change the git config, keys or the 1Password/SSH setup.
+     - Do not use any user personal details in external requests.
+     - The `config/credentials/production.yml.enc` modification in the main checkout (branch fix/retry-vendor-errors) is the user's own work. Do not touch it.
+     - Do not deploy from the user's dirty `~/dev/infra` checkout, which is behind origin.
+
+7. Pending Tasks:
+   - After PR #141 is merged and deployed: delete the already-queued retries that wait more than 1 hour, with a backup first. This was promised in the PR body ("Once this is deployed, I will delete the scheduled retries that wait more than an hour, and save a backup of them first"). It needs the user's go-ahead; the auto-mode classifier treats it as destructive.
+   - Items reported to the user, not acted on:
+     - The app CI comment in `.github/workflows/publish.yml` still says 16 minutes; it is now 20 (CI timeout 40 min, worst case about 38.5 min).
+     - The jobs container has no memory limit.
+     - The octodns Cloudflare token may not reach the new zone's account (`dns/config.yaml` manages phish.directory).
+     - The `dns/mta-sts/worker.js` comment should list three accounts.
+     - Mail was not tested after the DNS fix.
+
+8. Current Work:
+   I had just opened PR #141 "fix: stop vendor retries from piling up when quotas run out" (https://github.com/phishdirectory/core/pull/141) from the worktree branch fix/skip-useless-vendor-retries (commits fb5fc19 and f2c994e), and verified that it is OPEN, head fix/skip-useless-vendor-retries → main, with the upstream on the branch and origin/main unchanged at 15db917.
+   - Checks run on the branch: `bin/rails test` 1354 runs, 0 failures; `bin/rubocop --cache-root $TMPDIR/rcache` no offenses; `bundle exec brakeman --quiet --no-pager` no warnings; `bin/bundler-audit` no vulnerabilities. The red checks confirmed that the backlog test and the release test fail without their fixes.
+   - Council (light): Sonnet scored 7/10 in round 1 (the medium window issue, now fixed) and 9/10 in round 2 (low findings only, accepted). Seat A did not run (opencode cooldown, then Nvidia degraded). The adversarial-review marker was recorded for the branch.
+   - Test DB for the worktree: DATABASE_URL=postgresql:///phish_directory_test_skipretries, with LOCKBOX_MASTER_KEY = 64 zeros and BLIND_INDEX_MASTER_KEY = 64 ones.
+
+9. Optional Next Step:
+   Report to the user that PR #141 is open, with the checks, the council results and the post-merge plan. The final message has not yet been sent. Per the user's request "ok great yea do those as a pre", the PR is filed. The next step after that, the cleanup of the queued retries, should wait until the user merges and deploys and approves it. Quote from the PR body: "Once this is deployed, I will delete the scheduled retries that wait more than an hour, and save a backup of them first."
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /Users/jsp/.claude/projects/-Users-jsp-dev-projects-phishdirectory-core/7f50328f-66e8-4a02-a3cb-da6392492703.jsonl
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
