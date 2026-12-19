@@ -1,0 +1,18 @@
+<pasted_content id="acd8">
+remus …/infra-jobs  HEAD 6eaecc8 󰏗 10s
+❯ cd /private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/7f50328f-66e8-4a02-a3cb-da6392492703/scratchpad/infra-jobs && deploy .#arthur --remote-build --skip-checks
+🚀 ℹ️ [deploy] [INFO] Evaluating flake in .
+🚀 ℹ️ [deploy] [INFO] The following profiles are going to be deployed:
+[arthur.system]
+user = "root"
+ssh_user = "jsp"
+path = "/nix/store/REDACTED.05.20261031.fa13731"
+hostname = "arthur.hogwarts.internal"
+ssh_opts = []
+
+🚀 ℹ️ [deploy] [INFO] Building profile `system` for node `arthur` on remote host
+🚀 ℹ️ [deploy] [INFO] Activating profile `system` for node `arthur`
+🚀 ℹ️ [deploy] [INFO] Creating activation waiter
+👀 ℹ️ [wait] [INFO] Waiting for confirmation event...
+⭐ ℹ️ [activate] [INFO] Activating profile
+</pasted_content id="acd8">
