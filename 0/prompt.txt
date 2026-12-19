@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bj7u6shkv</task-id>
+<tool-use-id>toolu_01SQy2KLFWGhjpaYJingXWyA</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/4cf86b0c-d20b-4d3d-8f55-01d3ea901ecf/tasks/bj7u6shkv.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for CI and the image of the tip of main" completed (exit code 0)</summary>
+</task-notification>
