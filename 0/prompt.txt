@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bfnbnv7tl</task-id>
+<tool-use-id>toolu_01REvtgvGcGqYpYduWuovzRM</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/4cf86b0c-d20b-4d3d-8f55-01d3ea901ecf/tasks/bfnbnv7tl.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for CI and the image of the merged commit" completed (exit code 0)</summary>
+</task-notification>
