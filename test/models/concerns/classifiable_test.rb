@@ -48,6 +48,27 @@ class ClassifiableTest < ActiveSupport::TestCase
     assert_equal Classifiable::REFUSAL_MESSAGES[:not_classifiable], error.message
   end
 
+  test "add_classification! on a stale copy of an item marked clean is refused" do
+    domain = domain_with("suspicious")
+    stale = Phish::Domain.find(domain.id)
+    domain.mark_as_clean!(user: @user)
+
+    error = assert_raises(ArgumentError) do
+      stale.add_classification!(user: create_test_user(access_level: :trusted), category: category)
+    end
+    assert_equal Classifiable::REFUSAL_MESSAGES[:marked_clean], error.message
+    assert_equal 0, domain.scam_classifications.count
+  end
+
+  test "add_classification! on a stale copy refuses a second classification by the same person" do
+    domain = domain_with("phishing")
+    stale = Phish::Domain.find(domain.id)
+    domain.add_classification!(user: @user, category: category)
+
+    assert_raises(ArgumentError) { stale.add_classification!(user: @user, category: category) }
+    assert_equal 1, domain.scam_classifications.count
+  end
+
   test "a suspicious item that is not marked clean has no clean-mark refusal" do
     assert_nil domain_with("suspicious").mark_clean_refusal
   end

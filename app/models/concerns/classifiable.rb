@@ -89,18 +89,22 @@ module Classifiable
     end
   end
 
+  # The item row is locked and reloaded, so two calls at once see each other:
+  # the second one finds the first classification and is refused.
   def add_classification!(user:, category:, subcategory: nil, notes: nil)
-    refusal = classification_refusal_for(user)
-    raise ArgumentError, REFUSAL_MESSAGES.fetch(refusal) if refusal
+    with_lock do
+      refusal = classification_refusal_for(user)
+      raise ArgumentError, REFUSAL_MESSAGES.fetch(refusal) if refusal
 
-    scam_classifications.create!(
-      user: user,
-      scam_category: category,
-      scam_subcategory: subcategory,
-      notes: notes
-    )
+      scam_classifications.create!(
+        user: user,
+        scam_category: category,
+        scam_subcategory: subcategory,
+        notes: notes
+      )
 
-    recalculate_consensus!
+      recalculate_consensus!
+    end
   end
 
   def mark_as_clean!(user:)
