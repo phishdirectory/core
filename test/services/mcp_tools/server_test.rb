@@ -114,4 +114,30 @@ class McpTools::ServerTest < ActiveSupport::TestCase
     assert_not result[:isError]
     assert_equal "domain", result.dig(:structuredContent, :kind)
   end
+
+  test "the review tools: annotations follow the tool table, and descriptions name the scope" do
+    reviewer = create_test_user(access_level: :trusted)
+    Flipper.enable(McpTools::Scopes::STAFF_FLAG, reviewer)
+    @server = McpTools::Server.build(user: reviewer, application: nil, scopes: %w[check review])
+    tools = tools_list[:tools].index_by { |tool| tool[:name] }
+    hints = ->(name) { tools.fetch(name)[:annotations].slice(:readOnlyHint, :destructiveHint, :idempotentHint) }
+
+    assert_equal({ readOnlyHint: true, destructiveHint: false, idempotentHint: true }, hints.call("pd_get_next_review"))
+    %w[pd_classify pd_mark_clean].each do |name|
+      assert_equal({ readOnlyHint: false, destructiveHint: false, idempotentHint: false }, hints.call(name), name)
+    end
+    assert_equal({ readOnlyHint: false, destructiveHint: false, idempotentHint: true }, hints.call("pd_skip_review"))
+    %w[pd_get_next_review pd_classify pd_mark_clean pd_skip_review].each do |name|
+      assert tools.fetch(name)[:description].end_with?("Needs the Review queue scope."), name
+    end
+  end
+
+  test "a user who calls a staff tool by name gets an unknown tool" do
+    Flipper.enable(McpTools::Scopes::STAFF_FLAG, @user)
+
+    error = handle("tools/call", name: "pd_get_next_review", arguments: {})[:error]
+
+    assert_equal(-32_602, error[:code])
+    assert_includes error[:message].to_s + error[:data].to_s, "pd_get_next_review"
+  end
 end

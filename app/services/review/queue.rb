@@ -43,6 +43,11 @@ module Review
                 .sort_by(&:created_at).first(limit)
     end
 
+    # How many items wait for this person, skipped items included.
+    def count
+      self.class.models.sum { |model| model.needs_classification.not_classified_by(@user).count }
+    end
+
     def stats
       {
         total_domains_pending: Phish::Domain.needs_classification.count,

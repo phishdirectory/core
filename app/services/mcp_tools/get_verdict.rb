@@ -40,6 +40,24 @@ module McpTools
       data[:iok_matches].nil? ? [ NO_IOK_MATCHES ] : []
     end
 
+    # The verdict of a record as this tool gives it. pd_get_next_review
+    # gives the same data for a review item.
+    def describe(kind, record)
+      verdict = record.verdict
+      {
+        verdict_id: verdict.public_id,
+        value: record.observed_value,
+        kind: kind,
+        classification: verdict.classification,
+        confidence: verdict.confidence_score,
+        checked_at: record.last_checked_at&.iso8601,
+        sources: verdict.source_entries.map { |entry| source(entry) },
+        iok_matches: iok_matches(verdict),
+        protection: protection(verdict, record),
+        trusted_source: verdict.trusted_source && partner_name(verdict.trusted_source)
+      }
+    end
+
     private
 
     def record_for_verdict(verdict_id)
@@ -63,22 +81,6 @@ module McpTools
 
     def not_found(verdict_id)
       ToolError.new("Verdict #{verdict_id} not found. Use the verdict_id of a pd_check result.", code: "not_found")
-    end
-
-    def describe(kind, record)
-      verdict = record.verdict
-      {
-        verdict_id: verdict.public_id,
-        value: record.observed_value,
-        kind: kind,
-        classification: verdict.classification,
-        confidence: verdict.confidence_score,
-        checked_at: record.last_checked_at&.iso8601,
-        sources: verdict.source_entries.map { |entry| source(entry) },
-        iok_matches: iok_matches(verdict),
-        protection: protection(verdict, record),
-        trusted_source: verdict.trusted_source && partner_name(verdict.trusted_source)
-      }
     end
 
     def source(entry)
