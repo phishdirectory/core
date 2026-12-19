@@ -6,6 +6,10 @@ class PhishServiceRetryJob < ApplicationJob
   queue_as QUEUE_LOW_PRIORITY
   queue_with_priority LOW_PRIORITY
 
+  # The longest a check waits to ask a rate-limited vendor again. A longer
+  # wait gets no retry: the next check asks the vendor anyway.
+  MAX_WAIT = 1.hour
+
   retry_on Phish::BaseService::RateLimitError, wait: :polynomially_longer, attempts: 3
 
   # A missing key needs a person, not another attempt.

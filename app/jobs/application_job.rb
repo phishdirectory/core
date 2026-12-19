@@ -64,11 +64,15 @@ class ApplicationJob < ActiveJob::Base
   # This is a de-duplication optimization, not a correctness guarantee: if the
   # cache is unavailable it fails open and enqueues, which is the safe
   # direction. Returns true when this call enqueued the job.
-  def self.enqueue_once(*args, key:, window: 10.minutes)
+  #
+  # Keywords other than key, window and wait go to the job. With wait, the job
+  # runs that much later. Keep window longer than wait, or a second call can
+  # queue the job again before the first one ran.
+  def self.enqueue_once(*args, key:, window: 10.minutes, wait: nil, **job_kwargs)
     cache_key = "enqueue_once:#{name}:#{key}"
     return false unless Rails.cache.write(cache_key, true, expires_in: window, unless_exist: true)
 
-    perform_later(*args)
+    (wait ? set(wait: wait) : self).perform_later(*args, **job_kwargs)
     true
   end
 end
