@@ -1,0 +1,3 @@
+Should I make the infra change that raises JOB_CONCURRENCY on arthur? Deploying it would restart the web and job containers.
+
+sure
