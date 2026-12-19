@@ -1,0 +1,67 @@
+<bash-stdout></bash-stdout><bash-stderr>🚀 ℹ️ [deploy] [[38;5;51mINFO[0m] Running checks for flake in .
+evaluating flake...
+checking flake output 'nixosConfigurations'...
+checking NixOS configuration 'nixosConfigurations.alastor'...
+evaluation warning: 'system' has been renamed to/replaced by 'stdenv.hostPlatform.system'
+checking NixOS configuration 'nixosConfigurations.luna'...
+cannot build on 'ssh-ng://root@nix-docker-builder': error: failed to start SSH connection to 'nix-docker-builder'
+Failed to find a machine for remote build!
+derivation: REDACTED.10.3-with-packages.drv
+required (system, features): (x86_64-linux, [])
+2 available machines:
+(systems, maxjobs, supportedFeatures, mandatoryFeatures)
+([x86_64-linux], 4, [big-parallel], [])
+([aarch64-linux], 4, [benchmark, big-parallel, kvm], [])
+error: Cannot build '/nix/store/REDACTED.10.3-with-packages.drv'.
+       Reason: platform mismatch
+       Required system: 'x86_64-linux'
+       Current system: 'aarch64-darwin'
+error: Cannot build '/nix/store/REDACTED.drv'.
+       Reason: 1 dependency failed.
+       Output paths:
+         /nix/store/REDACTED
+error:
+       … while checking flake output 'nixosConfigurations'
+         at /Users/jsp/dev/infra/.worktrees/feature-phishdirectory-vm/flake.nix:307:7:
+          306|       # Available through 'nixos-rebuild --flake .#hostname'
+          307|       nixosConfigurations = {
+             |       ^
+          308|         alastor = mkNixos "alastor" "aarch64-linux";
+
+       … while checking the NixOS configuration 'nixosConfigurations.luna'
+         at /Users/jsp/dev/infra/.worktrees/feature-phishdirectory-vm/flake.nix:310:9:
+          309|         # Laptop, deployed on itself with `nrs`, so no deploy.nodes entry.
+          310|         luna = mkNixos "luna" "x86_64-linux";
+             |         ^
+          311|         nymphadora = mkNixos "nymphadora" "x86_64-linux";
+
+       … while evaluating the option `system.build.toplevel':
+
+       … while evaluating definitions from `/nix/store/REDACTED/nixos/modules/system/activation/top-level.nix':
+
+       … while evaluating the option `assertions':
+
+       … while evaluating definitions from `/nix/store/REDACTED/nixos/common.nix':
+
+       … while evaluating the option `home-manager.users.jsp.assertions':
+
+       … while evaluating definitions from `/nix/store/REDACTED/modules/misc/xdg-system-dirs.nix':
+
+       … while evaluating the option `home-manager.users.jsp.xdg.systemDirs.config':
+
+       … while evaluating definitions from `/nix/store/lihqr1g32l6cgfigx3ggvfna1j5m10hn-source/modules/kde/hm.nix':
+
+       … while evaluating the option `home-manager.users.jsp.stylix.base16Scheme':
+
+       … while evaluating the option `stylix.base16Scheme':
+
+       … while evaluating the option `stylix.generated.palette':
+
+       (stack trace truncated; use '--show-trace' to show the full, detailed trace)
+
+       error: Cannot build '/nix/store/REDACTED.json.drv'.
+       Reason: 1 dependency failed.
+       Output paths:
+         /nix/store/REDACTED.json
+🚀 ❌ [deploy] [[38;5;196mERROR[0m] Failed to check deployment: Nix checking command resulted in a bad exit code: Some(1)
+</bash-stderr>
