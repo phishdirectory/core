@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Lyy47NJQgDy6rceL9CPF8n",
+  "agent_id": "ae51440c114ad31aa",
+  "subagent_type": "general-purpose",
+  "task_description": "Sonnet review protection refresh",
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 82019,
+    "cache_read_tokens": 457608,
+    "output_tokens": 6401,
+    "api_call_count": 6
+  },
+  "started_at": "2026-12-19T18:32:01.283563-05:00",
+  "completed_at": "2026-12-19T18:32:56.713665-05:00"
+}
