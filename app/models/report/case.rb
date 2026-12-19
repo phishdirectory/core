@@ -130,9 +130,20 @@ class Report::Case < ApplicationRecord
   def add_submission!(contact, depends_on: nil, **extra)
     submissions.create!(
       abuse_contact: contact,
-      payload: report_payload(**extra),
+      payload: report_payload(**shortened_link_facts(contact), **extra),
       depends_on_submission: depends_on
     )
+  end
+
+  # A shortened link has two sites in it. The shortener hears about its own
+  # link and where it leads. Everyone else hears about the destination, which
+  # is the site they run, and the link that led there.
+  def shortened_link_facts(contact)
+    destination = reportable.try(:expanded_url)
+    return {} if destination.blank? || !reportable.shortened?
+    return { destination_url: destination } if contact.matches_hostname?([ reportable.domain ])
+
+    { domain: reportable.destination_domain, url: destination, shortened_url: reportable.url }
   end
 
   def update_activity!

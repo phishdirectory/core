@@ -80,4 +80,77 @@ class Report::CaseCreationServiceTest < ActiveJob::TestCase
     assert creator.create_case!
     assert_nil creator.decline_reason
   end
+  # ===========================================
+  # Shortened links
+  # ===========================================
+
+  def phishing_short_link(expanded_url:)
+    url = Phish::Url.create!(url: "https://bit.ly/#{SecureRandom.hex(4)}", expanded_url: expanded_url)
+    url.update!(verdict: Verdict.create!(classification: "phishing", confidence_score: 0.95))
+    url
+  end
+
+  test "a shortened link goes to the shortener and to the destination's providers" do
+    shortener = create_test_abuse_contact(name: "Bitly", contact_type: :other, hostname_patterns: [ "bit.ly" ])
+    destination = "bad-#{SecureRandom.hex(4)}.com"
+    cache_lookup(destination)
+    url = phishing_short_link(expanded_url: "https://#{destination}/login")
+
+    report_case = Report::CaseCreationService.new(url, url.verdict).create_case!
+
+    assert_equal [ @registrar, @host, shortener ].sort_by(&:id), report_case.abuse_contacts.sort_by(&:id)
+  end
+
+  test "the destination's providers hear about the destination, and the shortener about its link" do
+    shortener = create_test_abuse_contact(name: "Bitly", contact_type: :other, hostname_patterns: [ "bit.ly" ])
+    destination = "bad-#{SecureRandom.hex(4)}.com"
+    cache_lookup(destination)
+    url = phishing_short_link(expanded_url: "https://#{destination}/login")
+
+    report_case = Report::CaseCreationService.new(url, url.verdict).create_case!
+    to_registrar = report_case.submissions.find_by(abuse_contact: @registrar).report_payload
+    to_shortener = report_case.submissions.find_by(abuse_contact: shortener).report_payload
+
+    assert_equal destination, to_registrar.domain
+    assert_equal "https://#{destination}/login", to_registrar.url
+    assert_equal url.url, to_registrar[:shortened_url]
+    assert_equal "bit.ly", to_shortener.domain
+    assert_equal url.url, to_shortener.url
+    assert_equal "https://#{destination}/login", to_shortener[:destination_url]
+  end
+
+  test "a host found after the case opened also hears about the destination" do
+    destination = "bad-#{SecureRandom.hex(4)}.com"
+    cache_lookup(destination)
+    url = phishing_short_link(expanded_url: "https://#{destination}/login")
+    report_case = Report::CaseCreationService.new(url, url.verdict).create_case!
+    origin = create_test_abuse_contact(name: "Origin Host")
+
+    payload = report_case.add_submission!(origin, discovered_via: "Cloudflare abuse response").report_payload
+
+    assert_equal destination, payload.domain
+    assert_equal url.url, payload[:shortened_url]
+    assert_equal "Cloudflare abuse response", payload[:discovered_via]
+  end
+
+  test "a shortened link reaches the seeded contact of its shortener" do
+    require Rails.root.join("db/seeds/abuse_contacts")
+    attrs = Seeds::AbuseContacts::CONTACTS.find { |contact| contact[:name] == "bit.ly" }
+    bitly = Report::AbuseContact.create!(attrs.merge(name: "bit.ly #{SecureRandom.hex(2)}"))
+    url = phishing_short_link(expanded_url: nil)
+
+    report_case = Report::CaseCreationService.new(url, url.verdict).create_case!
+
+    assert_includes report_case.abuse_contacts, bitly
+  end
+
+  test "a shortened link that never expanded is not reported to the shortener's own providers" do
+    shortener = create_test_abuse_contact(name: "Bitly", contact_type: :other, hostname_patterns: [ "bit.ly" ])
+    url = phishing_short_link(expanded_url: nil)
+
+    report_case = Report::CaseCreationService.new(url, url.verdict).create_case!
+
+    assert_equal [ shortener ], report_case.abuse_contacts.to_a
+    assert_not_requested :any, /rdap|whois/
+  end
 end

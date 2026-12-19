@@ -142,6 +142,15 @@ class CheckSchedulingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "checking a shortened url says so" do
+    get api_v1_url_check_path, params: { url: "https://bit.ly/#{SecureRandom.hex(4)}" }, headers: @headers
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal true, body["was_shortened"]
+    assert body.key?("expanded_url")
+  end
+
   test "checking a url records that it was seen" do
     url = "https://seen-#{SecureRandom.hex(4)}.com/x"
 

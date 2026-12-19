@@ -22,7 +22,7 @@ module Report
         reply_to: [ Report::Identity::SUPPORT_EMAIL, @case.email_address ],
         # No env_subject - reports are always sent to real external contacts
         # regardless of environment (only legit phishing domains are reported)
-        subject: "[Automated] [Phishing Report] #{@case.domain_name} - Case #{@case.case_number}"
+        subject: "[Automated] [Phishing Report] #{@payload.domain.presence || @case.domain_name} - Case #{@case.case_number}"
       }
     end
 

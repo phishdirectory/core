@@ -103,6 +103,10 @@ module Phish::Observable
 
   def observed_value = self[observed_attribute]
 
+  # The value the vendors are asked about. A kind can ask about something
+  # other than what it stores, as a shortened URL asks about its destination.
+  def checked_value = observed_value
+
   def checked? = last_checked_at.present?
 
   def stale? = last_checked_at.nil? || last_checked_at < RECHECK_AFTER.ago
@@ -122,7 +126,7 @@ module Phish::Observable
 
   # Runs every vendor for this kind and records the outcome.
   def check!(aggregator: Phish::AggregatorService.new)
-    apply_check!(aggregator.check(self.class, observed_value))
+    apply_check!(aggregator.check(self.class, checked_value))
   end
 
   # Checks now when the verdict is stale. Returns false when that check
@@ -155,7 +159,7 @@ module Phish::Observable
       return rescore!(service_name, nil, late_scan: false, aggregator: aggregator)
     end
 
-    answer ||= aggregator.ask(self.class, observed_value, service_name)
+    answer ||= aggregator.ask(self.class, checked_value, service_name)
     return unless answer
 
     unless ANSWER_VERDICTS.include?(answer[:verdict])
@@ -267,7 +271,7 @@ module Phish::Observable
     return if answer && already_recorded?(previous_results, answer)
 
     before = verdict&.classification
-    outcome = aggregator.recheck(self.class, observed_value, service_name, previous_results: previous_results, answer: answer)
+    outcome = aggregator.recheck(self.class, checked_value, service_name, previous_results: previous_results, answer: answer)
     return unless outcome
     return if late_scan && SEVERITY.fetch(outcome[:verdict], 0) < SEVERITY.fetch(before, 0)
 
