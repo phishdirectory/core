@@ -1,0 +1,10 @@
+<pasted_content id="800e">
+Docs gaps I found but did not fill. I listed these in the PR body:
+- The webhooks API has no docs page.
+- IOK detection and the X-ARF tool are not documented.
+- The identity, identity-api, oauth, saml, service-roles and terms pages exist, but the docs sidebar has no link to them.
+</pasted_content id="800e">
+
+can u do these
+
+i merged the existing pr
