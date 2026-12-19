@@ -9,6 +9,15 @@ class ApplicationJobTest < ActiveJob::TestCase
     end
   end
 
+  class CountingJob < ApplicationJob
+    cattr_accessor :attempts, default: 0
+
+    def perform
+      self.class.attempts += 1
+      raise Phish::BaseService::ServiceError, "vendor failed"
+    end
+  end
+
   test "a vendor timeout is retried" do
     assert_enqueued_with(job: RaisingJob) do
       RaisingJob.perform_now("Phish::BaseService::TimeoutError")
@@ -22,25 +31,29 @@ class ApplicationJobTest < ActiveJob::TestCase
   end
 
   test "a vendor error stops after three attempts" do
-    job = RaisingJob.new("Phish::BaseService::ServiceError")
-    # retry_on counts attempts for each rule, keyed by its exception list.
-    job.exception_executions = { "[Phish::BaseService::ServiceError]" => 2 }
+    CountingJob.attempts = 0
 
-    assert_raises(Phish::BaseService::ServiceError) { job.perform_now }
-    assert_no_enqueued_jobs
+    # perform_enqueued_jobs wraps the error that escapes the last attempt.
+    failure = assert_raises(Minitest::UnexpectedError) do
+      perform_enqueued_jobs { CountingJob.perform_later }
+    end
+    assert_kind_of Phish::BaseService::ServiceError, failure.error
+    assert_equal 3, CountingJob.attempts
   end
 
-  test "a missing API key fails at once" do
-    assert_raises(Phish::BaseService::AuthenticationError) do
-      RaisingJob.perform_now("Phish::BaseService::AuthenticationError")
+  %w[AuthenticationError NotFoundError RateLimitError].each do |name|
+    test "a vendor #{name} fails at once" do
+      assert_raises("Phish::BaseService::#{name}".constantize) do
+        RaisingJob.perform_now("Phish::BaseService::#{name}")
+      end
+      assert_no_enqueued_jobs
     end
-    assert_no_enqueued_jobs
   end
 
-  test "a vendor with no record fails at once" do
-    assert_raises(Phish::BaseService::NotFoundError) do
-      RaisingJob.perform_now("Phish::BaseService::NotFoundError")
+  test "a job's own rules still win over these" do
+    assert_enqueued_with(job: PhishServiceRetryJob) do
+      PhishServiceRetryJob.new(record_type: "domain", record_id: "x", service_name: "virustotal")
+                          .rescue_with_handler(Phish::BaseService::RateLimitError.new("limited"))
     end
-    assert_no_enqueued_jobs
   end
 end

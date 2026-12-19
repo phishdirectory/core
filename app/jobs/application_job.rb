@@ -33,7 +33,13 @@ class ApplicationJob < ActiveJob::Base
   # A missing key and a "no record" answer are not temporary. Fail at once, as
   # before, so the job stays in the failed list for a person to see. Rails
   # checks the last handler first, so this must come after the retry_on above.
-  rescue_from Phish::BaseService::AuthenticationError, Phish::BaseService::NotFoundError do |error|
+  #
+  # A rate limit is temporary, but the wait above ignores its retry_after, and
+  # each attempt spends quota again. A job that can wait for it says so itself,
+  # as PhishServiceRetryJob does.
+  rescue_from Phish::BaseService::AuthenticationError,
+              Phish::BaseService::NotFoundError,
+              Phish::BaseService::RateLimitError do |error|
     raise error
   end
 
