@@ -1,0 +1,310 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA8ABN006ZSDG70C8MNCKE39",
+  "session_id": "5c6da5fe-e85e-4ead-81de-2fcc8721ebe1",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T23:32:00.328777Z",
+  "branch": "feat/protection-refresh-check",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "CLAUDE.md",
+    "app/mcp_skills/manage-protections/SKILL.md",
+    "app/models/concerns/phish/observable.rb",
+    "app/models/phish/protection.rb",
+    "app/services/mcp_tools/add_protection.rb",
+    "app/services/mcp_tools/list_protections.rb",
+    "app/views/docs/mcp.html.erb",
+    "test/models/concerns/phish/observable_test.rb",
+    "test/models/phish/protection_refresh_test.rb",
+    "test/services/mcp_tools/skills_test.rb"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "954f70015197",
+  "checkpoint_transcript_start": 5954,
+  "transcript_lines_at_start": 5954,
+  "compact_transcript_start": 722,
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 18394,
+    "cache_read_tokens": 6403702,
+    "output_tokens": 12379,
+    "api_call_count": 19,
+    "subagent_tokens": {
+      "input_tokens": 22,
+      "cache_creation_tokens": 46719,
+      "cache_read_tokens": 1006171,
+      "output_tokens": 5620,
+      "api_call_count": 10
+    }
+  },
+  "redaction": {
+    "replacements": 62,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 34,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01Eou8Jjph8547T6Bgv6zARy",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "superpowers:brainstorming"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "0b1f04c9ab7f",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 44,
+        "end": 45,
+        "entry_ids": [
+          "3bb0a645-c0f0-4acb-8c2d-3fd3c39424bf"
+        ],
+        "tool_use_id": "toolu_01Eou8Jjph8547T6Bgv6zARy"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01Eou8Jjph8547T6Bgv6zARy"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: superpowers:brainstorming",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01SYXH9xRSrFBJjcnxsvz1ku",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "mcp-design"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "0b1f04c9ab7f",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 48,
+        "end": 49,
+        "entry_ids": [
+          "b0884a10-f6cf-4b00-8e17-ee892798d57b"
+        ],
+        "tool_use_id": "toolu_01SYXH9xRSrFBJjcnxsvz1ku"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01SYXH9xRSrFBJjcnxsvz1ku"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: mcp-design",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01K9z4AWXfnmfadqk2H2UPXi",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "superpowers:test-driven-development"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "0b1f04c9ab7f",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1245,
+        "end": 1246,
+        "entry_ids": [
+          "9b1b78a7-c4df-4750-a136-732ed047932b"
+        ],
+        "tool_use_id": "toolu_01K9z4AWXfnmfadqk2H2UPXi"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01K9z4AWXfnmfadqk2H2UPXi"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: superpowers:test-driven-development",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_019B3745CqsCu8HWN56VTncL",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "superpowers:writing-plans"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "0b1f04c9ab7f",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1381,
+        "end": 1382,
+        "entry_ids": [
+          "8f0ae167-88a8-4700-84e0-d6fe08a44e27"
+        ],
+        "tool_use_id": "toolu_019B3745CqsCu8HWN56VTncL"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_019B3745CqsCu8HWN56VTncL"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: superpowers:writing-plans",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_014e2fcGJ67VeA9MFZasz6As",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "adversarial-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "0b1f04c9ab7f",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1569,
+        "end": 1570,
+        "entry_ids": [
+          "65d71faf-5b5d-443d-bce2-76e57637e078"
+        ],
+        "tool_use_id": "toolu_014e2fcGJ67VeA9MFZasz6As"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_014e2fcGJ67VeA9MFZasz6As"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: adversarial-review",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_0182mbwJR4M5f2h3iAnq2SmB",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "superpowers:executing-plans"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "0b1f04c9ab7f",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1807,
+        "end": 1808,
+        "entry_ids": [
+          "7a7286cf-cf7c-45cd-9345-e003643715ea"
+        ],
+        "tool_use_id": "toolu_0182mbwJR4M5f2h3iAnq2SmB"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_0182mbwJR4M5f2h3iAnq2SmB"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: superpowers:executing-plans",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01FdD2XGHAry357hcnCppkAP",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "gh-stack"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "0b1f04c9ab7f",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 3145,
+        "end": 3146,
+        "entry_ids": [
+          "83a92fda-ce66-4b75-bcc1-a9f9c418a769"
+        ],
+        "tool_use_id": "toolu_01FdD2XGHAry357hcnCppkAP"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01FdD2XGHAry357hcnCppkAP"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: gh-stack",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01YacB8WKG7WKDsRanDeGxzf",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "mcp-design"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "ff6fe9ef81ec",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 5426,
+        "end": 5427,
+        "entry_ids": [
+          "c933c3bb-5e12-4e60-abf7-e96012e04d97"
+        ],
+        "tool_use_id": "toolu_01YacB8WKG7WKDsRanDeGxzf"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01YacB8WKG7WKDsRanDeGxzf"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: mcp-design",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 36
+  }
+}

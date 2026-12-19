@@ -1,0 +1,56 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA8ABN006ZSDG70C8MNCKE39",
+  "strategy": "manual-commit",
+  "branch": "feat/protection-refresh-check",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "CLAUDE.md",
+    "app/mcp_skills/manage-protections/SKILL.md",
+    "app/models/concerns/phish/observable.rb",
+    "app/models/phish/protection.rb",
+    "app/services/mcp_tools/add_protection.rb",
+    "app/services/mcp_tools/list_protections.rb",
+    "app/views/docs/mcp.html.erb",
+    "test/models/concerns/phish/observable_test.rb",
+    "test/models/phish/protection_refresh_test.rb",
+    "test/services/mcp_tools/skills_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 18394,
+    "cache_read_tokens": 6403702,
+    "output_tokens": 12379,
+    "api_call_count": 19,
+    "subagent_tokens": {
+      "input_tokens": 22,
+      "cache_creation_tokens": 46719,
+      "cache_read_tokens": 1006171,
+      "output_tokens": 5620,
+      "api_call_count": 10
+    }
+  },
+  "redaction": {
+    "replacements": 62,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 34,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
