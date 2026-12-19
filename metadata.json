@@ -1,0 +1,83 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA89E00FFXTCMAME7B2F807W",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-tool-names",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "CLAUDE.md",
+    "app/mcp_skills/check-suspicious-message/SKILL.md",
+    "app/mcp_skills/manage-protections/SKILL.md",
+    "app/mcp_skills/process-review-queue/SKILL.md",
+    "app/mcp_skills/tune-iok-indicators/SKILL.md",
+    "app/services/mcp_tools/add_protection.rb",
+    "app/services/mcp_tools/check.rb",
+    "app/services/mcp_tools/check_bulk.rb",
+    "app/services/mcp_tools/classify.rb",
+    "app/services/mcp_tools/cursor.rb",
+    "app/services/mcp_tools/feedback.rb",
+    "app/services/mcp_tools/get_case.rb",
+    "app/services/mcp_tools/get_next_review.rb",
+    "app/services/mcp_tools/get_verdict.rb",
+    "app/services/mcp_tools/list_protections.rb",
+    "app/services/mcp_tools/mark_clean.rb",
+    "app/services/mcp_tools/remove_protection.rb",
+    "app/services/mcp_tools/review_item.rb",
+    "app/services/mcp_tools/server.rb",
+    "app/services/mcp_tools/skills.rb",
+    "app/services/mcp_tools/skip_review.rb",
+    "app/services/mcp_tools/whois.rb",
+    "app/views/docs/mcp.html.erb",
+    "config/initializers/rack_attack.rb",
+    "docs/designs/mcp-server.md",
+    "test/integration/admin_mcp_feedbacks_test.rb",
+    "test/integration/admin_pages_test.rb",
+    "test/integration/docs_pages_test.rb",
+    "test/integration/mcp_endpoint_test.rb",
+    "test/models/api_request_test.rb",
+    "test/services/mcp_tools/confirmation_test.rb",
+    "test/services/mcp_tools/feedback_test.rb",
+    "test/services/mcp_tools/get_verdict_test.rb",
+    "test/services/mcp_tools/output_schemas_test.rb",
+    "test/services/mcp_tools/prompts_test.rb",
+    "test/services/mcp_tools/server_test.rb",
+    "test/services/mcp_tools/skills_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 78,
+    "cache_creation_tokens": 49655,
+    "cache_read_tokens": 9986889,
+    "output_tokens": 18576,
+    "api_call_count": 37,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 62,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 34,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
