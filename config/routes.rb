@@ -15,7 +15,8 @@ Rails.application.routes.draw do
   # OAuth 2.0 (Doorkeeper)
   # ===========================================
   use_doorkeeper do
-    # Customize Doorkeeper routes if needed
+    # The consent page with the MCP scope rules (Oauth::AuthorizationsController).
+    controllers authorizations: "oauth/authorizations"
     skip_controllers :applications, :authorized_applications
   end
 

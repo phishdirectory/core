@@ -1,0 +1,5 @@
+<% content_for :title, "Cannot connect" %>
+
+<%= render layout: "oauth/authorizations/card", locals: { heading: "Cannot connect this app" } do %>
+  <p class="text-sm" role="alert"><%= message %></p>
+<% end %>

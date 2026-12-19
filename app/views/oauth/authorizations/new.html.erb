@@ -1,0 +1,51 @@
+<% content_for :title, "Connect an app" %>
+<% redirect_host = Oauth::RedirectUris.hosts(@pre_auth.redirect_uri).first || @pre_auth.redirect_uri %>
+
+<%= render layout: "oauth/authorizations/card", locals: { heading: "Connect #{@pre_auth.client.name}?", intro: "Signed in as #{current_resource_owner.email}" } do %>
+  <div class="space-y-5 text-sm">
+    <div class="border border-dashed border-line-solid p-3 space-y-1">
+      <p>
+        An app wants to use your phish.directory account. After you allow it, it sends you back to
+        <strong class="font-medium break-all"><%= redirect_host %></strong>.
+        Allow it only if you started this from that app.
+      </p>
+      <% if Oauth::ClientMetadataDocument.client_id?(@pre_auth.client.uid) %>
+        <p class="text-secondary"><%= URI.parse(@pre_auth.client.uid).host %> publishes the name and addresses of this app.</p>
+      <% end %>
+    </div>
+
+    <%# Allow and Deny are two forms. The buttons sit together at the end and
+        name their form with the form attribute. %>
+    <%= form_tag oauth_authorization_path, method: :post, id: "oauth-allow", data: { turbo: false } do %>
+      <%= render "oauth/authorizations/fields", pre_auth: @pre_auth, resource: params[:resource] %>
+
+      <fieldset>
+        <legend class="label-mono mb-2">It can</legend>
+        <ul class="divide-y divide-line border border-line">
+          <% if mcp_application? %>
+            <li class="px-4 py-3">
+              <span class="block text-ink"><%= McpTools::Scopes::BY_NAME.fetch(McpTools::Scopes::ALWAYS).description %></span>
+              <span class="block text-xs text-secondary">Always on.</span>
+            </li>
+            <% consent_scopes.items.each do |item| %>
+              <li><%= render "oauth/authorizations/scope", item: item %></li>
+            <% end %>
+          <% else %>
+            <% @pre_auth.scopes.each do |scope| %>
+              <li class="px-4 py-3 text-ink"><%= McpTools::Scopes.label(scope) %></li>
+            <% end %>
+          <% end %>
+        </ul>
+      </fieldset>
+    <% end %>
+
+    <%= form_tag oauth_authorization_path, method: :delete, id: "oauth-deny", data: { turbo: false } do %>
+      <%= render "oauth/authorizations/fields", pre_auth: @pre_auth, resource: params[:resource] %>
+    <% end %>
+
+    <div class="grid grid-cols-2 gap-3">
+      <%= submit_tag "Deny", form: "oauth-deny", class: "btn btn-outline w-full" %>
+      <%= submit_tag "Allow", form: "oauth-allow", class: "btn btn-solid w-full" %>
+    </div>
+  </div>
+<% end %>

@@ -1,0 +1,6 @@
+<% content_for :title, "Cannot connect" %>
+<% error = local_assigns[:error_response] || @pre_auth.error_response %>
+
+<%= render layout: "oauth/authorizations/card", locals: { heading: "Cannot connect this app" } do %>
+  <p class="text-sm" role="alert"><%= error.body[:error_description] %></p>
+<% end %>
