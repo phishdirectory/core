@@ -1,0 +1,13 @@
+<task-notification>
+<task-id>b5p6gxogj</task-id>
+<tool-use-id>toolu_017v9HfMdV7c4L9Apg8XhCw7</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/a6b35245-efa5-478d-b95a-ad8548a55933/tasks/b5p6gxogj.output</output-file>
+<status>completed</status>
+<summary>Background command "T=/private/var/folders/0f/06bmds313dv5175rptbhjrnc0000gn/T/tmp.lZDBj3zfcf; R=/Users/jsp/dev/projects/phishdirectory/core/.worktrees/fix-platform-subdomain-reporting
+s="/Users/jsp/.claude/skills/adversarial-review/scripts/opencode-reviewer.sh"
+a= b=
+trap 'kill -TERM $a $b 2&gt;/dev/null; exit 143' INT TERM
+bash "$s" "google/gemini-3.6-flash" "$R" "$T" "$T/seat-a.md" &amp; a=$!
+bash "$s" "openrouter/nvidia/nemotron-3.5-super-vl:free" "$R" "$T" "$T/seat-b.md" &amp; b=$!
+wait "$a"; echo "seat-a exit=$?"; wait "$b"; echo "seat-b exit=$?"" completed (exit code 0)</summary>
+</task-notification>
