@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bcqn5sa8l</task-id>
+<tool-use-id>toolu_011m3pNmdknLMyddUKmgLJEs</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/4cf86b0c-d20b-4d3d-8f55-01d3ea901ecf/tasks/bcqn5sa8l.output</output-file>
+<status>completed</status>
+<summary>Background command "Run reviewer Seat A on the queue change" completed (exit code 0)</summary>
+</task-notification>
