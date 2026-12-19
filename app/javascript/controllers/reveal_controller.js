@@ -1,0 +1,26 @@
+import { Controller } from "@hotwired/stimulus"
+
+// Seamrail's reveal on scroll: each [data-reveal] block fades, unblurs and
+// settles once, when it first comes into view. Nothing loops. Without this
+// controller (no JavaScript) every block shows at rest, and under
+// prefers-reduced-motion the CSS drops the transition and shows the end state.
+export default class extends Controller {
+  connect() {
+    if (!("IntersectionObserver" in window)) return
+
+    this.observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        entry.target.classList.add("is-in")
+        this.observer.unobserve(entry.target)
+      }
+    }, { rootMargin: "0px 0px -10% 0px", threshold: 0.15 })
+
+    this.element.querySelectorAll("[data-reveal]").forEach((block) => this.observer.observe(block))
+    this.element.classList.add("reveal-ready")
+  }
+
+  disconnect() {
+    this.observer?.disconnect()
+  }
+}

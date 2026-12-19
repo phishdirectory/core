@@ -1,79 +1,242 @@
 <% content_for :title, "Real-time Phishing Detection API" %>
-<% content_for :description, "Protect your users from phishing attacks. Real-time domain and URL verification API trusted by security teams worldwide." %>
+<% content_for :description, "Protect your users from phishing attacks. Real-time domain, URL, email and phone number verification API trusted by security teams worldwide." %>
+<% sources = Phish::AggregatorService::WEB_SERVICES.map { |name| Phish::ServiceFactory.display_name(name) } %>
 
-<nav class="fixed top-0 left-0 right-0 px-6 lg:px-12 py-4 flex items-center justify-between z-50 bg-paper border-b border-line">
-  <a href="<%= root_path %>" class="flex items-center gap-2.5 text-ink text-xl font-semibold tracking-[-0.05em]">
-    <%= render "shared/logo_mark", size: "w-6 h-6" %>phish.directory
-  </a>
-  <div class="flex items-center gap-1">
-    <%= link_to "Report abuse", xarf_path, class: "btn btn-ghost" %>
-    <a href="/docs" class="btn btn-ghost">Docs</a>
-    <% if user_signed_in? %>
-      <%= link_to "Dashboard", dashboard_root_path, class: "btn btn-solid ml-2" %>
-    <% else %>
-      <%= link_to "Sign in", login_path, class: "btn btn-ghost" %>
-      <%= link_to "Get started", signup_path, class: "btn btn-solid ml-2" %>
-    <% end %>
-  </div>
-</nav>
-
-<section class="min-h-screen flex flex-col justify-center items-center text-center px-6 pt-24 pb-16">
-  <div class="max-w-4xl mx-auto">
-    <div class="inline-flex items-center gap-2 px-3 py-1 border border-dashed border-line-solid font-mono text-xs text-secondary mb-8">
-      <span class="w-2 h-2 bg-ink"></span>
-      <span>All systems operational</span>
-    </div>
-
-    <h1 class="text-5xl md:text-7xl font-medium tracking-[-0.025em] mb-6">
-      Stop phishing attacks<br>
-      before they start
-    </h1>
-
-    <p class="text-xl font-light text-secondary max-w-[58ch] mx-auto mb-10">
-      Real-time domain and URL verification API. Aggregate intelligence from multiple threat feeds to protect your users.
-    </p>
-
-    <div class="flex flex-col sm:flex-row gap-3 justify-center">
-      <% if user_signed_in? %>
-        <%= link_to "Go to dashboard", dashboard_root_path, class: "btn btn-solid" %>
-      <% else %>
-        <%= link_to "Start for free", signup_path, class: "btn btn-solid" %>
-        <%= link_to "Read the docs", "/docs", class: "btn btn-outline" %>
-      <% end %>
-    </div>
-  </div>
-</section>
-
-<section class="py-20 px-6 max-w-3xl mx-auto">
-  <div class="panel overflow-hidden">
-    <div class="px-4 py-3 bg-nav border-b border-line-solid flex items-center gap-2">
-      <span class="w-2.5 h-2.5 bg-node"></span>
-      <span class="w-2.5 h-2.5 bg-node"></span>
-      <span class="w-2.5 h-2.5 bg-node"></span>
-      <span class="flex-1 text-center font-mono text-xs text-secondary">api request</span>
-    </div>
-    <div class="p-6 font-mono text-sm leading-relaxed">
-      <div class="text-secondary mb-4"># Check if a domain is malicious</div>
-      <div class="mb-1">
-        <span class="text-ribbon">$</span>
-        <span class="text-ink"> curl -X POST https://phish.directory/api/v1/domain/check \</span>
-      </div>
-      <div class="pl-4 text-secondary">-H "Authorization: Bearer pdat_xxx" \</div>
-      <div class="pl-4 text-secondary mb-6">-d '{"domain": "suspicious-site.com"}'</div>
-
-      <div class="text-secondary">
-        <div class="text-secondary"># Response</div>
-        <div class="mt-2">{</div>
-        <div class="pl-4">"domain": <span class="text-ink">"suspicious-site.com"</span>,</div>
-        <div class="pl-4">"verdict": <span class="text-ribbon">"malicious"</span>,</div>
-        <div class="pl-4">"confidence": <span class="text-ink">0.94</span>,</div>
-        <div class="pl-4">"sources": [<span class="text-ink">"google_safe_browsing"</span>, <span class="text-ink">"virustotal"</span>]</div>
-        <div>}</div>
+<div data-controller="reveal">
+  <nav class="fixed top-0 left-0 right-0 z-50 bg-nav border-b border-dashed border-line">
+    <div class="sr-frame h-16 flex items-center justify-between">
+      <a href="<%= root_path %>" class="flex items-center gap-2.5 text-ink text-xl sm:text-[27.3px] font-semibold whitespace-nowrap tracking-[-0.05em]">
+        <%= render "shared/logo_mark", size: "w-6 h-6" %>phish.directory
+      </a>
+      <div class="flex items-center gap-1 text-lg font-light">
+        <%= link_to "Report abuse", xarf_path, class: "sr-navlink hidden sm:inline-block" %>
+        <a href="/docs" class="sr-navlink hidden sm:inline-block">Docs</a>
+        <% if user_signed_in? %>
+          <%= link_to "Dashboard", dashboard_root_path, class: "btn btn-solid sm:h-11 sm:px-5 sm:text-lg sm:font-light ml-2" %>
+        <% else %>
+          <%= link_to "Sign in", login_path, class: "sr-navlink whitespace-nowrap" %>
+          <%= link_to "Get started", signup_path, class: "btn btn-solid sm:h-11 sm:px-5 sm:text-lg sm:font-light ml-2" %>
+        <% end %>
       </div>
     </div>
-  </div>
-</section>
+  </nav>
 
-<footer class="py-12 px-6 text-center">
-  <p class="text-secondary text-sm">&copy; <%= Date.current.year %> phish.directory</p>
-</footer>
+  <%# Hero %>
+  <section class="relative pt-16">
+    <div class="sr-rails" aria-hidden="true">
+      <div class="sr-rails__dots sr-rails__dots--l"></div>
+      <div class="sr-rails__dots sr-rails__dots--r"></div>
+      <div class="sr-rails__rail sr-rails__rail--l"></div>
+      <div class="sr-rails__rail sr-rails__rail--r"></div>
+      <div class="sr-rails__node sr-rails__node--bl"></div>
+      <div class="sr-rails__node sr-rails__node--br"></div>
+    </div>
+
+    <div class="sr-frame min-h-[calc(88svh-64px)] flex flex-col justify-center items-center text-center py-24">
+      <div class="sr-ribbon sr-enter mb-8" style="--d: 0s">
+        <span class="w-2.5 h-2.5 bg-pink"></span>
+        <span>All systems operational</span>
+      </div>
+
+      <h1 class="sr-enter text-[clamp(49.7px,5vw,77px)] leading-[0.98] font-medium tracking-[-0.025em] mb-6 max-w-[16ch]" style="--d: 0.08s">
+        Stop phishing attacks <span class="text-brand">before they start</span>
+      </h1>
+
+      <p class="sr-enter text-[clamp(21.1px,1.6vw,24.8px)] leading-normal font-light text-secondary max-w-[58ch] mb-10" style="--d: 0.16s">
+        <span class="text-ink font-medium">One API for domains, URLs, emails and phone numbers.</span>
+        We ask <%= sources.size %> threat feeds at once and send back one verdict.
+      </p>
+
+      <div class="sr-enter flex flex-col sm:flex-row gap-3 justify-center" style="--d: 0.24s">
+        <% if user_signed_in? %>
+          <%= link_to "Go to dashboard", dashboard_root_path, class: "btn btn-solid btn-md" %>
+          <%= link_to "Read the docs", "/docs", class: "btn btn-tint btn-md" %>
+        <% else %>
+          <%= link_to "Start for free", signup_path, class: "btn btn-solid btn-md" %>
+          <%= link_to "Read the docs", "/docs", class: "btn btn-tint btn-md" %>
+        <% end %>
+      </div>
+    </div>
+  </section>
+
+  <div class="sr-ticker" aria-hidden="true">Domains · URLs · Emails · Phone numbers</div>
+
+  <div class="sr-seam"></div>
+
+  <%# How a check works: the one band that changes colour %>
+  <section class="relative bg-band py-14 md:py-[88px]">
+    <div class="sr-rails sr-rails--band" aria-hidden="true">
+      <div class="sr-rails__dots sr-rails__dots--l"></div>
+      <div class="sr-rails__dots sr-rails__dots--r"></div>
+      <div class="sr-rails__rail sr-rails__rail--l"></div>
+      <div class="sr-rails__rail sr-rails__rail--r"></div>
+      <div class="sr-rails__node sr-rails__node--tl"></div>
+      <div class="sr-rails__node sr-rails__node--tr"></div>
+      <div class="sr-rails__node sr-rails__node--bl"></div>
+      <div class="sr-rails__node sr-rails__node--br"></div>
+    </div>
+
+    <div class="sr-frame">
+      <div class="mb-7" data-reveal>
+        <span class="block font-mono text-[18.6px] tracking-[0.07em] text-on-band mb-3">How a check works</span>
+        <h2 class="text-[clamp(34.8px,3.2vw,49.7px)] leading-[1.02] font-medium tracking-[-0.04em] text-on-band max-w-[20ch]">
+          Every feed at once. One verdict back.
+        </h2>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-6">
+        <article class="sr-step" data-reveal>
+          <div class="sr-step__frame">
+            <div class="sr-step__shot">
+              <ul class="grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs text-ink">
+                <% sources.each do |name| %>
+                  <li class="flex items-center gap-2 min-w-0"><span class="sr-swatch bg-pink"></span><span class="truncate"><%= name %></span></li>
+                <% end %>
+              </ul>
+            </div>
+          </div>
+          <div class="pt-4 px-4">
+            <span class="label-mono">Step 01</span>
+            <h3 class="text-2xl font-medium tracking-[-0.02em] text-on-band mt-2 mb-1">Ask every source</h3>
+            <p class="text-lg font-light text-secondary">Each value goes to <%= sources.size %> feeds and scanners in parallel. A slow vendor never holds up the rest.</p>
+          </div>
+        </article>
+
+        <article class="sr-step" data-reveal>
+          <div class="sr-step__frame">
+            <div class="sr-step__shot">
+              <div class="sr-chart" aria-hidden="true">
+                <%# Class names in full, so Tailwind finds them. %>
+                <% [ [ "bg-bar-1", 22 ], [ "bg-bar-2", 38 ], [ "bg-bar-3", 51 ], [ "bg-bar-4", 64 ], [ "bg-bar-5", 80 ], [ "bg-bar-6", 96 ] ].each_with_index do |(bar, height), i| %>
+                  <div class="sr-chart__bar <%= bar %>" style="--h: <%= height %>%; --i: <%= i %>"></div>
+                <% end %>
+              </div>
+            </div>
+          </div>
+          <div class="pt-4 px-4">
+            <span class="label-mono">Step 02</span>
+            <h3 class="text-2xl font-medium tracking-[-0.02em] text-on-band mt-2 mb-1">Weigh the answers</h3>
+            <p class="text-lg font-light text-secondary">Authoritative lists come first. The rest is a weighted vote, so one noisy feed cannot decide alone.</p>
+          </div>
+        </article>
+
+        <article class="sr-step" data-reveal>
+          <div class="sr-step__frame">
+            <div class="sr-step__shot flex flex-col justify-center items-start gap-3 font-mono text-sm">
+              <span class="sr-ribbon" style="--sr-delay: 0.5s"><span class="w-2.5 h-2.5 bg-brand"></span>Phishing</span>
+              <span class="text-secondary">confidence <span class="text-ink">0.94</span></span>
+              <span class="text-secondary">sources <span class="text-ink">7 of <%= sources.size %></span></span>
+            </div>
+          </div>
+          <div class="pt-4 px-4">
+            <span class="label-mono">Step 03</span>
+            <h3 class="text-2xl font-medium tracking-[-0.02em] text-on-band mt-2 mb-1">Return one verdict</h3>
+            <p class="text-lg font-light text-secondary">Phishing, suspicious, clean or unknown, with a confidence score. Fresh verdicts come back at once.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <div class="sr-seam sr-seam--out"></div>
+
+  <%# One request %>
+  <section class="py-14 md:py-[88px]">
+    <div class="sr-frame">
+      <div class="flex flex-wrap gap-6 justify-between items-end mb-7" data-reveal>
+        <div>
+          <span class="block font-mono text-[18.6px] tracking-[0.07em] mb-3">The API</span>
+          <h2 class="text-[clamp(34.8px,3.2vw,49.7px)] leading-[1.02] font-medium tracking-[-0.04em]">Check a domain in one request</h2>
+        </div>
+        <a href="/docs" class="sr-arrow-link text-lg"><span>Read the API reference</span><span>→</span></a>
+      </div>
+
+      <div class="sr-code overflow-hidden" data-reveal>
+        <div class="px-4 py-3 bg-nav border-b border-dashed border-periwinkle flex items-center gap-2">
+          <span class="w-2.5 h-2.5 border border-node"></span>
+          <span class="w-2.5 h-2.5 border border-node"></span>
+          <span class="w-2.5 h-2.5 border border-node"></span>
+          <span class="flex-1 text-center font-mono text-xs text-secondary">api request</span>
+        </div>
+        <div class="grid lg:grid-cols-2 font-mono text-sm leading-relaxed">
+          <div class="p-6 lg:border-r border-b lg:border-b-0 border-dashed border-line overflow-x-auto">
+            <div class="sr-code__line text-secondary mb-4" style="--i: 0"># Check if a domain is phishing</div>
+            <div class="sr-code__line whitespace-nowrap" style="--i: 1"><span class="text-brand">$</span> curl https://phish.directory/api/v1/domain/check \</div>
+            <div class="sr-code__line pl-4 text-secondary whitespace-nowrap" style="--i: 2">-H "Authorization: Bearer pdat_xxx" \</div>
+            <div class="sr-code__line pl-4 text-secondary whitespace-nowrap" style="--i: 3">-d '{"domain": "suspicious-site.com"}'</div>
+          </div>
+          <div class="p-6 text-secondary overflow-x-auto">
+            <div class="sr-code__line mb-4" style="--i: 4"># Response</div>
+            <div class="sr-code__line" style="--i: 5">{</div>
+            <div class="sr-code__line pl-4" style="--i: 6">"domain": <span class="text-ink">"suspicious-site.com"</span>,</div>
+            <div class="sr-code__line pl-4" style="--i: 7">"verdict": <span class="sr-ribbon !p-0 !px-1 !normal-case !tracking-normal !text-sm" style="--sr-delay: 1s">"phishing"</span>,</div>
+            <div class="sr-code__line pl-4" style="--i: 8">"confidence": <span class="text-ink">0.94</span>,</div>
+            <div class="sr-code__line pl-4" style="--i: 9">"last_checked": <span class="text-ink">"2026-12-19T14:02:00Z"</span></div>
+            <div class="sr-code__line" style="--i: 10">}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="sr-hatch" aria-hidden="true"></div>
+
+  <%# Statement %>
+  <section class="py-14 md:py-[88px] px-4" data-reveal>
+    <div class="flex flex-col items-center text-center gap-5 max-w-[900px] mx-auto">
+      <span class="sr-statement__mark" aria-hidden="true">“</span>
+      <p class="text-[clamp(32.3px,3vw,44.7px)] leading-[1.15] font-medium tracking-[-0.04em] text-balance">
+        Check the link before your users <span class="text-brand">click it</span>.
+      </p>
+    </div>
+  </section>
+
+  <%# Closing call to action %>
+  <section class="relative overflow-hidden border-t border-dashed border-line">
+    <div class="sr-grid" aria-hidden="true"></div>
+    <div class="sr-frame relative grid md:grid-cols-[1.1fr_0.9fr] items-center gap-10 py-14 md:py-[88px]" data-reveal>
+      <div>
+        <h2 class="text-[clamp(37.3px,4vw,54.6px)] leading-[1.02] font-medium tracking-[-0.04em]">Check your first domain in a minute.</h2>
+        <div class="flex flex-wrap gap-4 mt-7">
+          <% if user_signed_in? %>
+            <%= link_to "Go to dashboard", dashboard_root_path, class: "btn btn-solid btn-md" %>
+          <% else %>
+            <%= link_to "Start for free", signup_path, class: "btn btn-solid btn-md" %>
+          <% end %>
+          <%= link_to "Report a phishing site", xarf_path, class: "btn btn-outline btn-md" %>
+        </div>
+      </div>
+      <ul class="border-t border-dashed border-line text-xl font-light">
+        <% [ [ "Domains", "/api/v1/domain/check" ], [ "URLs", "/api/v1/url/check" ], [ "Emails", "/api/v1/email/check" ], [ "Phone numbers", "/api/v1/phone/check" ] ].each do |kind, path| %>
+          <li class="flex items-center justify-between gap-4 py-4 border-b border-dashed border-line">
+            <span class="flex items-center gap-3"><span class="sr-swatch bg-pink"></span><%= kind %></span>
+            <span class="font-mono text-xs text-secondary"><%= path %></span>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="border-t border-dashed border-line">
+    <div class="sr-frame flex flex-wrap justify-between gap-8 pt-14 pb-7">
+      <div>
+        <span class="block text-brand text-[54.6px] leading-none font-semibold tracking-[-0.06em]">phish.directory</span>
+        <p class="text-lg font-light text-secondary mt-2 max-w-[26ch]">Real-time phishing verdicts for the things your users click.</p>
+      </div>
+      <div class="flex gap-16">
+        <div>
+          <p class="label-mono mb-3">Product</p>
+          <a href="/docs" class="block text-onyx mb-2 text-base hover:underline underline-offset-3">Docs</a>
+          <%= link_to user_signed_in? ? "Dashboard" : "Sign in", user_signed_in? ? dashboard_root_path : login_path, class: "block text-onyx mb-2 text-base hover:underline underline-offset-3" %>
+        </div>
+        <div>
+          <p class="label-mono mb-3">Abuse</p>
+          <%= link_to "Report abuse", xarf_path, class: "block text-onyx mb-2 text-base hover:underline underline-offset-3" %>
+        </div>
+      </div>
+    </div>
+    <div class="bg-footbar text-on-footbar px-4 py-[11px] font-mono text-xs flex justify-between">
+      <span>&copy; <%= Date.current.year %> phish.directory</span>
+    </div>
+  </footer>
+</div>

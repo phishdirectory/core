@@ -32,4 +32,12 @@ class HomePageTest < ActionDispatch::IntegrationTest
 
     assert_select "aside a[href=?]", xarf_path, text: "Report abuse"
   end
+
+  test "the home page names every feed a web check asks" do
+    get root_path
+
+    names = Phish::AggregatorService::WEB_SERVICES.map { |name| Phish::ServiceFactory.display_name(name) }
+    names.each { |name| assert_select "li", text: name }
+    assert_match "We ask #{names.size} threat feeds", response.body
+  end
 end
