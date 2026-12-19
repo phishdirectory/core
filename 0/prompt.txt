@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bbklv1hmm</task-id>
+<tool-use-id>toolu_01Xezhq8ipcnTcP1otTMWxcb</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/83f9e845-511b-4a82-9222-5de1b18d811b/tasks/bbklv1hmm.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the last Seat A fallback reviewer" completed (exit code 0)</summary>
+</task-notification>
