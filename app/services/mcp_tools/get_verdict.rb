@@ -76,12 +76,20 @@ module McpTools
         sources: verdict.source_entries.map { |entry| source(entry) },
         iok_matches: iok_matches(verdict),
         protection: protection(verdict, record),
-        trusted_source: verdict.trusted_source
+        trusted_source: verdict.trusted_source && partner_name(verdict.trusted_source)
       }
     end
 
     def source(entry)
-      { service: entry.service&.to_s, verdict: entry.verdict&.to_s, confidence: entry.confidence, evidence_url: entry.url }
+      service = entry.service&.to_s
+      service = partner_name(service) if service&.start_with?(PublicCasesController::TRUSTED_SOURCE_PREFIX)
+      { service: service, verdict: entry.verdict&.to_s, confidence: entry.confidence, evidence_url: entry.url }
+    end
+
+    # Which partners feed us is not public (PublicCasesController), so an
+    # account below trusted sees the same label as the public case page.
+    def partner_name(name)
+      user.at_least?(:trusted) ? name : PublicCasesController::TRUSTED_SOURCE_LABEL
     end
 
     # The matches of the iok source, or nil when the verdict stores none.

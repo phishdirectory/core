@@ -58,10 +58,30 @@ class McpTools::GetVerdictTest < ActiveSupport::TestCase
     assert_equal record.verdict.public_id, get_verdict(value: record.url, kind: "url").structured_content[:verdict_id]
   end
 
-  test "names the trusted source that set the verdict" do
-    record = url_with_verdict(sources: [], metadata: { "trusted_source" => "Partner" })
+  def trusted_record
+    url_with_verdict(sources: [ { "service" => "service:Partner", "verdict" => "phishing", "confidence" => 1.0 } ],
+                     metadata: { "trusted_source" => "service:Partner" })
+  end
 
-    assert_equal "Partner", get_verdict(verdict_id: record.verdict.public_id).structured_content[:trusted_source]
+  test "names the trusted source that set the verdict to a trusted account" do
+    record = trusted_record
+    @user = create_test_user(access_level: :trusted)
+
+    data = get_verdict(verdict_id: record.verdict.public_id).structured_content
+
+    assert_equal "service:Partner", data[:trusted_source]
+    assert_equal [ "service:Partner" ], data[:sources].map { |source| source[:service] }
+  end
+
+  test "hides the name of the trusted partner from a user account" do
+    record = trusted_record
+
+    result = get_verdict(verdict_id: record.verdict.public_id)
+
+    data = result.structured_content
+    assert_equal PublicCasesController::TRUSTED_SOURCE_LABEL, data[:trusted_source]
+    assert_equal [ PublicCasesController::TRUSTED_SOURCE_LABEL ], data[:sources].map { |source| source[:service] }
+    assert_not_includes mcp_text(result), "Partner\""
   end
 
   test "names the protection that set the verdict" do
