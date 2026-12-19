@@ -123,4 +123,39 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
 
     assert_empty without_network { @service.rematch!(report_case) }
   end
+
+  test "a pacer spreads the sends to one contact over the hour" do
+    pacer = Report::HostingRematchService::Pacer.new(per_hour: 2)
+    cases = Array.new(3) { submitting_case_for(tenant) }
+
+    travel_to Time.current do
+      without_network { cases.each { |report_case| @service.rematch!(report_case, pacer: pacer) } }
+
+      scheduled = enqueued_jobs.select { |job| job["job_class"] == "Report::SubmitReportJob" }
+                               .map { |job| job["scheduled_at"] ? Time.iso8601(job["scheduled_at"]) - Time.current : 0 }
+      assert_equal [ 0, 1800, 3600 ], scheduled.map(&:round).sort
+    end
+    assert_in_delta 3600, pacer.span, 1
+  end
+
+  test "each contact has its own pace" do
+    pacer = Report::HostingRematchService::Pacer.new(per_hour: 1)
+
+    assert_equal 0, pacer.wait_for(@vercel)
+    assert_equal 0, pacer.wait_for(@trusted)
+    assert_equal 1.hour, pacer.wait_for(@vercel)
+  end
+
+  test "a case that never started waits for the turn of its slowest send" do
+    pacer = Report::HostingRematchService::Pacer.new(per_hour: 1)
+    pacer.wait_for(@vercel)
+    report_case = case_for(tenant)
+
+    travel_to Time.current do
+      without_network { @service.rematch!(report_case, pacer: pacer) }
+
+      job = enqueued_jobs.find { |queued| queued["job_class"] == "Report::ProcessCaseJob" }
+      assert_in_delta 3600, Time.iso8601(job["scheduled_at"]) - Time.current, 1
+    end
+  end
 end

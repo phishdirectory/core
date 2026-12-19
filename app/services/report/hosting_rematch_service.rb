@@ -38,12 +38,37 @@ module Report
       reportable.domain
     end
 
+    # Spreads the sends to each contact over time, so one run does not mail
+    # a platform's abuse desk thousands of reports in an hour. Each contact
+    # gets at most per_hour sends in any hour, counted from the run's start.
+    class Pacer
+      def initialize(per_hour:)
+        raise ArgumentError, "per_hour must be positive" unless per_hour.to_i.positive?
+
+        @per_hour = per_hour.to_i
+        @counts = Hash.new(0)
+      end
+
+      # How long to wait before the next send to this contact.
+      def wait_for(contact)
+        slot = @counts[contact.id]
+        @counts[contact.id] += 1
+        (slot * 3600.0 / @per_hour).seconds
+      end
+
+      # How long the last send waits, across all contacts.
+      def span
+        ((@counts.values.max || 0) - 1).clamp(0..) * 3600.0 / @per_hour
+      end
+    end
+
     # The submissions added. A case that never started (it had no contacts
     # and went to manual review) is started through Report::ProcessCaseJob,
     # which queues its sends. That also happens when nothing new was added,
     # so a run that failed to queue the job is repaired by the next one.
-    # Otherwise each new submission is queued here.
-    def rematch!(report_case)
+    # Otherwise each new submission is queued here. With a pacer, each send
+    # waits its turn for its contact.
+    def rematch!(report_case, pacer: nil)
       return [] unless still_reportable?(report_case)
 
       host = self.class.lookup_target(report_case)
@@ -53,11 +78,14 @@ module Report
       return [] unless lookup
 
       added = report_case.with_lock { add_missing_submissions(report_case, lookup) }
+      waits = added.to_h { |submission| [ submission, pacer ? pacer.wait_for(submission.abuse_contact) : 0.seconds ] }
 
       if report_case.pending?
-        Report::ProcessCaseJob.perform_later(report_case.id) if report_case.submissions.any?
+        if report_case.submissions.any?
+          Report::ProcessCaseJob.set(wait: waits.values.max || 0.seconds).perform_later(report_case.id)
+        end
       else
-        added.each { |submission| Report::SubmitReportJob.perform_later(submission.id) }
+        waits.each { |submission, wait| Report::SubmitReportJob.set(wait: wait).perform_later(submission.id) }
       end
 
       added
