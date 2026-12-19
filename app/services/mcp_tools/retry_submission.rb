@@ -35,7 +35,7 @@ module McpTools
       submission = find_submission(kase, submission_id)
       refuse!(submission) unless submission.may_retry_submission?
 
-      with_confirmation("Send the report of case #{case_label(kase)} to #{submission.abuse_contact&.name} again?",
+      with_confirmation("Send the report of case #{case_label(kase)} to #{label_value(submission.abuse_contact&.name)} again?",
                         unchanged: -> { result(kase, submission) },
                         version: updated_version(submission), target: kase) do
         refuse!(submission.reload) unless kase.retry_submission_by!(submission.public_id)

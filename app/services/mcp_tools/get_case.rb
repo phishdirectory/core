@@ -2,7 +2,9 @@
 
 module McpTools
   # pd_get_case: one report case with its submissions and its last emails.
-  # The text that abuse contacts wrote is untrusted content.
+  # The text that abuse contacts wrote is untrusted content. So is the name
+  # of a contact: an inbound email can name a new one (the "Hosting
+  # Provider" line of a Cloudflare reply, Report::CasesMailbox).
   class GetCase < BaseTool
     include ReportCaseTool
 
@@ -11,10 +13,12 @@ module McpTools
 
     SUBMISSION = Schemas.object(
       submission_id: Schemas::STRING,
-      recipient: Schemas.nullable(Schemas::STRING),
       status: Schemas::STRING,
       sent_at: Schemas.nullable(Schemas::DATE_TIME),
-      untrusted_content: Schemas.object(last_error: Schemas.nullable(Schemas::STRING))
+      untrusted_content: Schemas.object(
+        recipient: Schemas.nullable(Schemas::STRING),
+        last_error: Schemas.nullable(Schemas::STRING)
+      )
     ).freeze
 
     EMAIL = Schemas.object(
@@ -32,8 +36,8 @@ module McpTools
     description "Gives one report case: its status, the reported domain or URL, whether it needs manual " \
                 "review, each submission (the report to one abuse contact, with its status), and the last " \
                 "#{EMAIL_LIMIT} emails of the case, newest first. Pass case_id from pd_search_cases, or the " \
-                "case number (case_...) from a report. The emails and the errors of the abuse contacts are " \
-                "in untrusted_content, with bodies cut at #{BODY_LENGTH} characters. To change the case, " \
+                "case number (case_...) from a report. The emails, and the names and errors of the abuse " \
+                "contacts, are in untrusted_content, with bodies cut at #{BODY_LENGTH} characters. To change the case, " \
                 "call pd_escalate_case, pd_resolve_case or pd_retry_submission."
     input_schema(
       properties: {
@@ -74,10 +78,9 @@ module McpTools
     def submission(submission)
       {
         submission_id: submission.public_id,
-        recipient: submission.abuse_contact&.name,
         status: submission.status,
         sent_at: submission.sent_at&.utc&.iso8601,
-        untrusted_content: { last_error: submission.last_error }
+        untrusted_content: { recipient: submission.abuse_contact&.name, last_error: submission.last_error }
       }
     end
 

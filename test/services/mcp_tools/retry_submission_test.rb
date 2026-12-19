@@ -71,6 +71,16 @@ class McpTools::RetrySubmissionTest < ActiveSupport::TestCase
     assert @submission.reload.failed?
   end
 
+  test "the question cuts a long name of the abuse contact" do
+    @submission.abuse_contact.update_columns(name: "Host #{"x" * 2_000}")
+
+    question = McpTools::RetrySubmission.call(server_context: mcp_modern_context(@admin), **arguments)
+    message = question.input_requests.fetch(McpTools::Confirmation::KEY).dig(:params, :message)
+
+    assert_includes message, @case.case_number
+    assert_operator message.length, :<, 250
+  end
+
   test "a submission that has not failed cannot be retried" do
     @submission.update_columns(status: "sent")
 
