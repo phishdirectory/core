@@ -1,0 +1,72 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA82YSN8ZXYC5357BPAPWV9X",
+  "session_id": "8343bdb2-4f9c-4729-8128-43877d0e11f1",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T21:22:35.903329Z",
+  "branch": "jaspermayone/144-fishfish-scope",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": null,
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 74,
+    "cache_creation_tokens": 239151,
+    "cache_read_tokens": 6184970,
+    "output_tokens": 30860,
+    "api_call_count": 35
+  },
+  "redaction": {
+    "replacements": 4,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_015vaq822xvHcAtiMEGgSDwN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "adversarial-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 417,
+        "end": 418,
+        "entry_ids": [
+          "ac077210-b6dc-431b-a415-8e9720f88df1"
+        ],
+        "tool_use_id": "toolu_015vaq822xvHcAtiMEGgSDwN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_015vaq822xvHcAtiMEGgSDwN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: adversarial-review",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 1
+  },
+  "kind": "imported"
+}

@@ -1,0 +1,8 @@
+{
+  "tool_use_id": "toolu_01LpPeHMPuEvsv5mSt7Me7de",
+  "agent_id": "a3989aa98f41d43dc",
+  "subagent_type": "general-purpose",
+  "task_description": "Opus adversarial review",
+  "started_at": "2026-12-19T16:21:48.926018-05:00",
+  "transcript_unavailable_reason": "transcript path unresolvable"
+}
