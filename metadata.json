@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA86FE8EW7EB2E3YRPNW1VN1",
+  "strategy": "manual-commit",
+  "branch": "fix-throttle-rematch",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "app/services/report/hosting_rematch_service.rb",
+    "test/services/report/hosting_rematch_service_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 4680,
+    "cache_read_tokens": 1343338,
+    "output_tokens": 1598,
+    "api_call_count": 4,
+    "subagent_tokens": {
+      "input_tokens": 8,
+      "cache_creation_tokens": 59741,
+      "cache_read_tokens": 238517,
+      "output_tokens": 3017,
+      "api_call_count": 4
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 18,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 16,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
