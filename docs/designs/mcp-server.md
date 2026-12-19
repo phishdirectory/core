@@ -871,15 +871,13 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
     *   `pkce_code_challenge_methods %w[S256]` and `force_pkce` for public
         applications.
     *   `force_ssl_in_redirect_uri { |uri| !Oauth::RedirectUris.loopback?(uri) }`.
-    *   `resource_owner_authenticator`: call `store_location_for_redirect`
-        before the redirect to `login_path`.
     *   Keep `default_scopes :read`, `access_token_methods`, the token lifetime
         and `grant_flows` as they are.
     *   Use the custom authorizations controller (item 4).
-    *   Add `base_controller "ApplicationController"`. Today the config has no
-        `base_controller`, so Doorkeeper's controllers do not have
-        `current_user`, which `resource_owner_authenticator` and the views
-        need. With this setting the `ApplicationController` before_actions
+    *   `base_controller "ApplicationController"` and the
+        `store_location_for_redirect` call land first, in the separate fix
+        `fix/oauth-authorize-current-user` (commit `1c0734c`). Without them
+        `/oauth/authorize` raises `NameError` on `current_user` today. With this setting the `ApplicationController` before_actions
         (Ahoy, PaperTrail `user_for_paper_trail`) also run on the OAuth pages.
         That is wanted: those pages are web pages.
     *   In a `to_prepare` block, set
