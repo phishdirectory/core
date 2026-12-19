@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bwa0negor</task-id>
+<tool-use-id>toolu_01EL2DfyqaV1y5Vuezmj4puE</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/c82c9c00-e909-48ab-8e77-6356bb181a14/tasks/bwa0negor.output</output-file>
+<status>completed</status>
+<summary>Background command "cat /private/tmp/claude-501/tmp.Nk7VXM52ND/brief.md /private/tmp/claude-501/tmp.Nk7VXM52ND/change.diff &gt; /dev/null &amp;&amp; bash /Users/jsp/.claude/skills/adversarial-review/scripts/opencode-reviewer.sh "opencode/deepseek-v4.1-flash-free" "/Users/jsp/dev/projects/phishdirectory/core" "/private/tmp/claude-501/tmp.Nk7VXM52ND" "/private/tmp/claude-501/tmp.Nk7VXM52ND/seat-a.md"; echo "seat-a exit=$?"" completed (exit code 0)</summary>
+</task-notification>
