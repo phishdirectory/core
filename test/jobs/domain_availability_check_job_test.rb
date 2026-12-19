@@ -44,6 +44,14 @@ class DomainAvailabilityCheckJobTest < ActiveJob::TestCase
     end
   end
 
+  test "batch mode sends the single checks to the second worker, at the checks' priority" do
+    DomainAvailabilityCheckJob.perform_now
+
+    job = enqueued_jobs.find { |j| j["job_class"] == "DomainAvailabilityCheckJob" }
+    assert_equal "low_priority", job["queue_name"]
+    assert_equal ApplicationJob::CHECK_PRIORITY, job["priority"]
+  end
+
   test "skips domains with recent availability checks" do
     @domain.update!(
       last_seen_at: 1.day.ago,

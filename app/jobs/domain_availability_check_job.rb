@@ -83,9 +83,11 @@ class DomainAvailabilityCheckJob < ApplicationJob
       "#{long_unchecked.size} long unchecked domains, #{domain_ids.size} to check"
     )
 
+    # One job per domain spreads the load. They run in the second worker, at
+    # the checks' priority: a batch of up to 300, each with a 15-second
+    # timeout, would otherwise hold the first worker ahead of every check.
     domain_ids.each do |domain_id|
-      # Enqueue individual checks to spread the load
-      DomainAvailabilityCheckJob.perform_later(domain_id)
+      DomainAvailabilityCheckJob.set(queue: QUEUE_LOW_PRIORITY, priority: CHECK_PRIORITY).perform_later(domain_id)
     end
   end
 end
