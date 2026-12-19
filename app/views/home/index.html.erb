@@ -5,7 +5,7 @@
 <div data-controller="reveal">
   <nav class="fixed top-0 left-0 right-0 z-50 bg-nav border-b border-dashed border-line">
     <div class="sr-frame h-16 flex items-center justify-between">
-      <a href="<%= root_path %>" class="flex items-center gap-2.5 text-ink text-xl sm:text-[27.3px] font-semibold whitespace-nowrap tracking-[-0.05em]">
+      <a href="<%= root_path %>" class="flex items-center gap-2.5 text-ink text-lg sm:text-[27.3px] font-semibold whitespace-nowrap tracking-[-0.05em]">
         <%= render "shared/logo_mark", size: "w-6 h-6" %>phish.directory
       </a>
       <div class="flex items-center gap-1 text-lg font-light">
@@ -14,7 +14,7 @@
         <% if user_signed_in? %>
           <%= link_to "Dashboard", dashboard_root_path, class: "btn btn-solid sm:h-11 sm:px-5 sm:text-lg sm:font-light ml-2" %>
         <% else %>
-          <%= link_to "Sign in", login_path, class: "sr-navlink whitespace-nowrap" %>
+          <%= link_to "Sign in", login_path, class: "sr-navlink whitespace-nowrap max-[379px]:hidden" %>
           <%= link_to "Get started", signup_path, class: "btn btn-solid sm:h-11 sm:px-5 sm:text-lg sm:font-light ml-2" %>
         <% end %>
       </div>
@@ -32,7 +32,7 @@
       <div class="sr-rails__node sr-rails__node--br"></div>
     </div>
 
-    <div class="sr-frame min-h-[calc(88svh-64px)] flex flex-col justify-center items-center text-center py-24">
+    <div class="sr-frame min-h-[min(calc(88svh-64px),820px)] flex flex-col justify-center items-center text-center py-24">
       <div class="sr-ribbon sr-enter mb-8" style="--d: 0s">
         <span class="w-2.5 h-2.5 bg-pink"></span>
         <span>All systems operational</span>
@@ -44,7 +44,7 @@
 
       <p class="sr-enter text-[clamp(21.1px,1.6vw,24.8px)] leading-normal font-light text-secondary max-w-[58ch] mb-10" style="--d: 0.16s">
         <span class="text-ink font-medium">One API for domains, URLs, emails and phone numbers.</span>
-        We ask <%= sources.size %> threat feeds at once and send back one verdict.
+        Every domain and URL goes to <%= sources.size %> sources at once, and you get back one verdict.
       </p>
 
       <div class="sr-enter flex flex-col sm:flex-row gap-3 justify-center" style="--d: 0.24s">
@@ -65,7 +65,7 @@
 
   <%# How a check works: the one band that changes colour %>
   <section class="relative bg-band py-14 md:py-[88px]">
-    <div class="sr-rails sr-rails--band" aria-hidden="true">
+    <div class="sr-rails sr-rails--band" aria-hidden="true" data-reveal-trigger>
       <div class="sr-rails__dots sr-rails__dots--l"></div>
       <div class="sr-rails__dots sr-rails__dots--r"></div>
       <div class="sr-rails__rail sr-rails__rail--l"></div>
@@ -78,7 +78,7 @@
 
     <div class="sr-frame">
       <div class="mb-7" data-reveal>
-        <span class="block font-mono text-[18.6px] tracking-[0.07em] text-on-band mb-3">How a check works</span>
+        <span class="block font-mono text-[18.6px] tracking-[0.07em] text-ribbon mb-3">How a check works</span>
         <h2 class="text-[clamp(34.8px,3.2vw,49.7px)] leading-[1.02] font-medium tracking-[-0.04em] text-on-band max-w-[20ch]">
           Every feed at once. One verdict back.
         </h2>
@@ -98,7 +98,7 @@
           <div class="pt-4 px-4">
             <span class="label-mono">Step 01</span>
             <h3 class="text-2xl font-medium tracking-[-0.02em] text-on-band mt-2 mb-1">Ask every source</h3>
-            <p class="text-lg font-light text-secondary">Each value goes to <%= sources.size %> feeds and scanners in parallel. A slow vendor never holds up the rest.</p>
+            <p class="text-lg font-light text-secondary">Each domain and URL goes to <%= sources.size %> feeds, scanners and kit rules in parallel. A slow vendor never holds up the rest.</p>
           </div>
         </article>
 
@@ -161,18 +161,19 @@
         <div class="grid lg:grid-cols-2 font-mono text-sm leading-relaxed">
           <div class="p-6 lg:border-r border-b lg:border-b-0 border-dashed border-line overflow-x-auto">
             <div class="sr-code__line text-secondary mb-4" style="--i: 0"># Check if a domain is phishing</div>
-            <div class="sr-code__line whitespace-nowrap" style="--i: 1"><span class="text-brand">$</span> curl https://phish.directory/api/v1/domain/check \</div>
+            <div class="sr-code__line whitespace-nowrap" style="--i: 1"><span class="text-brand">$</span> curl -X POST https://phish.directory/api/v1/domain/check \</div>
             <div class="sr-code__line pl-4 text-secondary whitespace-nowrap" style="--i: 2">-H "Authorization: Bearer pdat_xxx" \</div>
-            <div class="sr-code__line pl-4 text-secondary whitespace-nowrap" style="--i: 3">-d '{"domain": "suspicious-site.com"}'</div>
+            <div class="sr-code__line pl-4 text-secondary whitespace-nowrap" style="--i: 3">-H "Content-Type: application/json" \</div>
+            <div class="sr-code__line pl-4 text-secondary whitespace-nowrap" style="--i: 4">-d '{"domain": "suspicious-site.com"}'</div>
           </div>
           <div class="p-6 text-secondary overflow-x-auto">
-            <div class="sr-code__line mb-4" style="--i: 4"># Response</div>
-            <div class="sr-code__line" style="--i: 5">{</div>
-            <div class="sr-code__line pl-4" style="--i: 6">"domain": <span class="text-ink">"suspicious-site.com"</span>,</div>
-            <div class="sr-code__line pl-4" style="--i: 7">"verdict": <span class="sr-ribbon !p-0 !px-1 !normal-case !tracking-normal !text-sm" style="--sr-delay: 1s">"phishing"</span>,</div>
-            <div class="sr-code__line pl-4" style="--i: 8">"confidence": <span class="text-ink">0.94</span>,</div>
-            <div class="sr-code__line pl-4" style="--i: 9">"last_checked": <span class="text-ink">"2026-12-19T14:02:00Z"</span></div>
-            <div class="sr-code__line" style="--i: 10">}</div>
+            <div class="sr-code__line mb-4" style="--i: 5"># Response</div>
+            <div class="sr-code__line" style="--i: 6">{</div>
+            <div class="sr-code__line pl-4" style="--i: 7">"domain": <span class="text-ink">"suspicious-site.com"</span>,</div>
+            <div class="sr-code__line pl-4" style="--i: 8">"verdict": <span class="sr-ribbon !p-0 !px-1 !normal-case !tracking-normal !text-sm" style="--sr-delay: 1s">"phishing"</span>,</div>
+            <div class="sr-code__line pl-4" style="--i: 9">"confidence": <span class="text-ink">0.94</span>,</div>
+            <div class="sr-code__line pl-4" style="--i: 10">"last_checked": <span class="text-ink">"2026-12-19T14:02:00Z"</span></div>
+            <div class="sr-code__line" style="--i: 11">}</div>
           </div>
         </div>
       </div>
@@ -220,7 +221,7 @@
   <footer class="border-t border-dashed border-line">
     <div class="sr-frame flex flex-wrap justify-between gap-8 pt-14 pb-7">
       <div>
-        <span class="block text-brand text-[54.6px] leading-none font-semibold tracking-[-0.06em]">phish.directory</span>
+        <span class="block text-brand text-4xl sm:text-[54.6px] leading-none font-semibold tracking-[-0.06em]">phish.directory</span>
         <p class="text-lg font-light text-secondary mt-2 max-w-[26ch]">Real-time phishing verdicts for the things your users click.</p>
       </div>
       <div class="flex gap-16">

@@ -38,6 +38,6 @@ class HomePageTest < ActionDispatch::IntegrationTest
 
     names = Phish::AggregatorService::WEB_SERVICES.map { |name| Phish::ServiceFactory.display_name(name) }
     names.each { |name| assert_select "li", text: name }
-    assert_match "We ask #{names.size} threat feeds", response.body
+    assert_match "goes to #{names.size} sources at once", response.body
   end
 end

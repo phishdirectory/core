@@ -36,7 +36,6 @@
   --sr-bar-5: #f5d3b6;
   --sr-bar-6: #f8c2ca;
   --sr-on-band: #e24a72;
-  --sr-on-band-muted: #c4637f;
 
   /*
     Project alias, not a Seamrail token: secondary text that has to pass
@@ -73,7 +72,6 @@
     --sr-bar-5: #46331f;
     --sr-bar-6: #50252f;
     --sr-on-band: #fd9faa;
-    --sr-on-band-muted: #fd9faa;
     --sr-secondary: #ecebf29e;
     --sr-outline: inset 0 0 0 1px #ecebf2;
   }
@@ -105,7 +103,6 @@
   --color-bar-5: var(--sr-bar-5);
   --color-bar-6: var(--sr-bar-6);
   --color-on-band: var(--sr-on-band);
-  --color-on-band-muted: var(--sr-on-band-muted);
   --color-secondary: var(--sr-secondary);
 
   /* The same in both themes. */
@@ -608,6 +605,13 @@
       scale 0.5s cubic-bezier(0, 0, .2, 1);
   }
   .reveal-ready [data-reveal]:not(.is-in) { opacity: 0.15; filter: blur(6px); scale: 0.98; }
+
+  /* A ribbon wipe or a rail inside a block that has not come into view yet
+     waits at its start state, and plays when the block arrives. */
+  .reveal-ready [data-reveal]:not(.is-in) .sr-ribbon::before,
+  .reveal-ready [data-reveal-trigger]:not(.is-in) .sr-rails__rail {
+    animation-play-state: paused;
+  }
 }
 
 @keyframes sr-rail-draw { from { transform: scaleY(0); } }
@@ -616,7 +620,7 @@
 @keyframes sr-line { from { opacity: 0; transform: translateY(4px); } }
 @keyframes sr-reveal { from { opacity: 0.15; filter: blur(6px); transform: scale(0.98); } }
 
-@media (prefers-reduced-motion: reduce) {
+@media print, (prefers-reduced-motion: reduce) {
   .reveal-ready [data-reveal]:not(.is-in),
   .reveal-ready [data-reveal] .sr-code__line,
   .reveal-ready [data-reveal] .sr-chart__bar {
@@ -625,6 +629,10 @@
     scale: 1;
     transform: none;
   }
+}
+
+@media print {
+  .sr-enter, .sr-ribbon::before, .sr-rails__rail { animation: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
