@@ -227,6 +227,12 @@ crdf:
 chainpatrol:
   api_key: <read and write key>
 
+# Optional - Discord phishing feed. PhishingFeedJob posts new phishing
+# verdicts to this channel webhook every 5 minutes. It also needs the
+# discord_phishing_feed Flipper flag.
+discord:
+  phishing_feed_webhook_url: <channel webhook URL>
+
 # Optional - scoring weights (see credentials for values)
 scoring:
   min_confidence: <threshold>
@@ -237,6 +243,9 @@ scoring:
 ## Admin & Monitoring
 
 - **Feature Flags**: `/admin/flipper`
+  - `discord_phishing_feed`: posts new phishing verdicts to Discord (`PhishingFeedJob`). Only
+    verdicts from our own checks with a confidence of 0.8 or more go out. Verdicts from trusted
+    sources do not.
 - **Background Jobs**: `/admin/jobs` (Mission Control)
 - **Analytics**: `/admin/blazer`
 - **Console Audits**: `/admin/console_audits`

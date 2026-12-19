@@ -99,6 +99,13 @@ digitalocean_range_sync:
   queue: maintenance
   schedule: every sunday at 5am
 
+# New phishing verdicts to the Discord feed channel. Off until the
+# discord_phishing_feed flag is on and the webhook URL is set.
+phishing_feed:
+  class: PhishingFeedJob
+  queue: low_priority
+  schedule: every 5 minutes
+
 # Blazer scheduled query checks
 blazer_run_checks_5_minutes:
   command: "Blazer.run_checks(schedule: '5 minutes')"

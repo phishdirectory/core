@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -960,6 +960,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
     t.string "classification"
     t.float "confidence_score"
     t.datetime "created_at", null: false
+    t.datetime "feed_posted_at"
     t.jsonb "metadata"
     t.string "scam_category"
     t.string "scam_subcategory"
@@ -967,6 +968,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
     t.datetime "updated_at", null: false
     t.index ["classification"], name: "index_verdicts_on_classification"
     t.index ["scam_category", "scam_subcategory"], name: "index_verdicts_on_scam_category_and_subcategory"
+    t.index ["updated_at"], name: "index_verdicts_awaiting_feed_post", where: "(((classification)::text = 'phishing'::text) AND (feed_posted_at IS NULL))"
   end
 
   create_table "versions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
