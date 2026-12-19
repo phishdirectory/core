@@ -1,0 +1,16 @@
+Base directory for this skill: /Users/jsp/.claude/skills/leaving-pr-comments
+
+# Leaving PR comments
+
+**No attribution.** Never add a model or harness name, a robot note, a "responding on behalf of" line, a signature footer or a session link. This applies to top-level PR comments, inline review comments, replies to bots or reviewers, and written explanations used before you resolve or dismiss feedback.
+
+Before you post, check the whole comment, including quoted text and attachments, for secrets and private details.
+
+Write the comment in a direct style:
+
+- Lead with the conclusion.
+- Cite the relevant code, behaviour, check or reproduction.
+- Keep it short, with no filler, canned thanks or status narration.
+- Keep verified facts apart from judgment.
+
+Preview the final Markdown before you post, so quoting and blank lines render as shown. After you post, check that GitHub returned the comment or review URL. Resolve a review thread only after its reply posted successfully.
