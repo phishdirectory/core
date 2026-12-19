@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bi0rmftqq</task-id>
+<tool-use-id>toolu_01Bv9Aq3Luf5kHdhpwkmsCAM</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/1684d187-9bd3-4654-b21f-f4d7125ef304/tasks/bi0rmftqq.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait until the service factory fix PR leaves the open state" completed (exit code 0)</summary>
+</task-notification>
