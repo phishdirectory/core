@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA83BCFBY8AK4J5YAM6FQPV6",
+  "strategy": "manual-commit",
+  "branch": "jaspermayone/144-fishfish-scope",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "CLAUDE.md",
+    "app/services/phish/clef_service.rb",
+    "app/services/report/api_submission_service.rb",
+    "app/services/report/fishfish_scope.rb",
+    "test/services/phish/clef_service_test.rb",
+    "test/services/report/fishfish_scope_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 32813,
+    "cache_read_tokens": 3287569,
+    "output_tokens": 9721,
+    "api_call_count": 13,
+    "subagent_tokens": {
+      "input_tokens": 4,
+      "cache_creation_tokens": 3686,
+      "cache_read_tokens": 210615,
+      "output_tokens": 3209,
+      "api_call_count": 2
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 10,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 6,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
