@@ -63,4 +63,11 @@ class Phish::UrlTest < ActiveSupport::TestCase
     assert_equal "https://evil.test/login", json[:expanded_url]
     assert_not Phish::Url.new(url: "https://example.com/").shortened?
   end
+
+  test "without_secrets drops user info, the query and the fragment" do
+    assert_equal "https://example.com/login",
+                 Phish::Url.without_secrets("https://admin:hunter2@example.com/login?token=x#me@example.org")
+    assert_equal "https://example.com/a@b", Phish::Url.without_secrets("https://example.com/a@b")
+    assert_equal "https://example.com/", Phish::Url.without_secrets("https://example.com/")
+  end
 end

@@ -30,6 +30,13 @@ class Phish::Url < ApplicationRecord
 
   def self.invalid_value_message = "must be a valid HTTP/HTTPS URL"
 
+  # The URL without its user info, query string and fragment. These can hold
+  # a password, a magic link or a reset token, so a URL that leaves the app
+  # (a scan, a public feed) goes out without them. The path stays.
+  def self.without_secrets(url)
+    url.to_s.split(/[?#]/, 2).first.to_s.sub(%r{\A([a-z][a-z0-9+.-]*://)[^/]*@}i, '\\1')
+  end
+
   def parsed_uri
     @parsed_uri ||= URI.parse(url)
   rescue URI::InvalidURIError
