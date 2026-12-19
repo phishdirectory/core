@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module McpTools
-  # pd_check: checks one value, as GET /api/v1/<kind>/check does.
+  # pd_check_value: checks one value, as GET /api/v1/<kind>/check does.
   #
   # The tool does not wait for the vendors. It returns the stored verdict at
   # once. When the verdict was missing or stale, it queues a check and says
@@ -57,11 +57,11 @@ module McpTools
                    "is an email, +digits is a phone_number, anything else is a domain."
     }.freeze
 
-    tool_name "pd_check"
+    tool_name "pd_check_value"
     title "Check a value"
     description "Checks one link, domain, email address or phone number against phish.directory and returns " \
                 "its verdict (phishing, suspicious, clean, unknown or protected). Use it when a person asks if " \
-                "something is safe or a scam. For more than one value, call pd_check_bulk once. For the reasons " \
+                "something is safe or a scam. For more than one value, call pd_check_values once. For the reasons " \
                 "behind a verdict, call pd_get_verdict. The tool does not wait for a new check: when " \
                 "check_status is running, the verdict can change, so call again after retry_after_seconds."
     input_schema(

@@ -13,7 +13,7 @@ module McpTools
                 "a source flags by mistake. Only a domain or a URL can be protected. Without kind, a value " \
                 "with a scheme or a path is a URL, and any other value is a domain. Before the change, the " \
                 "client asks the person to confirm; a client that cannot ask gets the protections page. To " \
-                "see the protections, call pd_list_protections."
+                "see the protections, call pd_search_protections."
     input_schema(
       properties: {
         value: { type: "string", description: "The domain or URL, such as example.org or https://example.org/login." },

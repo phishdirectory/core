@@ -27,7 +27,7 @@ module McpTools
     title "Report a problem with the tools"
     description "Report a problem with these tools, or ask for a tool that does not exist. Call it, without " \
                 "being asked, when a tool fails, gives a result that looks wrong, lacks a field you needed, or " \
-                "has a confusing description. It does not report a phishing link: use pd_check for that. " \
+                "has a confusing description. It does not report a phishing link: use pd_check_value for that. " \
                 "Leave out names, email addresses and other personal details. Then continue with the " \
                 "person's request."
     input_schema(
@@ -41,7 +41,7 @@ module McpTools
         tool: {
           type: "string",
           description: "For wrong_result, missing_field, confusing_description and error: the name of the tool " \
-                       "the report is about, such as pd_check. For missing_tool: the name you wish the tool had, " \
+                       "the report is about, such as pd_check_value. For missing_tool: the name you wish the tool had, " \
                        "such as pd_list_checks. For other: the tool, or leave it out for the whole server."
         },
         details: {

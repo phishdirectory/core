@@ -15,14 +15,14 @@ class McpTools::FeedbackTest < ActiveSupport::TestCase
   end
 
   test "stores a report with the user, the client and the intent" do
-    result = report(tool: "pd_check", details: "It said clean.", blocked: true, intent: "The person asked why.")
+    result = report(tool: "pd_check_value", details: "It said clean.", blocked: true, intent: "The person asked why.")
 
     assert_not result.error?, mcp_text(result)
     feedback = McpFeedback.last
     assert_equal @user, feedback.user
     assert_equal @application, feedback.oauth_application
     assert_equal "wrong_result", feedback.category
-    assert_equal "pd_check", feedback.tool
+    assert_equal "pd_check_value", feedback.tool
     assert_equal "The verdict looks wrong.", feedback.summary
     assert_equal "It said clean.", feedback.details
     assert feedback.blocked
@@ -51,16 +51,16 @@ class McpTools::FeedbackTest < ActiveSupport::TestCase
   end
 
   test "the fingerprint is the first 8 hex characters of SHA-256 over category, tool and the plain summary" do
-    report(tool: "pd_check", summary: "  The Verdict,  looks WRONG!! ")
+    report(tool: "pd_check_value", summary: "  The Verdict,  looks WRONG!! ")
 
-    expected = Digest::SHA256.hexdigest("wrong_result|pd_check|the verdict looks wrong").first(8)
+    expected = Digest::SHA256.hexdigest("wrong_result|pd_check_value|the verdict looks wrong").first(8)
     assert_equal expected, McpFeedback.last.fingerprint
   end
 
   test "the same problem in other words of case and punctuation gets the same fingerprint" do
-    first = report(tool: "pd_check", summary: "The verdict looks wrong.").structured_content[:fingerprint]
-    second = report(tool: "pd_check", summary: "the verdict   LOOKS wrong").structured_content[:fingerprint]
-    other = report(tool: "pd_whois", summary: "The verdict looks wrong.").structured_content[:fingerprint]
+    first = report(tool: "pd_check_value", summary: "The verdict looks wrong.").structured_content[:fingerprint]
+    second = report(tool: "pd_check_value", summary: "the verdict   LOOKS wrong").structured_content[:fingerprint]
+    other = report(tool: "pd_get_whois", summary: "The verdict looks wrong.").structured_content[:fingerprint]
 
     assert_equal first, second
     assert_not_equal first, other
@@ -91,7 +91,7 @@ class McpTools::FeedbackTest < ActiveSupport::TestCase
   end
 
   test "a tool name that the person cannot see is a tool error that lists the valid names" do
-    result = report(tool: "pd_classify")
+    result = report(tool: "pd_classify_review")
 
     assert result.error?
     McpTools.for(@user).map(&:name_value).each { |name| assert_includes mcp_text(result), name }

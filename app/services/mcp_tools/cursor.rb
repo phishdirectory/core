@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module McpTools
-  # The cursor of every list tool (pd_search_cases, pd_list_protections,
+  # The cursor of every list tool (pd_search_cases, pd_search_protections,
   # pd_search_iok_indicators): base64url JSON of the sort key and the ID of
   # the last row of a page. The next page starts after that row.
   #

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module McpTools
-  # pd_list_protections: lists the kept protections, newest first
+  # pd_search_protections: lists the kept protections, newest first
   # (Phish::Protection.search and McpTools::Cursor).
   class ListProtections < BaseTool
     include ProtectionTool
@@ -17,7 +17,7 @@ module McpTools
       created_at: Schemas::DATE_TIME
     ).freeze
 
-    tool_name "pd_list_protections"
+    tool_name "pd_search_protections"
     title "List protections"
     description "Lists the protected domains and URLs, newest first, with the reason and the admin who added " \
                 "each one. A check of a protected value gives the verdict protected, whatever the sources say. " \

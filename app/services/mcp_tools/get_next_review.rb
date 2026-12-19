@@ -25,8 +25,8 @@ module McpTools
     description "Gives the next domain or URL in your review queue: an item with the verdict phishing or " \
                 "suspicious that has no scam category yet. The result has the verdict with its sources (as " \
                 "pd_get_verdict gives it), the scam category and subcategory keys to choose from, and how many " \
-                "items wait, this one included. Then call pd_classify with a category, pd_mark_clean if a " \
-                "suspicious item is safe, or pd_skip_review to see it later. Do not call pd_check on the item " \
+                "items wait, this one included. Then call pd_classify_review with a category, pd_mark_review_clean if a " \
+                "suspicious item is safe, or pd_skip_review to see it later. Do not call pd_check_value on the item " \
                 "first: the verdict is here. It does not show the classifications of other reviewers. Skipped items " \
                 "stay in the queue, at its end: skipped is true when the reviewer skipped this item already, " \
                 "and then only skipped items are left. When the queue is empty, item_id is null."

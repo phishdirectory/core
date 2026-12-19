@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module McpTools
-  # pd_mark_clean: marks a suspicious review item as clean
+  # pd_mark_review_clean: marks a suspicious review item as clean
   # (Classifiable#mark_as_clean!), after the person confirms.
   class MarkClean < BaseWriteTool
     include ReviewItem
@@ -10,11 +10,11 @@ module McpTools
     # destructive.
     write_hints(destructive: true)
 
-    tool_name "pd_mark_clean"
+    tool_name "pd_mark_review_clean"
     title "Mark a review item clean"
     description "Marks a suspicious item from pd_get_next_review as clean, so it leaves the review queue of " \
                 "every reviewer. Use it only when the evidence shows that the item is safe. It works only on " \
-                "the verdict suspicious, not phishing: classify a phishing item with pd_classify. Before the " \
+                "the verdict suspicious, not phishing: classify a phishing item with pd_classify_review. Before the " \
                 "change, the client asks the person to confirm; a client that cannot ask gets the page for " \
                 "the change."
     input_schema(properties: { item_id: ReviewItem::ITEM_ID_INPUT }, required: %w[item_id])

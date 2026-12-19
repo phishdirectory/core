@@ -3,7 +3,7 @@
 require "test_helper"
 
 class McpTools::SkillsTest < ActiveSupport::TestCase
-  def write_skill(root, name, min_level: "user", phase: nil, body: "# #{name}\n\nCall `pd_check`.\n")
+  def write_skill(root, name, min_level: "user", phase: nil, body: "# #{name}\n\nCall `pd_check_value`.\n")
     directory = File.join(root, name)
     FileUtils.mkdir_p(directory)
     front = [ "name: #{name}", "description: The #{name} task." ]
@@ -46,7 +46,7 @@ class McpTools::SkillsTest < ActiveSupport::TestCase
 
     assert_equal "user", skill.frontmatter["min_level"]
     body = McpTools::Skills.body(skill)
-    %w[pd_check_bulk pd_get_verdict].each { |tool| assert_includes body, "`#{tool}`" }
+    %w[pd_check_values pd_get_verdict].each { |tool| assert_includes body, "`#{tool}`" }
   end
 
   test "process-review-queue is for trusted reviewers in phase 2 and names the review tools" do
@@ -56,8 +56,8 @@ class McpTools::SkillsTest < ActiveSupport::TestCase
     assert_equal "trusted", skill.frontmatter["min_level"]
     assert_equal 2, skill.frontmatter["phase"]
     body = McpTools::Skills.body(skill)
-    %w[pd_get_next_review pd_classify pd_mark_clean pd_skip_review].each { |tool| assert_includes body, "`#{tool}`" }
-    assert_match(/do not call `pd_check`/i, body)
+    %w[pd_get_next_review pd_classify_review pd_mark_review_clean pd_skip_review].each { |tool| assert_includes body, "`#{tool}`" }
+    assert_match(/do not call `pd_check_value`/i, body)
   end
 
   test "triage-report-cases is for admins in phase 2 and names the case tools" do
@@ -71,6 +71,30 @@ class McpTools::SkillsTest < ActiveSupport::TestCase
       assert_includes body, "`#{tool}`"
     end
     assert_includes body, "untrusted_content"
+  end
+
+  # Every tool is a step of at least one task, so an agent finds it from a
+  # skill. A new tool without a skill fails here.
+  test "every tool is named by a skill, except pd_feedback, which the server instructions name" do
+    named = McpTools::Skills.all.flat_map { |skill| McpTools::Skills.body(skill).scan(/`([^`]+)`/).flatten }.uniq
+
+    assert_empty McpTools.names - named - %w[pd_feedback], "tools that no skill names"
+  end
+
+  test "manage-protections and tune-iok-indicators are for admins in phase 2 and name their tools" do
+    {
+      "manage-protections" => %w[pd_get_verdict pd_search_protections pd_add_protection pd_remove_protection],
+      "tune-iok-indicators" => %w[pd_get_verdict pd_search_iok_indicators pd_update_iok_indicator]
+    }.each do |name, tools|
+      skill = McpTools::Skills.all.find { |entry| entry.name == name }
+
+      assert skill, "#{name} is missing"
+      assert_equal "admin", skill.frontmatter["min_level"]
+      assert_equal 2, skill.frontmatter["phase"]
+      body = McpTools::Skills.body(skill)
+      tools.each { |tool| assert_includes body, "`#{tool}`" }
+      assert_includes body, "untrusted_content"
+    end
   end
 
   test "every skill has a level that exists and a phase of 1 or 2" do
@@ -115,7 +139,7 @@ class McpTools::SkillsTest < ActiveSupport::TestCase
     with_skills do |skills|
       skill = skills.find { |entry| entry.name == "for-everyone" }
 
-      assert_equal "# for-everyone\n\nCall `pd_check`.\n", McpTools::Skills.body(skill)
+      assert_equal "# for-everyone\n\nCall `pd_check_value`.\n", McpTools::Skills.body(skill)
     end
   end
 end

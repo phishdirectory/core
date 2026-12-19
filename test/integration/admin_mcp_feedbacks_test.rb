@@ -8,7 +8,7 @@ class AdminMcpFeedbacksTest < ActionDispatch::IntegrationTest
     @reporter = create_test_user
   end
 
-  def feedback(summary: "The verdict looks wrong.", category: "wrong_result", tool: "pd_check", **attrs)
+  def feedback(summary: "The verdict looks wrong.", category: "wrong_result", tool: "pd_check_value", **attrs)
     McpFeedback.create!({ user: @reporter, category: category, tool: tool, summary: summary }.merge(attrs))
   end
 
@@ -31,7 +31,7 @@ class AdminMcpFeedbacksTest < ActionDispatch::IntegrationTest
   test "open reports are grouped by fingerprint with a count and the newest date" do
     first = feedback(created_at: 2.days.ago)
     feedback(summary: "the verdict LOOKS wrong", created_at: 1.hour.ago)
-    other = feedback(category: "error", tool: "pd_whois", summary: "WHOIS failed.")
+    other = feedback(category: "error", tool: "pd_get_whois", summary: "WHOIS failed.")
     sign_in(@admin)
 
     get admin_mcp_feedbacks_path
@@ -45,7 +45,7 @@ class AdminMcpFeedbacksTest < ActionDispatch::IntegrationTest
 
   test "a group resolved while the page loads is left out and the page still renders" do
     gone = feedback(summary: "Gone by the time the rows load.")
-    kept = feedback(category: "error", tool: "pd_whois", summary: "WHOIS failed.")
+    kept = feedback(category: "error", tool: "pd_get_whois", summary: "WHOIS failed.")
     race = Module.new do
       define_method(:newest_reports) do |fingerprints|
         McpFeedback.resolve_group!(gone.fingerprint, by: gone.user)
@@ -76,12 +76,12 @@ class AdminMcpFeedbacksTest < ActionDispatch::IntegrationTest
   end
 
   test "filters by tool and by category" do
-    check = feedback(tool: "pd_check")
-    whois = feedback(tool: "pd_whois", category: "error", summary: "WHOIS failed.")
+    check = feedback(tool: "pd_check_value")
+    whois = feedback(tool: "pd_get_whois", category: "error", summary: "WHOIS failed.")
     server = feedback(tool: nil, category: "missing_tool", summary: "A tool to list my checks.")
     sign_in(@admin)
 
-    get admin_mcp_feedbacks_path(tool: "pd_whois")
+    get admin_mcp_feedbacks_path(tool: "pd_get_whois")
     assert_equal [ whois.fingerprint ], group_rows.map { |row| row["data-fingerprint"] }
 
     get admin_mcp_feedbacks_path(category: "wrong_result")
@@ -106,7 +106,7 @@ class AdminMcpFeedbacksTest < ActionDispatch::IntegrationTest
   test "mark resolved closes every open report of the group, and only that group" do
     one = feedback
     two = feedback(summary: "The verdict, looks wrong!")
-    other = feedback(tool: "pd_whois", summary: "WHOIS failed.")
+    other = feedback(tool: "pd_get_whois", summary: "WHOIS failed.")
     sign_in(@admin)
 
     post resolve_admin_mcp_feedbacks_path, params: { fingerprint: one.fingerprint }

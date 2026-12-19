@@ -73,7 +73,7 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
 
     tools = css_select("#mcp-tools").text
     McpTools.all.each { |tool| assert_includes tools, tool.name_value }
-    classify_row = css_select("#mcp-tools tr").find { |row| row.text.include?("pd_classify") }
+    classify_row = css_select("#mcp-tools tr").find { |row| row.text.include?("pd_classify_review") }
     assert_includes classify_row.text, "Trusted"
     %w[pd_search_cases pd_add_protection pd_update_iok_indicator].each do |name|
       row = css_select("#mcp-tools tr").find { |tr| tr.text.include?(name) }
@@ -108,8 +108,7 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
     assert_includes css_select("#logging").text, "intent"
     assert_includes css_select("#logging").text, "pd_feedback"
     assert_select "#revoke a[href=?]", oauth_authorized_applications_path
-    assert_includes response.body, "check-suspicious-message"
-    assert_includes response.body, "triage-report-cases"
+    McpTools::Skills.all.each { |skill| assert_includes response.body, skill.name }
   end
 
   test "the oauth page links to the mcp page" do

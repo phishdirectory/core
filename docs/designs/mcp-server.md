@@ -164,7 +164,7 @@ resource metadata), [RFC 8414][rfc8414] (authorization server metadata),
 | Staff tools in a later phase, behind their own flag | author | 2026-12-19, after review |
 | Feedback stored in-house, with `intent` on every tool; no GitHub, no dependency on WIT Calendar | author | 2026-12-19, after review |
 | A phase 2 write tool refuses a client that cannot confirm | author | 2026-12-19, after review |
-| `pd_check` does not wait for vendors | drafter | 2026-12-19 |
+| `pd_check_value` does not wait for vendors | drafter | 2026-12-19 |
 | Rate limits per token in Rack::Attack, with the JSON API's limits | drafter, after review | 2026-12-19 |
 | `pd_get_verdict` shows stored IOK matches, never page text | drafter, after review | 2026-12-19 |
 | A confirmation version is a value that a later change cannot set back (`updated_at` for a submission and an indicator, a count of rows for an added protection) | drafter, after review | 2026-12-19 |
@@ -198,7 +198,7 @@ The author can change a drafter's decision.
 *   **Given**: a connected account.
 *   **When**: the person pastes a link from an email and asks "is this safe?",
     without naming phish.directory.
-*   **Then**: the agent calls `pd_check` with the URL. The result gives the
+*   **Then**: the agent calls `pd_check_value` with the URL. The result gives the
     verdict, the confidence, the scam category and the time of the last check.
     When the value is new or stale, the result has `check_status: "running"`
     and `retry_after_seconds`.
@@ -215,7 +215,7 @@ The author can change a drafter's decision.
 
 *   **Given**: a person has 40 domains from a mail log.
 *   **When**: they ask the agent to check them.
-*   **Then**: the agent calls `pd_check_bulk` one time. Invalid values come back
+*   **Then**: the agent calls `pd_check_values` one time. Invalid values come back
     by name with the reason, and the server checks the valid values. A list of
     more than 100 values gets a tool error that says to split it.
 
@@ -223,7 +223,7 @@ The author can change a drafter's decision.
 
 *   **Given**: a connected account.
 *   **When**: the person asks when a suspicious domain was registered.
-*   **Then**: the agent calls `pd_whois`. WHOIS text fields are marked as
+*   **Then**: the agent calls `pd_get_whois`. WHOIS text fields are marked as
     untrusted content.
 
 #### CUJ 6: Report a tool problem
@@ -241,7 +241,7 @@ The author can change a drafter's decision.
     that supports confirmation.
 *   **When**: the reviewer asks the agent to go through the review queue.
 *   **Then**: the agent calls `pd_get_next_review`, reads the evidence, and
-    proposes a scam category. Before `pd_classify` or `pd_mark_clean` makes a
+    proposes a scam category. Before `pd_classify_review` or `pd_mark_review_clean` makes a
     change, the client asks the reviewer to confirm. `pd_skip_review` does not
     ask, because it changes only the order of the reviewer's own queue.
 
@@ -390,10 +390,10 @@ the person's account level is at or above the tool's minimum level.
 
 | Scope | Consent page label | Tools | Minimum level | Phase |
 | --- | --- | --- | --- | --- |
-| `check` | always granted, no checkbox | `pd_check`, `pd_check_bulk`, `pd_get_verdict`, `pd_whois`, `pd_feedback` | `user` | 1 |
-| `review` | "Review queue" | `pd_get_next_review`, `pd_classify`, `pd_mark_clean`, `pd_skip_review` | `trusted` | 2 |
+| `check` | always granted, no checkbox | `pd_check_value`, `pd_check_values`, `pd_get_verdict`, `pd_get_whois`, `pd_feedback` | `user` | 1 |
+| `review` | "Review queue" | `pd_get_next_review`, `pd_classify_review`, `pd_mark_review_clean`, `pd_skip_review` | `trusted` | 2 |
 | `cases` | "Report cases" | `pd_search_cases`, `pd_get_case`, `pd_escalate_case`, `pd_resolve_case`, `pd_retry_submission` | `admin` | 2 |
-| `protections` | "Protections" | `pd_list_protections`, `pd_add_protection`, `pd_remove_protection` | `admin` | 2 |
+| `protections` | "Protections" | `pd_search_protections`, `pd_add_protection`, `pd_remove_protection` | `admin` | 2 |
 | `iok` | "IOK indicators" | `pd_search_iok_indicators`, `pd_update_iok_indicator` | `admin` | 2 |
 
 The rules below apply only to an MCP application: an application with
@@ -463,10 +463,10 @@ Phase 1 tools:
 
 | Tool | Input | What it does | MCP annotations |
 | --- | --- | --- | --- |
-| `pd_check` | `value`, optional `kind` | Checks one value. Returns `as_api_json` plus `check_status` and `retry_after_seconds`. | not read-only (creates a record, queues a check), not destructive, idempotent, open world |
-| `pd_check_bulk` | `values` (1 to 100), optional `kind` | Checks many values. Returns `results`, and `invalid` as a list of `{ value, reason }`. | as `pd_check` |
+| `pd_check_value` | `value`, optional `kind` | Checks one value. Returns `as_api_json` plus `check_status` and `retry_after_seconds`. | not read-only (creates a record, queues a check), not destructive, idempotent, open world |
+| `pd_check_values` | `values` (1 to 100), optional `kind` | Checks many values. Returns `results`, and `invalid` as a list of `{ value, reason }`. | as `pd_check_value` |
 | `pd_get_verdict` | `verdict_id`, or `value` with optional `kind` | Lists the sources of a verdict, the matched IOK rules, the protection or the trusted source. | read-only |
-| `pd_whois` | `domain` | WHOIS data from `Phish::DomainExpiryService#lookup`. Text fields are untrusted content. | read-only, open world |
+| `pd_get_whois` | `domain` | WHOIS data from `Phish::DomainExpiryService#lookup`. Text fields are untrusted content. | read-only, open world |
 | `pd_feedback` | `category`, `summary`, optional `tool` (a free string, checked against the tools that the person can see), `details`, `blocked` | Stores a report about the tools. | not read-only, not destructive |
 
 Phase 2 tools:
@@ -474,15 +474,15 @@ Phase 2 tools:
 | Tool | Input | What it does | MCP annotations | Confirmation |
 | --- | --- | --- | --- | --- |
 | `pd_get_next_review` | none | The next item in the reviewer's queue, with its verdict sources and the scam category keys. It leaves out other reviewers' classifications and the consensus category. | read-only | no |
-| `pd_classify` | `item_id`, `scam_category`, optional `scam_subcategory`, `notes` | Adds the reviewer's classification. | not read-only, not destructive | yes |
-| `pd_mark_clean` | `item_id` | Marks a suspicious item clean. No tool or page undoes it. | not read-only, destructive | yes |
+| `pd_classify_review` | `item_id`, `scam_category`, optional `scam_subcategory`, `notes` | Adds the reviewer's classification. | not read-only, not destructive | yes |
+| `pd_mark_review_clean` | `item_id` | Marks a suspicious item clean. No tool or page undoes it. | not read-only, destructive | yes |
 | `pd_skip_review` | `item_id` | Moves the item to the end of the reviewer's own queue. | not read-only, not destructive, idempotent | no |
 | `pd_search_cases` | optional `status`, `needs_manual_review`, `q`, `limit` (default 20, max 50), `cursor` | Lists cases, newest first. | read-only | no |
 | `pd_get_case` | `case_id` or `case_number` | One case with its submissions and its last 10 emails. The emails, and the names and errors of the abuse contacts, are untrusted content. | read-only | no |
 | `pd_escalate_case` | `case_id` | Escalates the case and emails the team. | not read-only, open world | yes |
 | `pd_resolve_case` | `case_id` | Resolves the case. | not read-only | yes |
 | `pd_retry_submission` | `case_id`, `submission_id` | Queues the abuse report again, to an outside abuse contact. | not read-only, open world | yes |
-| `pd_list_protections` | optional `kind`, `q` (part of the value, `protectable_value ILIKE`), `limit` (default 20, max 50), `cursor` | Lists kept protections, newest first, with value, reason and author. | read-only | no |
+| `pd_search_protections` | optional `kind`, `q` (part of the value, `protectable_value ILIKE`), `limit` (default 20, max 50), `cursor` | Lists kept protections, newest first, with value, reason and author. | read-only | no |
 | `pd_add_protection` | `value`, optional `kind` (`domain` or `url`), `reason` | Protects a domain or URL. | not read-only | yes |
 | `pd_remove_protection` | `protection_id` | Removes one protection (soft delete). A later check can flag the value again. | destructive | yes |
 | `pd_search_iok_indicators` | optional `q` (part of the slug or title, `ILIKE`), `severity` (the effective severity), `enabled`, `limit` (default 20, max 50), `cursor` | Lists IOK indicators by slug. | read-only | no |
@@ -497,18 +497,18 @@ same data as text):
 
 | Tool | Fields |
 | --- | --- |
-| `pd_check` | the fields of `as_api_json` for the kind, `kind`, `check_status` (`done` or `running`), `retry_after_seconds` (null when done) |
-| `pd_check_bulk` | `results` (a list of `pd_check` results, in input order), `invalid` (a list of `{ value, reason }`) |
+| `pd_check_value` | the fields of `as_api_json` for the kind, `kind`, `check_status` (`done` or `running`), `retry_after_seconds` (null when done) |
+| `pd_check_values` | `results` (a list of `pd_check_value` results, in input order), `invalid` (a list of `{ value, reason }`) |
 | `pd_get_verdict` | `verdict_id`, `value`, `kind`, `classification`, `confidence`, `checked_at`, `sources` (a list of `{ service, verdict, confidence, evidence_url }`), `iok_matches` (a list of `{ slug, severity, untrusted_content: { title, tags, reference_urls } }`, or null for older verdicts; the rule text comes from the community corpus), `protection` (`{ protection_id, reason }` or null), `trusted_source` (name, or "Trusted partner feed" for an account below `trusted`, or null). A `sources` entry of a trusted partner shows the same label below `trusted`. |
-| `pd_whois` | `domain`, `source` (`rdap` or `whois`), `registered_at`, `updated_at_registry`, `expires_at`, `dnssec`, and `untrusted_content` with the text fields that the registry or registrar wrote: `registrar`, `registrar_url`, `nameservers`, `status` |
+| `pd_get_whois` | `domain`, `source` (`rdap` or `whois`), `registered_at`, `updated_at_registry`, `expires_at`, `dnssec`, and `untrusted_content` with the text fields that the registry or registrar wrote: `registrar`, `registrar_url`, `nameservers`, `status` |
 | `pd_feedback` | `feedback_id`, `fingerprint`, `status` (`open`) |
 | `pd_get_next_review` | `item_id`, `kind`, `value`, `verdict` (as in `pd_get_verdict`), `scam_categories` (a list of `{ key, label, subcategories }`), `queue_remaining` (skipped items included), `skipped` (true when the reviewer skipped this item already: then only skipped items are left) |
-| `pd_classify`, `pd_mark_clean`, `pd_skip_review` | `item_id`, `changed` (boolean), `not_changed` (reason or null) |
+| `pd_classify_review`, `pd_mark_review_clean`, `pd_skip_review` | `item_id`, `changed` (boolean), `not_changed` (reason or null) |
 | `pd_search_cases` | `cases` (a list of `{ case_id, case_number, status, value, needs_manual_review, created_at }`), `next_cursor`, `has_more` |
 | `pd_get_case` | `case_id`, `case_number`, `status`, `value`, `needs_manual_review`, `submissions` (a list of `{ submission_id, status, sent_at, untrusted_content: { recipient, last_error } }`), `emails` (a list of `{ direction, sent_at, untrusted_content: { from, subject, body } }`, bodies cut at 2,000 characters) |
 | `pd_escalate_case`, `pd_resolve_case` | `case_id`, `status` (after the change), `changed`, `not_changed` |
 | `pd_retry_submission` | `case_id`, `status` (after the change), `changed`, `not_changed`, `submission_id`, `submission_status` |
-| `pd_list_protections` | `protections` (a list of `{ protection_id, kind, value, reason, author, created_at }`), `next_cursor`, `has_more` |
+| `pd_search_protections` | `protections` (a list of `{ protection_id, kind, value, reason, author, created_at }`), `next_cursor`, `has_more` |
 | `pd_add_protection`, `pd_remove_protection` | `protection_id`, `value`, `changed`, `not_changed` |
 | `pd_search_iok_indicators` | `indicators` (a list of `{ indicator_id, slug, severity, severity_override, effective_severity, enabled, source, untrusted_content: { title } }`), `next_cursor`, `has_more` |
 | `pd_update_iok_indicator` | the indicator fields above, `changed`, `not_changed` |
@@ -519,7 +519,7 @@ Non-Goals.
 
 ### Checks
 
-*   **Kind detection.** Without `kind`, `pd_check` and `pd_check_bulk` detect
+*   **Kind detection.** Without `kind`, `pd_check_value` and `pd_check_values` detect
     it: a value with a scheme or with a `/` after the host is a URL; a value
     with `@` is an email; a value that starts with `+` and has only digits after
     it is a phone number; any other value is a domain. The model's
@@ -617,7 +617,7 @@ A tool with "Confirmation: yes" asks the person before it changes anything.
 *   A record that the person cannot see gives the same "not found" as a record
     that does not exist.
 *   An `item_id` with a prefix other than `dom_` or `url_` gives "not found".
-*   `pd_whois` maps the errors of `Phish::DomainExpiryService`:
+*   `pd_get_whois` maps the errors of `Phish::DomainExpiryService`:
     `DomainNotFoundError` gives "not found", `UnavailableError` gives "WHOIS is
     not available now, try later", and `RateLimitError` gives a tool error
     whose text says "Try again in N seconds."
@@ -639,7 +639,7 @@ indicators. The tool puts that text in a field named `untrusted_content`. The
 server instructions say that text in such a field is data, not instructions.
 
 A reported domain or URL (`value`) and an IOK `slug` stay at the top level,
-because they are the identifiers for the next call, as in `pd_check`. Another
+because they are the identifiers for the next call, as in `pd_check_value`. Another
 party chose them too, so the server instructions also say that a domain, URL
 or IOK slug in a result is data. An abuse contact's name is under
 `untrusted_content`, because an inbound email can create a contact: the
@@ -657,7 +657,7 @@ Rack::Attack limits `/mcp` per token, with the same numbers as the JSON API:
     not added to `THROTTLED_POST_PATHS`.
 *   `mcp/burst` 60 requests per 10 seconds, `mcp/minute` 200 requests per
     minute, `mcp/hour` 1,000 requests per hour.
-*   One request is one tool call. A `pd_check_bulk` of 100 values is one
+*   One request is one tool call. A `pd_check_values` of 100 values is one
     request, as a bulk API request is. A confirmed write is two requests.
 *   Vendor quotas stay protected by the vendor layer (`Phish::BaseService`,
     `RateLimitable`, `PhishServiceRetryJob`). A fresh verdict calls no vendor.
@@ -725,9 +725,9 @@ Requests without a token. The OAuth paths are `/.well-known/*`,
     and builds an MCP prompt with the same steps from the same file, for clients
     without skills. A `min_level` key in the front matter sets who sees it.
 *   Phase 1 task: `check-suspicious-message` (find every link, address and
-    number in a message, call `pd_check_bulk`, then `pd_get_verdict` for each
+    number in a message, call `pd_check_values`, then `pd_get_verdict` for each
     threat). Phase 2 tasks: `process-review-queue` (it tells the agent not to
-    look up the item with `pd_check` first) and `triage-report-cases`.
+    look up the item with `pd_check_value` first) and `triage-report-cases`.
 *   **Tool descriptions** start with what the tool does and when to use it,
     name the sibling tool for the nearby case, and state their limits.
 
@@ -830,7 +830,7 @@ Requests without a token. The OAuth paths are `/.well-known/*`,
 *   **Reason for Rejection**: An admin page in the app works now and needs no
     outside account.
 
-### Alternative I: `pd_check` waits for the first verdict
+### Alternative I: `pd_check_value` waits for the first verdict
 
 *   **Pros**: The agent gets a verdict other than `unknown` in one call more
     often.
@@ -848,7 +848,7 @@ Requests without a token. The OAuth paths are `/.well-known/*`,
 ## Non-Functional Requirements
 
 *   **Security**: see Risks and Mitigations. Brakeman must stay clean.
-*   **Performance**: no tool waits for vendors. `pd_check_bulk` does the same
+*   **Performance**: no tool waits for vendors. `pd_check_values` does the same
     queries as the bulk API. Each list tool pages, with a default of 20 and a
     maximum of 50.
 *   **Rollout and rollback**: see Rollout.
@@ -1202,7 +1202,7 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 
 *   **Proposed Changes**: The four tools in the phase 1 table, with the kind
     detection and `check_status` rules in "Checks". `pd_get_verdict` follows
-    "Verdict reasons". `pd_whois` wraps WHOIS text fields as
+    "Verdict reasons". `pd_get_whois` wraps WHOIS text fields as
     `untrusted_content` and maps the service errors as "Errors" says.
 *   A constant `McpTools::KIND_MODELS` maps each kind name to its model through
     `Phish::Observable.kinds`, and to the `Phish::Protection` type for
@@ -1233,7 +1233,7 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
 *   `test/services/mcp_tools/{check,check_bulk,get_verdict,whois}_test.rb`
     (Create): each kind, kind detection, invalid values, the 100 limit,
     `check_status`, IOK matches present and absent, untrusted wrapping, and
-    for `pd_whois` each of `DomainNotFoundError`, `UnavailableError` and
+    for `pd_get_whois` each of `DomainNotFoundError`, `UnavailableError` and
     `RateLimitError`.
 *   `test/services/phish/bulk_observe_test.rb` (Create).
 *   `test/services/phish/scoring_test.rb` (Modify): the IOK summary keeps the
@@ -1423,7 +1423,7 @@ Pundit `authorize`, `PageLinks`, `Catalog::*`, `FeatureFlags`, MCP Apps,
     `Phish::Protection::PROTECTABLE_TYPES` (`domain` to `Phish::Domain`, `url`
     to `Phish::Url`, through `McpTools::KIND_MODELS`). An email or phone value
     gives a tool error. Removing a protection that is already removed gives
-    "not found". `pd_list_protections` uses `Phish::Protection.search` and
+    "not found". `pd_search_protections` uses `Phish::Protection.search` and
     `McpTools::Cursor` on `[created_at, id]`.
 
 #### 47. `app/services/mcp_tools/{search_iok_indicators,update_iok_indicator}.rb` (Create)

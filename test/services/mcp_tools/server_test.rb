@@ -34,7 +34,7 @@ class McpTools::ServerTest < ActiveSupport::TestCase
   end
 
   test "tools/list gives the four check tools and pd_feedback" do
-    assert_equal %w[pd_check pd_check_bulk pd_feedback pd_get_verdict pd_whois], tools_list[:tools].map { |tool| tool[:name] }.sort
+    assert_equal %w[pd_check_value pd_check_values pd_feedback pd_get_verdict pd_get_whois], tools_list[:tools].map { |tool| tool[:name] }.sort
   end
 
   test "skills/list gives check-suspicious-message, and its SKILL.md reads as a resource" do
@@ -44,7 +44,7 @@ class McpTools::ServerTest < ActiveSupport::TestCase
     assert_equal [ uri ], list[:skills].map { |skill| skill[:uri] }
     assert_equal "private", list[:cacheScope]
     text = handle("resources/read", uri: uri)[:result][:contents].first[:text]
-    assert_includes text, "pd_check_bulk"
+    assert_includes text, "pd_check_values"
   end
 
   test "initialize declares the skills extension and prompts" do
@@ -73,12 +73,12 @@ class McpTools::ServerTest < ActiveSupport::TestCase
   test "the annotations follow the tool table" do
     annotations = tools_list[:tools].to_h { |tool| [ tool[:name], tool[:annotations] ] }
 
-    %w[pd_check pd_check_bulk].each do |name|
+    %w[pd_check_value pd_check_values].each do |name|
       assert_equal({ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
                    annotations[name].slice(:readOnlyHint, :destructiveHint, :idempotentHint, :openWorldHint), name)
     end
     assert_equal true, annotations["pd_get_verdict"][:readOnlyHint]
-    assert_equal({ readOnlyHint: true, openWorldHint: true }, annotations["pd_whois"].slice(:readOnlyHint, :openWorldHint))
+    assert_equal({ readOnlyHint: true, openWorldHint: true }, annotations["pd_get_whois"].slice(:readOnlyHint, :openWorldHint))
     assert_equal({ readOnlyHint: false, destructiveHint: false },
                  annotations["pd_feedback"].slice(:readOnlyHint, :destructiveHint))
   end
@@ -100,6 +100,17 @@ class McpTools::ServerTest < ActiveSupport::TestCase
     assert_equal "Does a staff thing. Needs the Report cases scope.", tool.description
   end
 
+  # service_verb_noun, so the names read the same way next to other servers.
+  # pd_feedback keeps the standard name of a feedback tool.
+  test "every tool name is pd_verb_noun and every tool has a title" do
+    McpTools.all.each do |tool|
+      next if tool.name_value == "pd_feedback"
+
+      assert_match(/\Apd_[a-z]+(_[a-z]+)+\z/, tool.name_value)
+      assert_predicate tool.title_value.to_s, :present?, tool.name_value
+    end
+  end
+
   test "serverInfo has the name, the icon and the description" do
     info = handle("initialize", protocolVersion: "2025-06-18", capabilities: {},
                                 clientInfo: { name: "test", version: "1" })[:result][:serverInfo]
@@ -110,7 +121,7 @@ class McpTools::ServerTest < ActiveSupport::TestCase
   end
 
   test "a tool call runs as the user" do
-    result = handle("tools/call", name: "pd_check", arguments: { value: "example.com", intent: "Test." })[:result]
+    result = handle("tools/call", name: "pd_check_value", arguments: { value: "example.com", intent: "Test." })[:result]
 
     assert_not result[:isError]
     assert_equal "domain", result.dig(:structuredContent, :kind)
@@ -124,11 +135,11 @@ class McpTools::ServerTest < ActiveSupport::TestCase
     hints = ->(name) { tools.fetch(name)[:annotations].slice(:readOnlyHint, :destructiveHint, :idempotentHint) }
 
     assert_equal({ readOnlyHint: true, destructiveHint: false, idempotentHint: true }, hints.call("pd_get_next_review"))
-    assert_equal({ readOnlyHint: false, destructiveHint: false, idempotentHint: false }, hints.call("pd_classify"))
+    assert_equal({ readOnlyHint: false, destructiveHint: false, idempotentHint: false }, hints.call("pd_classify_review"))
     # No tool and no page undoes a clean mark.
-    assert_equal({ readOnlyHint: false, destructiveHint: true, idempotentHint: false }, hints.call("pd_mark_clean"))
+    assert_equal({ readOnlyHint: false, destructiveHint: true, idempotentHint: false }, hints.call("pd_mark_review_clean"))
     assert_equal({ readOnlyHint: false, destructiveHint: false, idempotentHint: true }, hints.call("pd_skip_review"))
-    %w[pd_get_next_review pd_classify pd_mark_clean pd_skip_review].each do |name|
+    %w[pd_get_next_review pd_classify_review pd_mark_review_clean pd_skip_review].each do |name|
       assert tools.fetch(name)[:description].end_with?("Needs the Review queue scope."), name
     end
   end

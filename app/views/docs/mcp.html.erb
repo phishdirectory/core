@@ -67,21 +67,21 @@
         <% staff = "Trusted accounts" %>
         <% admin = "Admin accounts" %>
         <% [
-          ["pd_check", "Checks one link, domain, email address or phone number, and gives its verdict.", everyone],
-          ["pd_check_bulk", "Checks up to 100 values in one call.", everyone],
+          ["pd_check_value", "Checks one link, domain, email address or phone number, and gives its verdict.", everyone],
+          ["pd_check_values", "Checks up to 100 values in one call.", everyone],
           ["pd_get_verdict", "Explains a verdict: the sources, their confidence and the phishing kit rules that matched.", everyone],
-          ["pd_whois", "Gives the registration data of a domain, such as the date it was registered.", everyone],
+          ["pd_get_whois", "Gives the registration data of a domain, such as the date it was registered.", everyone],
           ["pd_feedback", "Sends a report about a tool problem, or asks for a tool that does not exist.", everyone],
           ["pd_get_next_review", "Gives the next domain or URL in your review queue, with its verdict and the scam categories.", staff],
-          ["pd_classify", "Adds your scam category to a review item. Asks you to confirm first.", staff],
-          ["pd_mark_clean", "Marks a suspicious review item as clean. Asks you to confirm first.", staff],
+          ["pd_classify_review", "Adds your scam category to a review item. Asks you to confirm first.", staff],
+          ["pd_mark_review_clean", "Marks a suspicious review item as clean. Asks you to confirm first.", staff],
           ["pd_skip_review", "Moves a review item to the end of your own queue.", staff],
           ["pd_search_cases", "Lists report cases, newest first. It can show only the cases that need manual review, the cases in one status, or the case of a domain, URL or case number.", admin],
           ["pd_get_case", "Gives one report case with its submissions and its last 10 emails.", admin],
           ["pd_escalate_case", "Escalates a report case and emails the phish.directory team. Asks you to confirm first.", admin],
           ["pd_resolve_case", "Resolves a report case. Asks you to confirm first.", admin],
           ["pd_retry_submission", "Sends a failed abuse report of a case again. Asks you to confirm first.", admin],
-          ["pd_list_protections", "Lists the protected domains and URLs, with the reason and the admin who added each one.", admin],
+          ["pd_search_protections", "Lists the protected domains and URLs, with the reason and the admin who added each one.", admin],
           ["pd_add_protection", "Protects a domain or URL, so that its checks give protected. Asks you to confirm first.", admin],
           ["pd_remove_protection", "Removes one protection. Later checks can flag the value again. Asks you to confirm first.", admin],
           ["pd_search_iok_indicators", "Lists the IOK indicators (phishing kit rules) with their severity, by slug.", admin],
@@ -120,7 +120,7 @@
   <section id="confirmation">
     <h2 class="text-xl font-medium mt-10 mb-3">Confirm a change</h2>
     <p class="text-secondary mb-4">
-      A tool that changes data, such as <code class="<%= code %>">pd_classify</code> or
+      A tool that changes data, such as <code class="<%= code %>">pd_classify_review</code> or
       <code class="<%= code %>">pd_escalate_case</code>, asks you to confirm before it changes
       anything. The AI client shows the question, for example "Classify as Impersonation Scams:
       example.com (dom_...)?", with a box to check. If you do not check the box, or you cancel,
@@ -143,7 +143,7 @@
         </thead>
         <tbody class="text-sm">
           <% [
-            ["pd_classify, pd_mark_clean", "The review page of the item"],
+            ["pd_classify_review, pd_mark_review_clean", "The review page of the item"],
             ["pd_escalate_case, pd_resolve_case, pd_retry_submission", "The admin page of the case"],
             ["pd_add_protection, pd_remove_protection", "The Protections page in the admin area"],
             ["pd_update_iok_indicator", "The admin page of the indicator"]
@@ -191,6 +191,20 @@
       <span>
         <code class="<%= code %>">triage-report-cases</code>, for admin accounts. The client finds the report cases that need attention, explains each one from its
         submissions and emails, and escalates, resolves or retries a case after you decide.
+      </span>
+    </li>
+    <li class="flex items-start gap-3">
+      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+      <span>
+        <code class="<%= code %>">manage-protections</code>, for admin accounts. The client shows why a safe site is flagged, then
+        protects it, or removes a protection, after you decide.
+      </span>
+    </li>
+    <li class="flex items-start gap-3">
+      <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
+      <span>
+        <code class="<%= code %>">tune-iok-indicators</code>, for admin accounts. The client finds the phishing kit rule behind a wrong
+        verdict, then turns it off or changes its severity after you decide.
       </span>
     </li>
   </ul>
@@ -260,7 +274,7 @@
   <h2 class="text-xl font-medium mt-10 mb-3">Limits</h2>
   <p class="text-secondary mb-8">
     Each token can make 60 requests in 10 seconds, 200 requests a minute and 1,000 requests an
-    hour. One tool call is one request, also a <code class="<%= code %>">pd_check_bulk</code> call
+    hour. One tool call is one request, also a <code class="<%= code %>">pd_check_values</code> call
     with 100 values. A client that goes over the limit gets HTTP
     <code class="<%= code %>">429</code>. See <%= link_to "Rate limits", docs_page_path(page: "rate-limits"), class: "link" %>.
   </p>

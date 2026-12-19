@@ -10,7 +10,7 @@ module McpTools
       description: "The item_id of a pd_get_next_review result (dom_... or url_...)."
     }.freeze
 
-    # The result of pd_classify, pd_mark_clean and pd_skip_review.
+    # The result of pd_classify_review, pd_mark_review_clean and pd_skip_review.
     CHANGE_RESULT = Schemas.object(
       item_id: Schemas::STRING,
       changed: Schemas::BOOLEAN,

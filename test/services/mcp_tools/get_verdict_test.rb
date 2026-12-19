@@ -107,14 +107,14 @@ class McpTools::GetVerdictTest < ActiveSupport::TestCase
     end
   end
 
-  test "a value with no record or no verdict is not found and points to pd_check" do
+  test "a value with no record or no verdict is not found and points to pd_check_value" do
     Phish::Domain.create!(domain: "unchecked.example.com")
 
     [ "never.example.com", "unchecked.example.com" ].each do |value|
       result = get_verdict(value: value)
 
       assert result.error?, value
-      assert_match(/pd_check/, mcp_text(result))
+      assert_match(/pd_check_value/, mcp_text(result))
     end
   end
 

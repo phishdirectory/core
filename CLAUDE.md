@@ -212,7 +212,7 @@ Layout (`app/services/mcp_tools/`):
 
 | Scope | Tools | Minimum level | Phase |
 | --- | --- | --- | --- |
-| `check` (always granted) | `pd_check`, `pd_check_bulk`, `pd_get_verdict`, `pd_whois`, `pd_feedback` | `user` | 1 |
+| `check` (always granted) | `pd_check_value`, `pd_check_values`, `pd_get_verdict`, `pd_get_whois`, `pd_feedback` | `user` | 1 |
 | `review` | review queue tools | `trusted` | 2 |
 | `cases` | report case tools | `admin` | 2 |
 | `protections` | protection tools | `admin` | 2 |

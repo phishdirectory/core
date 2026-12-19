@@ -218,7 +218,7 @@ class Rack::Attack
   ### MCP tokens ###
   #
   # A request to /mcp with a token gets the limits of the JSON API, per
-  # person. One request is one tool call, so a pd_check_bulk of 100 values
+  # person. One request is one tool call, so a pd_check_values of 100 values
   # counts once, as a bulk API request does. A request without a token is
   # limited by the MCP OAuth rules above. GET and DELETE count the same as
   # POST, so the rules for one method are the rules for all.
