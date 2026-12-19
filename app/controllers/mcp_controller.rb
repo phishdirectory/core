@@ -34,8 +34,9 @@ class McpController < ActionController::API
       serve_subscriptions_listen: false,
       max_request_bytes: MAX_REQUEST_BYTES,
       # The bearer token, not a cookie, signs the request in, so a page on
-      # another origin gains nothing from a rebound host name. Rails checks
-      # the Host header (config.hosts) before this runs.
+      # another origin gains nothing from a rebound host name. Production
+      # does not set config.hosts, so nothing checks the Host header; a
+      # browser page cannot read or send the token.
       dns_rebinding_protection: false
     )
 
