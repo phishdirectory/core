@@ -14,9 +14,14 @@ FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 # Rails app lives here
 WORKDIR /rails
 
-# Install base packages
+# Install base packages.
+# libvips: Active Storage variants (image_processing uses vips, not ImageMagick).
+# fontconfig, libxrender1, libxext6, libjpeg62-turbo and the fonts: the
+# wkhtmltopdf binary that wkhtmltopdf-binary ships for Debian 12 (it uses that
+# one on Debian 13 too) links them, and wicked_pdf needs it for case reports.
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libjemalloc2 libvips postgresql-client && \
+    apt-get install --no-install-recommends -y curl libjemalloc2 libvips postgresql-client \
+      fontconfig fonts-dejavu-core libjpeg62-turbo libxext6 libxrender1 && \
     ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
@@ -30,9 +35,10 @@ ENV RAILS_ENV="production" \
 # Throw-away build stage to reduce size of final image
 FROM base AS build
 
-# Install packages needed to build gems
+# Install packages needed to build gems. libffi-dev: fiddle (through
+# blind_index -> argon2-kdf) has a native extension that needs it.
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libpq-dev libyaml-dev pkg-config && \
+    apt-get install --no-install-recommends -y build-essential git libffi-dev libpq-dev libyaml-dev pkg-config && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Install application gems
@@ -50,8 +56,13 @@ COPY . .
 # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
 RUN bundle exec bootsnap precompile -j 1 app/ lib/
 
-
-
+# Precompile assets (Sprockets and the Tailwind build) without the master key.
+# The Lockbox and Blind Index initializers refuse to boot without a key, so the
+# build gives them throwaway all-zero keys. They exist only in this RUN step.
+RUN SECRET_KEY_BASE_DUMMY=1 \
+    LOCKBOX_MASTER_KEY=0000000000000000000000000000000000000000000000000000000000000000 \
+    BLIND_INDEX_MASTER_KEY=0000000000000000000000000000000000000000000000000000000000000000 \
+    ./bin/rails assets:precompile
 
 # Final stage for app image
 FROM base

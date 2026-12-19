@@ -1,0 +1,253 @@
+name: Publish image
+
+# Builds the production image after CI passes on main, pushes it to
+# ghcr.io/phishdirectory/core, and deploys it to arthur, the phish.directory VM.
+# Run it by hand from the Actions tab to publish and deploy the tip of main again.
+# On a pull request it only builds the image, without pushing, so a Dockerfile
+# that does not build fails before it reaches main.
+#
+# arthur is on the tailnet only. The deploy job joins it as an ephemeral
+# tag:ci-phish-directory node with Tailscale workload identity federation (no
+# Tailscale secret is stored here), then uses sshd on port 22 as
+# phish-directory-deploy. That key has a forced command on arthur: it accepts
+# `ping` or one image ref, and runs phish-directory-deploy, which starts the
+# idle web slot with the new image, waits for /up and stops the old slot
+# (jaspermayone/infra, nix/modules/services/phish-directory and docs/arthur.md).
+# tag:ci-phish-directory reaches arthur:22 and nothing else
+# (jaspermayone/infra tailscale/policy.hujson).
+#
+# The deploy job runs only when the repository variable DEPLOY_ENABLED is
+# "true", so images publish before arthur exists. It needs, in the
+# `production` environment (deployments from main only, docs/arthur.md):
+#   secrets.TS_OAUTH_CLIENT_ID          client id of the Tailscale federated identity
+#                                       (scope auth_keys, tag tag:ci-phish-directory,
+#                                       issuer GitHub, subject this repo's
+#                                       environment:production)
+#   secrets.TS_AUDIENCE                 audience of that federated identity
+#   secrets.PHISH_DIRECTORY_DEPLOY_KEY  private key of the phish-directory-deploy user
+#                                       (its public key is in jaspermayone/infra,
+#                                       nix/hosts/arthur/configuration.nix)
+#   vars.ARTHUR_HOST_KEY                arthur's SSH host key, one "ssh-ed25519 AAAA..." line
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One publish of main at a time, never cancelled once it runs. GitHub keeps
+# only the newest waiting run of a group, so only a run that can publish
+# joins publish-main: a hand run on main, or a green CI run of a push to main.
+# Any other workflow_run (a failed CI run, a CI run of another event) gets a
+# group of its own, so it cannot take the place of a waiting run.
+# A green run for an older commit can still take that place. The pick job
+# covers it: it publishes the tip of main when the tip's CI passed.
+# Pull requests get a group each and cancel their older builds.
+concurrency:
+  group: >-
+    ${{
+      github.event_name == 'pull_request' && format('publish-pr-{0}', github.event.pull_request.number) ||
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')) && 'publish-main' ||
+      format('publish-skip-{0}', github.run_id)
+    }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/phishdirectory/core
+  HOST: arthur.wildebeest-stargazer.ts.net
+  URL: https://phish.directory
+
+jobs:
+  # Builds the image of a pull request and throws it away.
+  build-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha
+
+  # Its own job, so a run for a commit that is no longer the tip of main shows
+  # as skipped, not as a green run that published nothing.
+  pick:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      go: ${{ steps.sha.outputs.go }}
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - name: Pick the commit
+        id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          # CI runs can finish out of order. Publish only the tip of main, so an
+          # older commit never replaces a newer one.
+          tip=$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)
+          if [ "$SHA" = "$tip" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # This run is for an older commit. It may have taken the place of
+          # the tip's waiting run (see concurrency above), so publish the tip
+          # here if the tip's CI passed. If the tip's CI has not finished, its
+          # own run publishes it later.
+          ci=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$tip&event=push&branch=main" \
+            --jq '[.workflow_runs[] | select(.status == "completed")] | sort_by(.run_number) | last | .conclusion // ""')
+          if [ "$ci" = "success" ]; then
+            echo "::notice::$SHA is no longer the tip of main. Publishing the tip $tip, whose CI passed."
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "sha=$tip" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$SHA is no longer the tip of main ($tip, CI: ${ci:-not finished}). Skipping."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+  image:
+    needs: pick
+    if: needs.pick.outputs.go == 'true'
+    # arthur is x86_64, so build on an x86_64 runner.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.pick.outputs.sha }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:main
+            ${{ env.IMAGE }}:${{ needs.pick.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: [pick, image]
+    if: needs.pick.outputs.go == 'true' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # The environment allows deployments from main only, and it is also the
+    # OIDC subject the Tailscale federated identity trusts.
+    environment:
+      name: production
+      url: https://phish.directory
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # The build took minutes. If main moved on meanwhile, the newer run
+      # deploys; this one must not put an older image over it.
+      - name: Check that this is still the tip of main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.pick.outputs.sha }}
+        run: |
+          tip=$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)
+          if [ "$SHA" != "$tip" ]; then
+            echo "::notice::main moved on to $tip during the build. Skipping the deploy of $SHA."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Join the tailnet
+        if: steps.tip.outputs.go == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci-phish-directory
+          version: latest
+
+      - name: Deploy ${{ needs.pick.outputs.sha }}
+        if: steps.tip.outputs.go == 'true'
+        env:
+          KEY: ${{ secrets.PHISH_DIRECTORY_DEPLOY_KEY }}
+          HOST_KEY: ${{ vars.ARTHUR_HOST_KEY }}
+          REF: ${{ env.IMAGE }}:${{ needs.pick.outputs.sha }}
+        # The new slot pulls the image and migrates before it answers /up. The
+        # deploy command gives it 5 minutes after the start. If an earlier
+        # deploy still runs on arthur (a job that timed out), the command first
+        # waits up to 16 minutes for it.
+        timeout-minutes: 40
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "$HOST $HOST_KEY" > ~/.ssh/known_hosts
+          # The key's forced command reads the command line: `ping`, or the
+          # image ref. The deploy runs in a systemd unit on arthur, so it
+          # finishes even if this connection drops.
+          ssh_arthur() {
+            ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 \
+              -o StrictHostKeyChecking=yes "phish-directory-deploy@$HOST" "$@"
+          }
+          # The tailnet takes a moment to tell arthur about this new node.
+          # Retry the login only, never the deploy itself.
+          for i in 1 2 3 4 5 6; do
+            ssh_arthur ping && break
+            [ "$i" = 6 ] && exit 1
+            sleep 10
+          done
+          ssh_arthur "$REF"
+
+      - name: Check the site
+        if: steps.tip.outputs.go == 'true'
+        run: |
+          # The deploy command returns only after the new slot answers /up.
+          # x-runtime shows that Rails answered, not an error page.
+          for _ in $(seq 1 18); do
+            headers=$(curl -sS -o /dev/null -D - --max-time 10 "$URL/up" || true)
+            status=$(printf '%s' "$headers" | head -n1 | awk '{print $2}')
+            if [ "$status" = "200" ] && printf '%s' "$headers" | grep -qi '^x-runtime:'; then
+              echo "Healthy: status 200 with x-runtime header."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$URL/up did not answer 200 within 3 minutes of the deploy"
+          exit 1

@@ -19,6 +19,8 @@ require "sprockets/railtie" # Required for admin UIs (mission_control, flipper-u
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+require_relative "client_ip"
+
 module PhishDirectory
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
@@ -28,6 +30,16 @@ module PhishDirectory
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks])
+
+    # The client address comes from config/client_ip.rb, not from
+    # ActionDispatch::RemoteIp, which trusts every hop it is told to and reads
+    # the client's own Client-IP header.
+    config.middleware.swap ActionDispatch::RemoteIp, ClientIp
+
+    # Never read the `Forwarded` header: Rack 3 reads it before
+    # X-Forwarded-*, for the address, the host and the scheme, and nothing in
+    # front of the app writes it, so only a client would.
+    Rack::Request.forwarded_priority = [ :x_forwarded ]
 
     # Configuration for the application, engines, and railties goes here.
     #
