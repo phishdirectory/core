@@ -111,6 +111,10 @@ class Phish::ObservableTest < ActiveSupport::TestCase
   test "keeps suspicious, clean and protected verdicts from being erased by unknown" do
     %w[suspicious clean protected].each do |classification|
       domain = Phish::Domain.create!(domain: "keep-#{SecureRandom.hex(4)}.com")
+      if classification == "protected"
+        Phish::Protection.create!(protectable_type: "Phish::Domain", protectable_value: domain.domain,
+                                  protected_by: create_test_user(access_level: :admin))
+      end
       domain.record_check!(result_for(classification, confidence: 0.7))
 
       domain.record_check!(result_for("unknown", confidence: 0.0))

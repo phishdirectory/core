@@ -97,14 +97,15 @@ class McpTools::SkillsTest < ActiveSupport::TestCase
     end
   end
 
-  # A protection stops reports at once, but the verdict changes only at the
-  # next check. An agent that promised more would tell the admin it failed.
-  test "manage-protections and pd_add_protection say that the verdict changes at the next check" do
+  # A protection queues a new check, and the verdict changes when it runs. A
+  # domain protection does not change URL verdicts. An agent that promised
+  # more would tell the admin that the protection failed.
+  test "manage-protections and pd_add_protection say when and where the verdict changes" do
     body = McpTools::Skills.body(McpTools::Skills.all.find { |entry| entry.name == "manage-protections" })
 
-    assert_includes body, "does not change at once"
+    assert_includes body, "queues a new check"
     assert_includes body, "each URL keeps its own verdict"
-    assert_includes McpTools::AddProtection.description_value, "next check"
+    assert_includes McpTools::AddProtection.description_value, "queues a new check"
     assert_includes McpTools::AddProtection.description_value, "a URL keeps its own verdict"
   end
 

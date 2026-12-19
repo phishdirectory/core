@@ -12,7 +12,7 @@ Help an admin keep safe sites out of phish.directory's phishing reports and verd
 ## What a protection does
 
 - From the moment it is added, no abuse report goes out about the protected value.
-- The stored verdict does not change at once. It changes to protected at the next check of the value. A call to `pd_check_value` starts a new check only when the stored verdict is 4 hours old, and then answers check_status running with the old verdict: call it again after retry_after_seconds to see protected.
+- Adding or removing a protection queues a new check of the value, if phish.directory has checked it before. The stored verdict changes when that check runs, usually within a minute: until then, `pd_check_value` gives the old verdict.
 - A domain protection stops the reports about every URL on that domain, but each URL keeps its own verdict. To change the verdict of one URL, protect that URL.
 - A URL protection covers only that URL.
 
@@ -24,12 +24,12 @@ Help an admin keep safe sites out of phish.directory's phishing reports and verd
    - A domain protection fits a site that is safe as a whole, such as a known company's own domain.
    - If one IOK rule caused the verdict and the rule is wrong for many sites, propose to fix the rule instead, with the tune-iok-indicators steps.
    - If the site is a free host or a shared platform (for example a site builder or a link shortener), protect the one URL, not the whole domain: other people can put phishing on the same domain.
-4. If the admin agrees, call `pd_add_protection` with the value and a short reason for other admins. Then tell the admin what changes now and what changes at the next check, as "What a protection does" says.
+4. If the admin agrees, call `pd_add_protection` with the value and a short reason for other admins. Then tell the admin what changes now and what changes when the queued check runs, as "What a protection does" says.
 
 ## Remove a protection
 
 1. Find it. Call `pd_search_protections` with the bare domain as q, and take the protection_id of the row whose value is exactly the value to unprotect.
-2. Tell the admin what changes: abuse reports about the value can go out again, and the next check can give phishing again.
+2. Tell the admin what changes: abuse reports about the value can go out again, and the queued check can give phishing again.
 3. If the admin agrees, call `pd_remove_protection` with that protection_id. It removes exactly that one protection.
 
 ## Confirmation

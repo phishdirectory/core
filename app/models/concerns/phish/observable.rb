@@ -178,7 +178,10 @@ module Phish::Observable
   # outage quietly downgrade a confirmed phishing record. The verdict we have
   # stays; only the attempt is logged.
   def record_check!(result)
-    if result[:verdict] == "unknown" && Verdict::KNOWN.include?(verdict&.classification)
+    # A protected verdict is not knowledge from a source: once the protection
+    # is gone, a check that learns nothing replaces it.
+    if result[:verdict] == "unknown" && Verdict::KNOWN.include?(verdict&.classification) &&
+       (verdict.classification != "protected" || protected?)
       Rails.logger.warn(
         "[#{self.class.name}] Keeping #{verdict.classification} verdict for #{id}: this check returned " \
         "unknown (#{result.dig(:details, :reason) || "no reason given"})"
