@@ -19,8 +19,7 @@
   <p class="text-secondary mb-8">
     The server URL is <code class="<%= code %>">https://phish.directory/mcp</code>. It uses
     Streamable HTTP and OAuth 2.0. The client finds the sign-in pages by itself: you do not need
-    an API key or a client ID. We turn the server on account by account. If the client says that
-    the MCP server is not on for your account, write to <%= SiteIdentity::SUPPORT_EMAIL %>.
+    an API key or a client ID. Every phish.directory account can use it.
   </p>
 
   <h2 class="text-xl font-medium mt-10 mb-3" id="connect-claude">Connect Claude</h2>
@@ -49,10 +48,9 @@
 
   <h2 class="text-xl font-medium mt-10 mb-3">Tools</h2>
   <p class="text-secondary mb-4">
-    Every account can use the check tools below. The other tools are staff tools: an account sees
-    them only when we turn on staff tools for it. The review tools are for trusted accounts
-    (trusted level or higher). The tools for report cases, protections and IOK indicators are for
-    admin accounts. Each tool also takes an optional <code class="<%= code %>">intent</code>: one or two
+    Every account can use the check tools below. The other tools are staff tools, and your account
+    level decides which of them you see. The review tools are for trusted accounts (trusted level
+    or higher). The tools for report cases, protections and IOK indicators are for admin accounts. Each tool also takes an optional <code class="<%= code %>">intent</code>: one or two
     sentences from the AI client on why it calls the tool.
   </p>
   <div class="overflow-x-auto mb-4">
@@ -66,8 +64,8 @@
       </thead>
       <tbody class="text-sm">
         <% everyone = "Every account" %>
-        <% staff = "Trusted accounts, staff tools on" %>
-        <% admin = "Admin accounts, staff tools on" %>
+        <% staff = "Trusted accounts" %>
+        <% admin = "Admin accounts" %>
         <% [
           ["pd_check", "Checks one link, domain, email address or phone number, and gives its verdict.", everyone],
           ["pd_check_bulk", "Checks up to 100 values in one call.", everyone],
@@ -107,8 +105,7 @@
   <p class="text-secondary mb-4">
     To use the review tools, a trusted account must also check <strong>Review queue</strong> on
     the consent page. To use the admin tools, an admin account checks <strong>Report cases</strong>,
-    <strong>Protections</strong> or <strong>IOK indicators</strong>. We turn on staff tools account
-    by account.
+    <strong>Protections</strong> or <strong>IOK indicators</strong>.
   </p>
   <p class="text-secondary mb-8">
     The list tools give 20 rows by default and 50 at most. A result with more rows has a
@@ -185,16 +182,14 @@
     <li class="flex items-start gap-3">
       <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
       <span>
-        <code class="<%= code %>">process-review-queue</code>, for trusted accounts with staff tools
-        on. The client reads the review queue one item at a time, proposes a scam category from the
+        <code class="<%= code %>">process-review-queue</code>, for trusted accounts. The client reads the review queue one item at a time, proposes a scam category from the
         evidence, and classifies, clears or skips the item after you decide.
       </span>
     </li>
     <li class="flex items-start gap-3">
       <span class="inline-block w-1.5 h-1.5 bg-ink mt-[7px] shrink-0" aria-hidden="true"></span>
       <span>
-        <code class="<%= code %>">triage-report-cases</code>, for admin accounts with staff tools on.
-        The client finds the report cases that need attention, explains each one from its
+        <code class="<%= code %>">triage-report-cases</code>, for admin accounts. The client finds the report cases that need attention, explains each one from its
         submissions and emails, and escalates, resolves or retries a case after you decide.
       </span>
     </li>

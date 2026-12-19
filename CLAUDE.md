@@ -221,10 +221,13 @@ Layout (`app/services/mcp_tools/`):
 A tool runs when the token holds its scope and the account level is at or above its minimum.
 `tools/list` depends on the level and the phase flag, not on the token's scopes.
 
-Flipper flags:
+Flipper flags (both on for everyone since the launch migration
+`20261219230000_enable_mcp_features`; they are kill switches, and the account level decides the
+tools):
 - `mcp_server`: gates `/mcp` for the person. Off gives `403`. The OAuth pages work without it.
 - `mcp_staff_tools`: gates phase 2: the staff tools, their scopes on the consent page and their
   skills.
+- A database made from `db/schema.rb` (test, CI) has both off. A test turns on the flag it needs.
 
 Each `/mcp` request with a known user writes one `ApiRequest` row with `mcp_tool` and
 `mcp_intent`. Rack::Attack limits `/mcp` per token (`mcp/burst`, `mcp/minute`, `mcp/hour`).

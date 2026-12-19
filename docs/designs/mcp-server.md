@@ -21,7 +21,8 @@ The server ships in two phases:
     phish.directory data, except the feedback report.
 *   **Phase 2, for staff.** A trusted reviewer's agent processes the review
     queue. An admin's agent triages report cases, manages protections and
-    corrects IOK indicators. A separate feature flag controls phase 2.
+    corrects IOK indicators. A separate feature flag controls phase 2. Both
+    phases launch on for everyone (see Rollout).
 
 What a connection can do depends on two things together: the OAuth scopes that
 the person approved, and the account level of the person. A scope never gives
@@ -232,7 +233,7 @@ The author can change a drafter's decision.
 *   **Then**: the report is stored. An admin sees it on `/admin/mcp_feedbacks`,
     grouped with identical reports, and marks it resolved after a fix.
 
-### Phase 2 (flag `mcp_staff_tools` on for the account)
+### Phase 2 (flag `mcp_staff_tools` on, which the launch does for everyone)
 
 #### CUJ 7: Process the review queue
 
@@ -737,9 +738,19 @@ Requests without a token. The OAuth paths are `/.well-known/*`,
     without it.
 *   Flipper flag `mcp_staff_tools` gates phase 2: the staff tools, their scopes
     on the consent page and their skills.
-*   Order: `mcp_server` for the owner account, then everyone. Later,
-    `mcp_staff_tools` for the owner, then admins and trusted reviewers.
-*   Rollback: turn a flag off. Tokens stay valid but cannot call the gated tools.
+*   Launch: the migration `db/migrate/20261219230000_enable_mcp_features.rb`
+    turns both flags on for everyone (`Flipper.enable`). It is safe on a
+    database without the flags and on one that has them already. A database
+    made from `db/schema.rb` (development setup, test, CI) does not run it,
+    so the flags stay off there, and tests turn them on where they need them.
+*   The flags stay in `/admin/flipper` as kill switches. They do not decide who
+    sees a tool: the account level and the token's scopes do (user 5 tools,
+    trusted 9, admin 19).
+*   Rollback: turn a flag off in `/admin/flipper`. Tokens stay valid but cannot
+    call the gated tools. The migration's `down` turns both flags off for
+    everyone. Turning a flag on for everyone removes the gates of single
+    accounts, so after a rollback the owner turns the flag on again for the
+    accounts that need it.
     A revert removes the code. The new tables and columns hold no data that
     other features read.
 

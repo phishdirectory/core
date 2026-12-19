@@ -77,7 +77,12 @@ class DocsPagesTest < ActionDispatch::IntegrationTest
     assert_includes classify_row.text, "Trusted"
     %w[pd_search_cases pd_add_protection pd_update_iok_indicator].each do |name|
       row = css_select("#mcp-tools tr").find { |tr| tr.text.include?(name) }
-      assert_includes row.text, "Admin accounts, staff tools on", name
+      assert_includes row.text, "Admin accounts", name
+    end
+    # The launch turns the server and the staff tools on for everyone: the
+    # page names account levels only, never a flag.
+    [ "staff tools on", "turn on staff tools", "We turn on staff tools", "account by account" ].each do |text|
+      assert_not_includes response.body, text
     end
     assert_not_includes response.body, "not available yet"
 
