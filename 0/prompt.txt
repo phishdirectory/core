@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b6gs9m1oo</task-id>
+<tool-use-id>toolu_01RRhqG74Cq1S5UDfwftNtoA</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/4cf86b0c-d20b-4d3d-8f55-01d3ea901ecf/tasks/b6gs9m1oo.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for CI and the image of the new tip of main" completed (exit code 0)</summary>
+</task-notification>
