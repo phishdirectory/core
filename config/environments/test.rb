@@ -3,8 +3,6 @@
 # your test database is "scratch space" for the test suite and is wiped
 # and recreated between test runs. Don't rely on the data there!
 
-require_relative "../trusted_proxies"
-
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
 
@@ -33,10 +31,6 @@ Rails.application.configure do
 
   # Disable request forgery protection in test environment.
   config.action_controller.allow_forgery_protection = false
-
-  # The same proxies as production, so test/integration/client_ip_test.rb
-  # checks the chain that production sees.
-  config.action_dispatch.trusted_proxies = TrustedProxies::ALL
 
   # Store uploaded files on the local file system in a temporary directory.
   config.active_storage.service = :test

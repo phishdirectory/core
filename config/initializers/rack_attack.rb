@@ -5,9 +5,8 @@ class Rack::Attack
   #
   # Rack's req.ip trusts only loopback and the private ranges, so behind
   # Cloudflare it is a Cloudflare edge, and every client behind one edge would
-  # share one bucket. ActionDispatch::RemoteIp runs before this middleware and
-  # trusts the whole proxy chain (config/trusted_proxies.rb), so key every
-  # rule on its answer.
+  # share one bucket. ClientIp (config/client_ip.rb) runs before this
+  # middleware and finds the client, so key every rule on its answer.
   class Request
     def remote_ip
       @remote_ip ||= (env["action_dispatch.remote_ip"] || ip).to_s
@@ -176,9 +175,10 @@ class Rack::Attack
     req.path == "/up"
   end
 
-  # Always allow requests from localhost in development
+  # Always allow requests from localhost in development. Only there: in
+  # production every request reaches Puma from loopback.
   safelist("allow from localhost") do |req|
-    "127.0.0.1" == req.remote_ip || "::1" == req.remote_ip
+    Rails.env.development? && (req.remote_ip == "127.0.0.1" || req.remote_ip == "::1")
   end
 
   ### Custom Response ###
