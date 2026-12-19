@@ -1,0 +1,4 @@
+Not done:
+- Retries are piling up again. 3,687 retries are scheduled again, as checks keep hitting vendor rate limits. They run at low priority and no longer slow the site, but the pile grows while the backlog drains.
+
+how do we fix this? we could temp run some workers here
