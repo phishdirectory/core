@@ -1,0 +1,1 @@
+(Re-invocation of /adversarial-review — the skill instructions were previously loaded; the arguments or dynamic output below are new.)
