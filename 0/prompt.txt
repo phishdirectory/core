@@ -1,0 +1,77 @@
+Base directory for this skill: /Users/jsp/.claude/skills/full-send
+
+# Full send
+
+The user said "full send" because they are not watching this thread. You own one item, from its current state to the end. Nobody reads your updates until you stop, and nobody prompts you again if you stop early.
+
+- **Full send** ends with the PR merged on the default branch.
+- **Full stop** (the `full-stop` skill) ends with the PR open, checked and ready. You never merge it, never enable auto-merge, and never push to the default branch.
+
+## 0. Read the repo's own rules first
+
+Read the repo's `AGENTS.md` or `CLAUDE.md`. If it points to full-send rules for that repo (for example `docs/agents/full-send.md`), read that file now. Its gate, review, branch and merge rules win over the steps below. The grant and the attribution rule below still apply.
+
+## The grant
+
+An explicit "full send" or "full stop" gives you permission to:
+
+- Make a branch (or a worktree), commit, and push that branch. Use `--force-with-lease` on it only, against the head you saw last.
+- Run the test methods the proof needs, without asking first: run the app or a dev server, drive a browser or a simulator, take screenshots, run slow or ignored tests. This replaces a project rule that says to ask first. It does not replace a rule about how to test.
+- Full send only: merge your own PR, with the method the repo uses, when the merge gate passes.
+
+It does not give you permission for:
+
+- Anything destructive, production changes, `sudo`, a release, another branch, or closing an issue or another PR.
+- A product decision the repo's records do not settle.
+- A way around a denied permission, a hook or a refused classifier check. A denial is an answer.
+
+## Steps
+
+1. **Check that it is not already done.** Read the issue with its comments, search merged PRs and the code. If it is done, stop and report with the evidence.
+2. **Find or make the branch.** If the item already has a branch or an open PR, continue on it, and rebase it onto the latest default branch (`--force-with-lease`). Otherwise make the branch from the latest default branch (`gh repo view --json defaultBranchRef -q .defaultBranchRef.name`), with the repo's branch naming.
+   - **When the item is too big for one PR**, split it into vertical slices first. Each slice is a complete, narrow path through every layer (schema, API, UI, tests) that you can prove alone, and that fits one fresh context. Do any prefactor slice first. Write down the slices that block each slice.
+   - Open the slices as a stack with the `gh-stack` skill, in the order of what blocks what. Never stack by hand.
+   - Slices that do not block each other can run at the same time: give each one a fresh subagent in its own worktree, and brief it with pointers to the issue and the slice, not a copy. Merge each finished slice into the stack before you start the slices it unblocks.
+   - Each slice goes through steps 3 to 6. The merge gate applies to the whole stack, and `gh stack merge` merges it.
+3. **Make the change.** Fix the case that happened, not every case that could. Prefer the change that deletes or narrows code.
+4. **Prove it.** Proof is evidence you saw in this session. Reproduce the failure, then watch the same reproduction pass. A test you add must fail without the fix. For UI and runtime behaviour, run the app and look. Green mocked tests do not prove what a user sees. Proof must cover every change in the diff.
+5. **Review it.** Run the `adversarial-review` skill on the branch (in `~/.claude/skills`; where it is missing, review the diff yourself against the goal and the repo rules). Verify each finding at the source. Fix real findings with the smallest change. Decline the rest in one line with a reason. The skill picks the council size. Run at most two review rounds, also when you review the diff yourself, and do not ask for a third. Check each fix made after the last round against its finding yourself, and list it in the report. A confirmed high finding stays open until its fix passes that check. If the diff grew, cut it first.
+6. **Run the checks the repo's CI runs**: formatter, linter, type checker, tests. Read the results, not only the exit code.
+7. **Open the PR** with the `file-pr` skill, ready for review, never a draft. Add one line `Proof: <how you proved it>`, and a `## Decisions made` section for each choice you made, with how to reverse it. No attribution of any kind: no model footer, no Co-Authored-By, no session link. The same applies to every commit message on the branch: before the merge, read the trailers of your own commits with `git log --author="$(git config user.email)" --format='%h %(trailers)%n%b' <base>..HEAD`, and reword each commit that has an agent attribution: a Co-Authored-By for a model, bot or agent (Claude, Anthropic, Codex, Cursor, Gemini, Devin, a `[bot]` account), a `Session:` or `Claude-Session:` trailer, a "Generated with" or "Made with" footer, or an agent session link. Never reword another person's commit, and keep human co-authors and `Entire-Checkpoint:` trailers. Post any PR comment or reply with the `leaving-pr-comments` skill, which adds no attribution.
+8. **Wait without polling.** Run long commands in the background or with the Monitor tool, so their end wakes you. If the repo has review bots, use `babysit-pr` to wait for them and fix real findings. Never end the turn while a check you need is still running.
+9. **Check the merge gate** (below) on the latest head. Full stop: stop here and hand off. Full send: merge.
+10. **After the merge**, update the local default branch (`git pull --ff-only`) and remove a worktree you made.
+11. **Report** (below).
+
+## Merge gate
+
+All of these must be true on the latest head commit:
+
+- Your proof covers every change in the diff.
+- Required checks are green, read with `gh pr checks <N>`.
+- No confirmed high finding from the review, council or your own, is open.
+- Review bots have finished, and each finding is fixed or declined with a written reason.
+- No human review still requests changes.
+- The base is the default branch, the branch is up to date with it, and GitHub reports the PR as mergeable. For a stack, this applies to the bottom PR, and every other PR in it passes the rest of the gate. Bring the stack up to date with `gh stack sync`.
+
+Merge with the method the repo uses: check its allowed merge methods and recent merged PRs. Never use `--admin` or another bypass. If the merge is denied, do not try another route: the PR is ready, so report it as full stop does.
+
+## When you are blocked
+
+Stop only when you cannot continue alone: you cannot prove the change, the merge gate cannot pass and you cannot fix it, the next step is outside the grant, or the goal is unclear in a way that changes the result. Decide everything else yourself with the default you would recommend, and list it in the report.
+
+To ask, use the harness's question tool (`AskUserQuestion` in Claude Code), so the thread shows that it waits. Put all the context in the question: the PR link, what blocks you, and the options with your recommendation first. Push the work first. If the repo's rules say not to open a dialog, or no question tool exists, leave the PR open and unmerged, and start your final message with the question.
+
+## Report
+
+Open with the result: merged (full send), ready (full stop), or blocked, and why. Then:
+
+- The PR link, the merge SHA or the final head SHA, and whether the PR is still open.
+- The proof, and each check you ran, with its result.
+- Each check that failed, was skipped or could not run, and whether your change caused it.
+- Each decision you made for the user, so they can reverse it.
+- The council size (or self-review) and the rounds run, each fix made after the last round, review findings you declined, and follow-up issues you filed.
+- Friction: each workaround, retry or blocked step, and the one change to the repo or the tools (a script, a lint rule, a test fixture, a fixed convention) that would prevent it next time. Offer the change. Do not make it in this PR.
+
+
+ARGUMENTS: https://github.com/phishdirectory/core/issues/26
