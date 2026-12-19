@@ -125,8 +125,21 @@ module Phish::Observable
   end
 
   # Runs every vendor for this kind and records the outcome.
+  # A protected record asks no vendor. The protection can be of the record's
+  # own value or of the value the vendors are asked about, as for a
+  # shortened URL and its destination.
   def check!(aggregator: Phish::AggregatorService.new)
-    apply_check!(aggregator.check(self.class, checked_value))
+    protection = current_protection
+    result = if protection
+      aggregator.protected_outcome(self.class, observed_value, protection)
+    else
+      aggregator.check(self.class, checked_value)
+    end
+    apply_check!(result, aggregator: aggregator)
+  end
+
+  def current_protection
+    protection || (self.class.protection_for(checked_value) if checked_value != observed_value)
   end
 
   # Checks now when the verdict is stale. Returns false when that check
@@ -153,7 +166,7 @@ module Phish::Observable
     return if verdict&.trusted_source
 
     late_scan = !answer.nil?
-    if protected?
+    if current_protection
       return if late_scan
 
       return rescore!(service_name, nil, late_scan: false, aggregator: aggregator)
@@ -178,7 +191,10 @@ module Phish::Observable
   # outage quietly downgrade a confirmed phishing record. The verdict we have
   # stays; only the attempt is logged.
   def record_check!(result)
-    if result[:verdict] == "unknown" && Verdict::KNOWN.include?(verdict&.classification)
+    # A protected verdict is not knowledge from a source: once the protection
+    # is gone, a check that learns nothing replaces it.
+    if result[:verdict] == "unknown" && Verdict::KNOWN.include?(verdict&.classification) &&
+       (verdict.classification != "protected" || current_protection.present?)
       Rails.logger.warn(
         "[#{self.class.name}] Keeping #{verdict.classification} verdict for #{id}: this check returned " \
         "unknown (#{result.dig(:details, :reason) || "no reason given"})"
@@ -233,7 +249,18 @@ module Phish::Observable
   # Extra fields a kind adds to its API representation.
   def api_attributes = {}
 
-  def apply_check!(result)
+  # A protection can change while the vendors answer. The protection as it is
+  # now decides: a protected record gets the protected outcome, and a
+  # protected outcome for a record that is no longer protected writes
+  # nothing, because the check that the removal queued writes the verdict.
+  def apply_check!(result, aggregator: Phish::AggregatorService.new)
+    protection = current_protection
+    if protection && result[:verdict] != "protected"
+      result = aggregator.protected_outcome(self.class, observed_value, protection)
+    elsif protection.nil? && result[:verdict] == "protected"
+      return result
+    end
+
     record_check!(result)
     after_check(result)
     result
@@ -271,8 +298,15 @@ module Phish::Observable
     return if answer && already_recorded?(previous_results, answer)
 
     before = verdict&.classification
-    outcome = aggregator.recheck(self.class, checked_value, service_name, previous_results: previous_results, answer: answer)
+    # The protection as it is now decides, as in apply_check!.
+    protection = current_protection
+    outcome = if protection
+      aggregator.protected_outcome(self.class, observed_value, protection)
+    else
+      aggregator.recheck(self.class, checked_value, service_name, previous_results: previous_results, answer: answer)
+    end
     return unless outcome
+    return if protection.nil? && outcome[:verdict] == "protected"
     return if late_scan && SEVERITY.fetch(outcome[:verdict], 0) < SEVERITY.fetch(before, 0)
 
     record_check!(outcome)

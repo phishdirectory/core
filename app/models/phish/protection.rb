@@ -22,6 +22,10 @@ class Phish::Protection < ApplicationRecord
   # protects the domain example.com.
   before_validation :normalize_protectable_value
 
+  # A protection decides the verdict, so a change checks the record again now,
+  # not at its next check up to 4 hours later.
+  after_commit :check_protected_records, if: :changes_the_verdict?
+
   scope :for_domains, -> { where(protectable_type: "Phish::Domain") }
   scope :for_urls, -> { where(protectable_type: "Phish::Url") }
   scope :recent, -> { order(created_at: :desc) }
@@ -36,6 +40,25 @@ class Phish::Protection < ApplicationRecord
   end
 
   private
+
+  def changes_the_verdict?
+    previously_new_record? || saved_change_to_discarded_at? || saved_change_to_protectable_value? ||
+      saved_change_to_protectable_type?
+  end
+
+  # Queues a check of the records this protection covers now and, after an
+  # edit, the ones it covered before. A queue that is down does not undo the
+  # protection: the records change at their next check instead.
+  def check_protected_records
+    targets = [ [ protectable_type, protectable_value ] ]
+    if !previously_new_record? && (saved_change_to_protectable_value? || saved_change_to_protectable_type?)
+      targets << [ protectable_type_previously_was, protectable_value_previously_was ]
+    end
+
+    ProtectionRefreshJob.perform_later(targets.uniq)
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { protection: public_id })
+  end
 
   def protected_model
     protectable_type.constantize if PROTECTABLE_TYPES.include?(protectable_type)

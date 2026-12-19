@@ -73,6 +73,7 @@ Domains, URLs, emails and phone numbers are all "kinds", and every kind works th
 - Each model declares `observes :attribute, check_with: :vendor_method`, its `normalizes` rule and `valid_value?`.
 - `Model.normalize(value)` and `Model.valid_value?(value)` are the only normalization and validation. Controllers, jobs, feeds and the dashboard all use them.
 - `record.record_trusted_verdict!` is how a trusted source sets a verdict.
+- Adding, removing or editing a `Phish::Protection` queues a `ProtectionRefreshJob`, which queues a `PhishCheckJob` for each record it covers (for a URL also the shortened URLs that lead to it), so the verdict changes at once. `check!` and `recheck!` ask no vendor for a protected record, and both follow the protection as it is when the answer is written. A `protected` verdict survives an `unknown` check only while the protection exists.
 
 **Service Layer** (`app/services/phish/`):
 - `BaseService`: Faraday client (`connection`), one error set (`ServiceError`, `RateLimitError`, `NotFoundError`, `AuthenticationError`), rate limits, credentials (`api_key!`) and `import_domain` for feeds

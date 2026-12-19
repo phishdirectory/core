@@ -87,6 +87,22 @@ module Phish
       finish(@scoring.score(results, **context))
     end
 
+    # The outcome of a protected value, with no vendor asked.
+    def protected_outcome(model, value, protection)
+      log("#{model.kind} #{value} is protected, skipping checks")
+      finish(
+        verdict: "protected",
+        confidence: 1.0,
+        details: {
+          model.kind.to_sym => value,
+          services_checked: 0,
+          reason: protection.reason || "#{model.kind.humanize} is on protected list",
+          protected_by: protection.protected_by&.public_id,
+          protected_at: protection.created_at.iso8601
+        }
+      )
+    end
+
     private
 
     def services_for(model)
@@ -155,21 +171,6 @@ module Phish
     rescue StandardError => e
       @logger.error("[aggregator] #{service.service_name} failed: #{e.class}: #{e.message}")
       { failed: { service: service.service_name, error: e.class.name, message: e.message } }
-    end
-
-    def protected_outcome(model, value, protection)
-      log("#{model.kind} #{value} is protected, skipping checks")
-      finish(
-        verdict: "protected",
-        confidence: 1.0,
-        details: {
-          model.kind.to_sym => value,
-          services_checked: 0,
-          reason: protection.reason || "#{model.kind.humanize} is on protected list",
-          protected_by: protection.protected_by&.public_id,
-          protected_at: protection.created_at.iso8601
-        }
-      )
     end
 
     def finish(outcome)
