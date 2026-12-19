@@ -1,0 +1,1 @@
+<artifact-deleted url="https://claude.ai/code/artifact/f33ba6d7-d527-4d0b-af33-7e937d4e1a27"/> The user deleted this Artifact from /artifacts: its link no longer works for anyone, it cannot be restored, and it cannot be published to again — publishing the same file creates a new Artifact at a new URL. Do not use this url again.
