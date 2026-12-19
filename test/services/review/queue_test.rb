@@ -70,4 +70,13 @@ class Review::QueueTest < ActiveSupport::TestCase
       assert_raises(ActiveRecord::RecordNotFound, "#{id.inspect} was found") { Review::Queue.find_item(id) }
     end
   end
+
+  test "items clamps a limit that is not a sensible number" do
+    pending(Phish::Domain, "clamp-#{SecureRandom.hex(3)}.com")
+
+    assert_equal 1, @queue.items(limit: -1).size
+    assert_equal 1, @queue.items(limit: nil).size
+    assert_equal 1, @queue.items(limit: 0).size
+    assert_equal 1, @queue.items(limit: 10_000_000).size
+  end
 end

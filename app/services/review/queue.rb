@@ -7,6 +7,9 @@ module Review
     # Scam categories exist for web content only.
     CLASSIFIABLE_KINDS = %w[domain url].freeze
 
+    # The most items one call gives.
+    MAX_ITEMS = 50
+
     # Finds a domain or a URL by its public ID. Any other prefix is not found,
     # so a review tool cannot reach an email or a phone number.
     #
@@ -30,8 +33,11 @@ module Review
     end
 
     # Items for this person, oldest first. Each kind gives at most half of
-    # the limit (rounded up), and the merged list is cut to the limit.
+    # the limit (rounded up), and the merged list is cut to the limit. A limit
+    # below 1 or above MAX_ITEMS is moved to the nearest of the two, and nil
+    # counts as 1.
     def items(limit:)
+      limit = limit.to_i.clamp(1, MAX_ITEMS)
       per_kind = (limit / CLASSIFIABLE_KINDS.size.to_f).ceil
       self.class.models.flat_map { |model| model.classification_queue_for(@user, limit: per_kind).to_a }
                 .sort_by(&:created_at).first(limit)
