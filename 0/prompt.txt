@@ -1,0 +1,3 @@
+- Moving people: I did not post anything in Slack about the move. Nothing in the core app needs to change.
+
+lets post a discord link to the server in slack and cleanup slack
