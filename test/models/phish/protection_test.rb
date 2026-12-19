@@ -26,4 +26,13 @@ class Phish::ProtectionTest < ActiveSupport::TestCase
     assert_equal %w[create update], protection.versions.map(&:event)
     assert_equal %w[pd_admin pd_admin], protection.versions.map(&:whodunnit)
   end
+
+  test "discard! makes a version with the author" do
+    protection = protect("discarded-#{SecureRandom.hex(3)}.com")
+    PaperTrail.request(whodunnit: "pd_admin") { protection.discard! }
+
+    assert protection.reload.discarded?
+    assert_equal %w[create update], protection.versions.map(&:event)
+    assert_equal "pd_admin", protection.versions.last.whodunnit
+  end
 end

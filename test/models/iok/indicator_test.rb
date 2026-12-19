@@ -124,6 +124,13 @@ class Iok::IndicatorTest < ActiveSupport::TestCase
     assert_empty Iok::Indicator.search("100%")
   end
 
+  test "search treats a percent sign as text, not as a wildcard" do
+    build_indicator(slug: "wild-kit", title: "Kit 1005").save!
+    build_indicator(slug: "exact-kit", title: "Kit 100% real").save!
+
+    assert_equal [ "exact-kit" ], Iok::Indicator.search("100%").pluck(:slug)
+  end
+
   test "with_effective_severity prefers the override" do
     build_indicator(slug: "plain-kit", severity: "malicious").save!
     build_indicator(slug: "corrected-kit", severity: "malicious", severity_override: "informational").save!
