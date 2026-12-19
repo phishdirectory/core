@@ -93,7 +93,9 @@ module NavigationHelper
       ] },
       { title: "Management", key: "management", items: [
         nav_item("Users", admin_users_path, :users, "users accounts", controller: "admin/users"),
-        nav_item("Services", admin_services_path, :services, "services api clients", controller: "admin/services")
+        nav_item("Services", admin_services_path, :services, "services api clients", controller: "admin/services"),
+        nav_item("SAML providers", admin_saml_service_providers_path, :key, "saml sso identity service providers",
+                 controller: "admin/saml/service_providers")
       ] },
       { title: "Phishing data", key: "phishing", collapsed: true, items: [
         nav_item("Domains", admin_domains_path, :domains, "domains phishing", controller: "admin/phish_domains"),
@@ -112,7 +114,9 @@ module NavigationHelper
         nav_item("API requests", admin_api_requests_path, :api_requests, "api requests logs debug",
                  controller: "admin/api_requests"),
         nav_item("Webhook deliveries", admin_webhook_deliveries_path, :webhooks, "webhooks deliveries retry",
-                 controller: "admin/webhook_deliveries")
+                 controller: "admin/webhook_deliveries"),
+        nav_item("SAML sign-ins", admin_saml_authentications_path, :sessions, "saml sso authentications sign-ins logins",
+                 controller: "admin/saml/authentications")
       ] },
       { title: "Reporting", key: "reporting", items: [
         nav_item("Abuse contacts", admin_report_abuse_contacts_path, :abuse_contacts,
