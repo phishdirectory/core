@@ -69,10 +69,17 @@ class ApplicationJob < ActiveJob::Base
   # runs that much later. Keep window longer than wait, or a second call can
   # queue the job again before the first one ran.
   def self.enqueue_once(*args, key:, window: 10.minutes, wait: nil, **job_kwargs)
-    cache_key = "enqueue_once:#{name}:#{key}"
-    return false unless Rails.cache.write(cache_key, true, expires_in: window, unless_exist: true)
+    return false unless Rails.cache.write(enqueue_once_key(key), true, expires_in: window, unless_exist: true)
 
     (wait ? set(wait: wait) : self).perform_later(*args, **job_kwargs)
     true
   end
+
+  # Lets the next enqueue_once for key queue the job again, before the window
+  # ends. A job calls it when it starts, so a later call is not lost.
+  def self.release_once(key)
+    Rails.cache.delete(enqueue_once_key(key))
+  end
+
+  def self.enqueue_once_key(key) = "enqueue_once:#{name}:#{key}"
 end

@@ -241,6 +241,37 @@ class Phish::ObservableTest < ActiveSupport::TestCase
     end
   end
 
+  # Retries run at low priority and can wait in a backlog long after their
+  # scheduled time. The marker must outlast that, or duplicates build up again.
+  test "a retry still waiting in a backlog is not queued again" do
+    result = result_for("clean")
+    result[:details][:rate_limited_services] = [ { service: "walshy", retry_after: 60 } ]
+
+    with_real_cache do
+      assert_enqueued_jobs(1, only: PhishServiceRetryJob) do
+        @domain.check!(aggregator: FakeAggregator.new(result))
+        travel 3.hours
+        @domain.check!(aggregator: FakeAggregator.new(result))
+      end
+    end
+  end
+
+  test "once the retry has started, a new rate limit queues a new retry" do
+    result = result_for("clean")
+    result[:details][:rate_limited_services] = [ { service: "walshy", retry_after: 60 } ]
+
+    with_real_cache do
+      @domain.check!(aggregator: FakeAggregator.new(result))
+      Phish::ServiceFactory.stub(:build, SilentService.new) do
+        perform_enqueued_jobs(only: PhishServiceRetryJob)
+      end
+
+      assert_enqueued_jobs(1, only: PhishServiceRetryJob) do
+        @domain.check!(aggregator: FakeAggregator.new(result))
+      end
+    end
+  end
+
   test "each rate limited vendor of a record gets its own retry" do
     result = result_for("clean")
     result[:details][:rate_limited_services] = [
@@ -385,6 +416,13 @@ class Phish::ObservableTest < ActiveSupport::TestCase
   end
 
   private
+
+  # A vendor that still has nothing to say when the retry asks it.
+  class SilentService
+    def service_name = "walshy"
+
+    def check_domain(_value) = nil
+  end
 
   # The test environment uses a null store, which cannot hold the
   # de-duplication marker of enqueue_once.

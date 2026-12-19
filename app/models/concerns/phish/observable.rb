@@ -295,7 +295,7 @@ module Phish::Observable
   end
 
   # One retry per record and vendor, and only for a vendor that can answer
-  # within MAX_RETRY_WAIT. A vendor whose daily quota ran out says "retry after
+  # within PhishServiceRetryJob::MAX_WAIT. A vendor whose daily quota ran out says "retry after
   # a day": the next check of the stale verdict asks it again anyway, and a day
   # of queued retries would all run when the quota comes back and spend it at
   # once. On 2026-12-19 each check queued about 12 retries this way.
@@ -304,9 +304,13 @@ module Phish::Observable
       wait = HttpClient.retry_wait(info[:retry_after])
       next if wait > PhishServiceRetryJob::MAX_WAIT
 
+      # The retries run at low priority and can wait in a backlog for hours,
+      # so the marker lasts until the verdict is stale again, and the job
+      # removes it when it starts.
       PhishServiceRetryJob.enqueue_once(
         record_type: self.class.kind, record_id: id, service_name: info[:service],
-        key: "#{self.class.kind}:#{id}:#{info[:service]}", window: wait + 5.minutes, wait: wait
+        key: PhishServiceRetryJob.once_key(self.class.kind, id, info[:service]),
+        window: wait + RECHECK_AFTER, wait: wait
       )
     end
   end
