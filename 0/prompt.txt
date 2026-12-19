@@ -1,0 +1,11 @@
+<task-notification>
+<task-id>ab39830deefd928c8</task-id>
+<tool-use-id>toolu_01QyzQ9AtDez8tvmgigL1du6</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/ed89d5b4-6a4c-49f1-8d17-aab4cb874092/tasks/ab39830deefd928c8.output</output-file>
+<status>completed</status>
+<summary>Agent "Build Discord phishing feed job" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>This agent's report was delivered to you as a message from "ab39830deefd928c8" (its SubagentHandback call). Read it there; it is not repeated here.
+</result>
+<usage><subagent_tokens>150722</subagent_tokens><tool_uses>36</tool_uses><duration_ms>476722</duration_ms></usage>
+</task-notification>
