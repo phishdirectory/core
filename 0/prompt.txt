@@ -1,0 +1,144 @@
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summary:
+1. Primary Request and Intent:
+   - The first request was: "can we design an mcp server for this app?" The app is phish.directory core, a Rails 8.1 app at /Users/jsp/dev/projects/phishdirectory/core. The user made these choices for the design:
+     - Audience: "All, by scope".
+     - The server is built inside the Rails app.
+     - The user approved every section of the design doc.
+     - The user asked for the EGM review.
+     - D1: phase the staff tools.
+     - D2: in-house `pd_feedback` that stores rows in an `mcp_feedbacks` table, plus `intent` on every tool, with no dependency on WIT Calendar ("i want something thatll be live now regardless of wical").
+     - D3: refuse a write when the client cannot confirm.
+   - In this context, I applied the Stage 9 re-audit fixes as revision 3 and concluded the EGM review. I then asked: "Do you want me to write the PR 1 build plan now, or fix the `/oauth/authorize` bug first as its own change?"
+   - The user's latest message was "write and fix". It asks for two things: write the PR 1 build plan, and fix the pre-existing `/oauth/authorize` NameError bug. Both are now done and committed locally. Nothing is pushed and no PR is open.
+
+2. Key Technical Concepts:
+   - MCP server in the Rails app with the `mcp` gem ~> 1.11. Stateless Streamable HTTP.
+   - Doorkeeper 5.9.10 as the OAuth server:
+     - PKCE S256. `force_pkce` applies only to non-confidential clients (verified in the gem source, authorization_code_request.rb:70).
+     - RFC 9728/8414 discovery, RFC 7591 dynamic registration, client ID metadata documents, RFC 8707 `resource`.
+   - Five MCP scopes: `check` (user, always granted), `review` (trusted), `cases`, `protections`, `iok` (admin).
+     - Phase 2 scopes are gated by the Flipper flag `mcp_staff_tools`. `/mcp` is gated by `mcp_server`.
+     - MCP rules apply only to `dynamic` applications.
+   - AccessLevel: `user.at_least?(level)` and `effective_level` in app/models/user.rb.
+   - Rack::Attack:
+     - `THROTTLED_POST_PATHS` is at line 40, `api_key_bucket` uses SecretDigest, and `req/ip` is 300 per 5 min.
+     - The platform range is 160.79.104.0/21.
+   - Minitest in this repo. WIT Calendar uses RSpec.
+   - Writing rules: Simplified Technical English (STE), no em dashes, Conventional Commits, no attribution trailers.
+
+3. Files and Code Sections:
+   - **Design doc** (worktree `.worktrees/docs-mcp-server-design`, branch `docs/mcp-server-design`, not pushed): `docs/designs/mcp-server.md`
+     - Commits:
+       - a601e4d: first version.
+       - 4d994d9: revision 2.
+       - 10cfc99: "docs: fix the mcp server design after the re-audit" (revision 3).
+       - 3aa6339: "docs: add the build plan for mcp pr 1". This commit also edits doc item 2. It now says that `base_controller` and `store_location_for_redirect` land first in the fix branch, commit `1c0734c`. It also removes the separate `resource_owner_authenticator` bullet.
+     - Revision 3 changes:
+       - The consent rules apply only to `dynamic` apps. MCP scopes are removed for other apps, and `/mcp` answers 403 for a non-dynamic app.
+       - An output-schema table covers every tool. The `pd_whois` fields match `to_lookup_hash`: registrar, registrar_url, registered_at, updated_at_registry, expires_at, nameservers, status, dnssec, source.
+       - One cursor format, base64url JSON, for all list tools.
+       - A refusal URL for each area, with "page" in place of "admin page".
+       - The retry version is the submission status.
+       - `pd_whois` error mapping.
+       - Exact Rack::Attack paths, with `client_credentials` excluded.
+       - Logging: `loggable_authenticatable` moves into the concern, plus an `api_request_extra_attributes` hook and JSON-RPC parsing. No log row is written before the user is known.
+       - Admin `SCOPE_FILTERS` gets an "oauth" entry and a `for_oauth_applications` scope.
+       - Iok PaperTrail: `only: %i[enabled severity_override], on: %i[update]`.
+       - Model scopes: `Iok::Indicator.search`, `with_effective_severity` (COALESCE), and `Phish::Protection.search`.
+       - Three classification refusal reasons.
+       - `McpTools::KIND_MODELS` and `McpTools::Cursor`.
+       - The resolve route is `post :resolve, on: :collection`.
+       - Nit fixes. The Status line now reads "revision 3, after the EGM re-audit".
+   - **egm-review/reaudit_codebase.md** (untracked, in the design worktree): a summary of the codebase re-audit findings and how revision 3 fixes each one. It concludes the EGM review. All egm-review/*.md files are untracked and not committed.
+   - **The PR 1 plan**: `docs/superpowers/plans/2026-12-19-mcp-pr1-oauth.md` (in the design worktree, commit 3aa6339).
+     - It has 13 tasks:
+       1. Migration: `dynamic`, nullable `secret`, the PKCE columns.
+       2. `Oauth::RedirectUris` port.
+       3. `McpTools::Scopes` and the Doorkeeper config (optional_scopes literals, pkce, force_ssl loopback) plus a config test.
+       4. Discovery: `Oauth::Metadata` and its controller. The resource is `"#{issuer}/mcp"`, `resource_name` is "phish.directory", and the docs link is `docs_page_url(page: "oauth")`.
+       5. Registration.
+       6. Metadata documents.
+       7. `Oauth::ConsentScopes.new(user:, requested:, previous:)` with `requested_scope`, `items`, `granted_scope`.
+       8. `AuthorizationsController` with the before_actions in order (load_client_metadata_document, check_resource, normalize_scope, drop_unapproved_scopes), the views, and the regression tests.
+       9. Connected apps page (layout via to_prepare, nav item in "Developer").
+       10. Cleanup job on the `maintenance` queue.
+       11. CORS and Rack::Attack.
+       12. Docs page.
+       13. Whole-branch check, then adversarial-review.
+     - It also has Global Constraints and a Review Focus section with five items. The base for the work is main after fix `1c0734c` merges.
+   - **Fix worktree** `.worktrees/fix-oauth-authorize`, branch `fix/oauth-authorize-current-user`, made from origin/main 5a64af9 with `--no-track`. Commit `1c0734c` "fix: give doorkeeper controllers current_user so /oauth/authorize works". Not pushed.
+     - `config/initializers/doorkeeper.rb` change:
+       ```ruby
+       # Doorkeeper's controllers inherit from this, so they get current_user and
+       # store_location_for_redirect. The default (ActionController::Base) has
+       # neither, and /oauth/authorize raised NameError.
+       base_controller "ApplicationController"
+
+       # This block will be called to check whether the resource owner is authenticated or not.
+       # A signed-out person comes back to the consent page after login.
+       resource_owner_authenticator do
+         next current_user if current_user
+
+         store_location_for_redirect
+         redirect_to(login_path)
+       end
+       ```
+     - New test `test/integration/oauth_authorize_test.rb`:
+       - It creates a `Doorkeeper::Application` with redirect `https://example.com/callback` and scopes "read".
+       - Tests: a signed-out person is redirected to `login_path`; after login (`sign_in create_test_user`) the person returns to `oauth_authorization_path` and the page includes the app name; a signed-in person sees the consent page.
+   - The test DB for the fix worktree is `phish_directory_test_oauthfix`. It was created, and Tailwind was built.
+
+4. Errors and fixes:
+   - Confirmed at run time before the fix: `NameError: undefined local variable or method 'current_user' for an instance of Doorkeeper::AuthorizationsController` (config/initializers/doorkeeper.rb:9). Both first tests errored.
+   - My first version of the fix was a hard-to-read one-liner, `current_user || (store_location_for_redirect && false) || redirect_to(login_path)`. I rewrote it as the clear block above.
+   - I checked that the return test fails without `store_location_for_redirect` (Expected "/oauth/authorize"), then restored the line.
+   - Sandbox: git worktree, GPG commits, DB creation and the test runs needed `dangerouslyDisableSandbox`.
+
+5. Problem Solving and checks run:
+   - Fix branch, all passed:
+     - `bin/rails test test/integration/oauth_authorize_test.rb`: 3 runs, 0 failures.
+     - Full suite `bin/rails test`: 1283 runs, 3495 assertions, 0 failures, 0 errors, 0 skips. A connection-pool backtrace from a thread in `Phish::AggregatorService#call_services` (aggregator_service.rb:106) was printed. It is not a test failure, and it probably existed before this change (not checked).
+     - `bin/rubocop --cache-root $TMPDIR/rcache` on the 2 files: no offenses.
+     - `bundle exec brakeman --quiet --no-pager`: no warnings.
+   - No tests ran for the plan or the docs (docs only).
+
+6. All user messages:
+   - "can we design an mcp server for this app?"
+   - AskUserQuestion answer: Audience = "All, by scope"
+   - "yea lets do it inside the rails app"
+   - "(you can look at how we did witcalendar's mcp if thats useful)"
+   - AskUserQuestion answers: Tool list = "By account level"; Scopes = "MCP area scopes"
+   - "I approve"; "i approve"; "approved"; "approved" (the design doc sections)
+   - "yes" (run egm-review)
+   - "i guess thats fine" (D1)
+   - "we could do something in house on server?"; "Also keep intent"; "i want something thatll be live now regardless of wical"
+   - "Refuse the call" (D3)
+   - "write and fix" (the latest message: write the PR 1 plan, and fix the /oauth/authorize bug)
+   - Standing security instructions from the user's CLAUDE.md, still in effect:
+     - Never read secret values (.env, credentials, *.age) without explicit permission.
+     - nrs/darwin-rebuild/nixos-rebuild/home-manager switch/deploy need explicit permission for each run.
+     - Never add Co-Authored-By, Claude session trailers, claude.ai links or "Generated with" footers.
+     - Commit or push only when asked; branch first if on the default branch.
+     - Do not route around a locked 1Password agent.
+     - Report checks honestly.
+     - Never delete production volumes, databases or backups.
+
+7. Pending Tasks:
+   - Report to the user. Both tasks are done:
+     - The fix is committed on `fix/oauth-authorize-current-user` (1c0734c), not pushed.
+     - The plan is committed on `docs/mcp-server-design` (3aa6339), not pushed.
+   - Following writing-plans, ask the user to review the plan and choose an execution method: Subagent-driven or Native. My recommendation is Subagent-driven, because there are 13 tasks with chained interfaces and the work is security-sensitive OAuth.
+   - Ask in a separate paragraph whether to push the fix branch and open a PR. The repo uses PRs (for example #130), and the repo is public.
+
+8. Current Work:
+   I just committed the plan (3aa6339), and that commit also updated design doc item 2. Before that, I committed the fix (1c0734c) with all checks green. The only step left is the final report message to the user.
+
+9. Optional Next Step:
+   Send the final message. It summarises the fix (the cause, the test that proves it, the checks that passed, and the backtrace noise from the full suite) and the plan (its path and the 13 tasks). Then follow writing-plans: "Plan complete and saved to `docs/superpowers/plans/2026-12-19-mcp-pr1-oauth.md`. Please review the plan. Which execution approach would you prefer?" Recommend Subagent-driven. End with a separate question: whether to push `fix/oauth-authorize-current-user` and open a PR for it.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /Users/jsp/.claude/projects/-Users-jsp-dev-projects-phishdirectory-core/5c6da5fe-e85e-4ead-81de-2fcc8721ebe1.jsonl
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
