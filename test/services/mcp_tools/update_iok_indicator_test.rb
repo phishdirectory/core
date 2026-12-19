@@ -85,6 +85,21 @@ class McpTools::UpdateIokIndicatorTest < ActiveSupport::TestCase
     assert_equal 1, @indicator.versions.count
   end
 
+  test "a replayed answer after another admin undid the change does nothing" do
+    question = McpTools::UpdateIokIndicator.call(server_context: mcp_modern_context(@admin),
+                                                 indicator_id: @indicator.public_id, enabled: false)
+    context = -> { mcp_modern_context(@admin, input_responses: mcp_confirmation("accept"), request_state: question.request_state) }
+    McpTools::UpdateIokIndicator.call(server_context: context.call, indicator_id: @indicator.public_id, enabled: false)
+    @indicator.reload.update!(enabled: true)
+
+    result = McpTools::UpdateIokIndicator.call(server_context: context.call, indicator_id: @indicator.public_id,
+                                               enabled: false)
+
+    assert_kind_of MCP::Server::InputRequiredResult, result, "the person must confirm again"
+    assert @indicator.reload.enabled?
+    assert_equal 2, @indicator.versions.count
+  end
+
   test "a decline changes nothing" do
     result = update(enabled: false, answer: mcp_confirmation("decline"))
 

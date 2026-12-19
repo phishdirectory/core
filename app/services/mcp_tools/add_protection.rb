@@ -34,13 +34,22 @@ module McpTools
 
       with_confirmation("Protect #{normalized}? Every later check of it gives protected.",
                         unchanged: -> { { protection_id: nil, value: normalized } },
-                        version: Phish::Protection.protection_for(type, normalized).present?, target: nil) do
+                        version: protection_count(type, normalized), target: nil) do
         protection = create(type, normalized, reason.presence)
         { protection_id: protection.public_id, value: protection.protectable_value, changed: true, not_changed: nil }
       end
     end
 
     private
+
+    # The version for the confirmation: how many protections of the value
+    # exist, removed ones included. A removal is a soft delete, so the count
+    # only grows. An add that another admin removes again does not give the
+    # count that the person saw.
+    def protection_count(type, value)
+      Phish::Protection.with_discarded.where(protectable_type: type)
+                       .where("LOWER(protectable_value) = ?", value.to_s.downcase).count
+    end
 
     def refuse_existing!(type, value)
       existing = Phish::Protection.protection_for(type, value)

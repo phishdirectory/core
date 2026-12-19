@@ -75,6 +75,13 @@ module McpTools
       end
     end
 
+    # A version for with_confirmation from a record's updated_at, with the
+    # microseconds of the Postgres timestamp. Every write to the record moves
+    # it, and a change that is made and then undone does not give the same
+    # value again. A status or a flag can come back to the value that the
+    # person saw, so it is not a safe version.
+    def updated_version(record) = record.updated_at&.utc&.iso8601(6)
+
     # A path of the site as a full URL, on the host of the request.
     def site_url(path)
       request = server_context.respond_to?(:[]) ? server_context[:request] : nil

@@ -37,7 +37,7 @@ module McpTools
 
       with_confirmation("Send the report of case #{case_label(kase)} to #{submission.abuse_contact&.name} again?",
                         unchanged: -> { result(kase, submission) },
-                        version: submission.status, target: kase) do
+                        version: updated_version(submission), target: kase) do
         refuse!(submission.reload) unless kase.retry_submission_by!(submission.public_id)
         change_result(kase).merge(result(kase, submission.reload))
       end

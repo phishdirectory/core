@@ -81,6 +81,19 @@ class McpTools::AddProtectionTest < ActiveSupport::TestCase
     assert_equal 1, Phish::Protection.count
   end
 
+  test "a replayed answer after another admin removed the protection adds nothing" do
+    question = McpTools::AddProtection.call(server_context: mcp_modern_context(@admin), value: "example.org")
+    context = -> { mcp_modern_context(@admin, input_responses: mcp_confirmation("accept"), request_state: question.request_state) }
+    McpTools::AddProtection.call(server_context: context.call, value: "example.org")
+    Phish::Protection.sole.discard!
+
+    result = McpTools::AddProtection.call(server_context: context.call, value: "example.org")
+
+    assert_kind_of MCP::Server::InputRequiredResult, result, "the person must confirm again"
+    assert_equal 0, Phish::Protection.kept.count
+    assert_equal 1, Phish::Protection.with_discarded.count
+  end
+
   test "a decline changes nothing" do
     result = add(answer: mcp_confirmation("decline"))
 

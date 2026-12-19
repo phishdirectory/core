@@ -38,7 +38,7 @@ module McpTools
 
       with_confirmation(question(indicator, changes),
                         unchanged: -> { indicator_fields(indicator) },
-                        version: [ indicator.enabled, indicator.severity_override ], target: indicator) do
+                        version: updated_version(indicator), target: indicator) do
         indicator.update!(changes)
         indicator_fields(indicator).merge(changed: true, not_changed: nil)
       end

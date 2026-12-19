@@ -53,6 +53,24 @@ class McpTools::RetrySubmissionTest < ActiveSupport::TestCase
     end
   end
 
+  test "a replayed answer after the submission failed again queues no second job" do
+    question = McpTools::RetrySubmission.call(server_context: mcp_modern_context(@admin), **arguments)
+    context = -> { mcp_modern_context(@admin, input_responses: mcp_confirmation("accept"), request_state: question.request_state) }
+    McpTools::RetrySubmission.call(server_context: context.call, **arguments)
+    # The vendor fails again: the status is failed, as it was when the
+    # person saw the question.
+    submission = @submission.reload
+    submission.update!(attempts: submission.max_attempts, last_error: "boom again")
+    submission.fail!
+    assert submission.reload.failed?
+
+    assert_no_enqueued_jobs(only: Report::SubmitReportJob) do
+      result = McpTools::RetrySubmission.call(server_context: context.call, **arguments)
+      assert_kind_of MCP::Server::InputRequiredResult, result, "the person must confirm again"
+    end
+    assert @submission.reload.failed?
+  end
+
   test "a submission that has not failed cannot be retried" do
     @submission.update_columns(status: "sent")
 
