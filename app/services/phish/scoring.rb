@@ -172,11 +172,13 @@ module Phish
     end
 
     # The rules that the IOK service matched, so a verdict can say why
-    # (McpTools::GetVerdict). The page snapshot is not kept.
+    # (McpTools::GetVerdict). The page snapshot is not kept. A result read
+    # back from a stored verdict (a recheck) keeps the matches it was stored with.
     def iok_matches(result)
-      return unless result[:service].to_s == "iok" && result[:details].is_a?(Hash)
+      return unless result[:service].to_s == "iok"
+      return result[:matched_indicators] if result[:matched_indicators].present?
 
-      result[:details][:matched_indicators]
+      result[:details][:matched_indicators] if result[:details].is_a?(Hash)
     end
 
     def unknown(context, reason)
