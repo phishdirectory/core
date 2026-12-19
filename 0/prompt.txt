@@ -1,0 +1,12 @@
+<pasted_content id="800e">
+Tracking which project uses which design:
+- I added ~/dev/designs/USAGE.md, a table of each design and the project that uses it.
+  - It now lists Lichen for Greenhouse and Stipple for crane/sighting. Stipple was already in use there, so I left both out of the options.
+- I added a line to step 1 of ~/dev/designs/CLAUDE.md. It tells agents to skip designs that USAGE.md gives to another project, and to add a row when a project takes a design.
+- I saved the same rule in phial.
+- I did not commit either file in the designs repo.
+- Your global CLAUDE.md tells me to recommend designs from INDEX.md and does not mention USAGE.md. That is why I kept suggesting Lichen. I suggest adding "skip designs listed in USAGE.md" to that rule in ~/dev/infra. You would need to run nrs after it.
+</pasted_content id="800e">
+
+
+great lets commit this stuff
