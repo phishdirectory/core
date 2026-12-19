@@ -125,8 +125,21 @@ module Phish::Observable
   end
 
   # Runs every vendor for this kind and records the outcome.
+  # A protected record asks no vendor. The protection can be of the record's
+  # own value or of the value the vendors are asked about, as for a
+  # shortened URL and its destination.
   def check!(aggregator: Phish::AggregatorService.new)
-    apply_check!(aggregator.check(self.class, checked_value))
+    protection = current_protection
+    result = if protection
+      aggregator.protected_outcome(self.class, observed_value, protection)
+    else
+      aggregator.check(self.class, checked_value)
+    end
+    apply_check!(result, aggregator: aggregator)
+  end
+
+  def current_protection
+    protection || (self.class.protection_for(checked_value) if checked_value != observed_value)
   end
 
   # Checks now when the verdict is stale. Returns false when that check
@@ -181,7 +194,7 @@ module Phish::Observable
     # A protected verdict is not knowledge from a source: once the protection
     # is gone, a check that learns nothing replaces it.
     if result[:verdict] == "unknown" && Verdict::KNOWN.include?(verdict&.classification) &&
-       (verdict.classification != "protected" || protected?)
+       (verdict.classification != "protected" || current_protection.present?)
       Rails.logger.warn(
         "[#{self.class.name}] Keeping #{verdict.classification} verdict for #{id}: this check returned " \
         "unknown (#{result.dig(:details, :reason) || "no reason given"})"
@@ -236,7 +249,18 @@ module Phish::Observable
   # Extra fields a kind adds to its API representation.
   def api_attributes = {}
 
-  def apply_check!(result)
+  # A protection can change while the vendors answer. The protection as it is
+  # now decides: a protected record gets the protected outcome, and a
+  # protected outcome for a record that is no longer protected writes
+  # nothing, because the check that the removal queued writes the verdict.
+  def apply_check!(result, aggregator: Phish::AggregatorService.new)
+    protection = current_protection
+    if protection && result[:verdict] != "protected"
+      result = aggregator.protected_outcome(self.class, observed_value, protection)
+    elsif protection.nil? && result[:verdict] == "protected"
+      return result
+    end
+
     record_check!(result)
     after_check(result)
     result
