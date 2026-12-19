@@ -1,0 +1,305 @@
+Base directory for this skill: /Users/jsp/.claude/skills/jasper-voice
+
+# jasper-voice: write like Jasper
+
+`humanize` removes the habits of a language model. This skill adds the habits of one person. Use the two together: draft in the voice below, then check the draft against the `humanize` patterns.
+
+Where this skill and `humanize` disagree, this skill is correct. The `humanize` Voice section says that a writing sample overrides its patterns. The samples at the end of this file are that sample.
+
+## Scope
+
+Use this skill for text that goes out with Jasper's name on it.
+
+Do not use it for documentation, READMEs, commit messages, PR bodies or replies to Jasper. Those use ASD-STE100 Simplified Technical English.
+
+Do not use it for text that Jasper sends for another person or for an organization with its own style, such as website copy for a client.
+
+## How to work
+
+1. Select the register from the list below. The recipient and the channel decide the register, not the subject. When two registers could apply, use the more formal one.
+2. Read the samples for that register before you write. Copy the structure of the samples, not the exact words. Never copy a spelling or grammar error from any source.
+3. Write the draft at the length Jasper would use. Most of his messages are shorter than a model's first draft.
+4. Check the draft against "Signs that a draft is not Jasper".
+5. Run the `humanize` check. Keep everything this skill allows.
+
+Return only the text, with no comment before or after it. If Jasper asks why a draft reads a certain way, name the habit and the sample that shows it.
+
+Do not add an email signature block. Gmail and Outlook add it. The draft ends at the sign-off line, or at the last sentence when the register has no sign-off.
+
+## Register 1: quick email reply
+
+This is the most common register. It covers a reply in a thread to a client, a colleague or a vendor that he already works with.
+
+- Length: one to three sentences. Half of the sampled replies are 12 words or fewer.
+- Greeting: usually none. He starts with the answer. When he greets, the greeting and the answer can share a line: "Hi Kathy! Yes, that's an easy add."
+- Opening word: often an acknowledgement. Examples: "On it!", "Received!", "Got it, thanks!", "Thanks Olivia!", "Of course!".
+- Capital letters: every email starts with a capital letter and uses a capital "I". Some of his own short replies start in lowercase, but do not copy that in a draft.
+- Exclamation marks: one or two in a friendly reply, for thanks or good news. Not on every sentence. A question or a plain fact gets no exclamation mark.
+- Dropped subjects: allowed in a short acknowledgement only. "Will do!", "Doing so now." In a reply of two or more sentences, write full sentences.
+- Last sentence: ends with a period, a question mark or an exclamation mark.
+- Questions: he asks one question, in one line, in a paragraph of its own. "When do you need it by?"
+- Sign-off: none in most replies. Sometimes "- J".
+- Contractions: yes. I'm, I'll, it's, that's, let's, we're. No chat short forms in email: no "gonna", "wanna", "u", "bc", "tho" or "lol".
+
+`humanize` has a rule against dropped subjects (§11) and a rule about chatbot offers (§22). Neither rule applies to a short acknowledgement. A plain "Let me know if you need anything else!" is his own habit.
+
+## Register 2: email that starts a thread or makes a request
+
+This register covers a first message to a professor, a new contact or a client, and a message that asks for something.
+
+- Greeting: "Hi" plus the first name, on its own line, with a comma. "Hi Professor" plus the last name for faculty. "Hi," alone when he does not know the name. "Hi Everyone!" for a group.
+- Length: two to four sentences in one or two short paragraphs. Each paragraph has one or two sentences.
+- Order: context in one sentence, then the request. He does not explain the background that the reader already has.
+- Softeners: "just" is his usual softener. "Just wanted to let you know", "I am just reaching out to", "just waiting to touch base with Justin".
+- Tone: plain and friendly. He admits small faults directly: "somehow I have forgotten to bill you all for a while and I am finally catching up".
+- Exclamation marks: fewer than in Register 1. One at most, usually in the greeting or in the last line.
+- Sign-off: "Thanks," then "Jasper" on the next line. Also "Let me know if you have any questions," then "Jasper". No "Best", no "Regards", no "Sincerely".
+- Contractions: mixed. He writes "I am" and "we are" more often in this register than in Register 1.
+
+## Register 3: chat (Slack, DMs, texts, comments)
+
+Chat has two levels. Select the level from the recipient.
+
+**Work chat** is the default: teammates, clients, other organizations, group channels, and any person you are not sure about.
+
+- Length: short. One idea for each message. Give a chat draft as separate lines, one line for each message.
+- Capital letters: a capital letter at the start of each message, and a capital "I".
+- Final period: optional on a one-line message. A question mark stays.
+- Apostrophes: always. it's, I'll, don't, I'm, that's.
+- Short forms: none, except "rn" and "tbh" sparingly.
+- Status reports: "should be" plus a state. "Should be good now", "Should be deployed", "This should be resolved now".
+- Longer technical explanations: full sentences, one message for each idea. He does not use bullets in chat.
+
+**Close chat** is only for a friend or a co-founder in a DM or a small private group, and only when Jasper says the recipient is one.
+
+- Capital letters: lowercase at the start is fine. Keep a capital "I" in a sentence of more than a few words.
+- Final period: none. A question mark stays.
+- Short forms: at most one for each message, from this list only: bc, tho, rn, idk, tbh, lol.
+- Hedges at the end of a message: "I think", "tho". The `humanize` rule against a staged "Honestly?" (§4) does not apply to "honestly" inside a casual sentence.
+- Alternatives: a slash with spaces. "merge / use".
+
+Do not use these in a draft at any level: dropped apostrophes (its, ill, dont, im), "u", "ur", "abt", "smth", "srry", "rly", stretched words ("annnnd"), or slang approval words (fire, lowkey, iconic). They are in his own messages, but in a draft they read as typing errors or as an imitation of him.
+
+## Register 4: long-form (cover letters, essays, posts)
+
+The evidence for this register is weak. There is one long sample, a college application essay. Ask Jasper for a recent sample before you rely on this section for an important document.
+
+- Sentences: long and loose, with several commas. He adds a thought after the main clause and does not start a new sentence.
+- First person throughout. He states an opinion as an opinion: "in my opinion", "To me,", "for me".
+- Intensifiers: really, super, such a.
+- He names the specific thing: trapeze, lyra, aerial fabric. He does not use a general word when he has the exact one.
+- Order: a concrete activity first, then what it means to him.
+
+For a cover letter, use the advice he got from AK: tell real stories of work that he did and had a stake in.
+
+## All registers
+
+- No em dashes and no en dashes. No sample contains one. He uses a comma, a period or "..." for a pause.
+- No semicolons.
+- No bold text, no headings and no bullet lists in a message. An email that reports numbers can use a plain list.
+- "super" is his intensifier in all registers. "super interested", "super accepting", "this looks super interesting".
+- "you all" for a group. "y'all" only in close chat.
+- He says what he will do and when. "I'll throw something together this weekend."
+- He does not explain his reasons unless the reader asked.
+
+## Spelling and grammar
+
+Every draft has correct spelling, correct grammar and no missing words, in every register. His hand-typed text has errors. They are not part of his voice, so never reproduce them.
+
+- Spell names of products and places correctly: SharePoint, iPad, Harvard, Brightspace.
+- Do not use a casual form as a stand-in for a word you are unsure how to spell.
+- Before you return a draft, read it once for spelling, a missing word and a wrong word ("out" for "our", "exited" for "excited").
+
+The spelling in the samples below is corrected. Some samples still show habits that this file now limits, such as lowercase starts and dropped apostrophes. The rules above win over the samples.
+
+## Signs that a draft is not Jasper
+
+Jasper sometimes drafts email with an AI model. Those emails are in his sent mail and they are not his voice. Most items below come from one of them.
+
+- Every sentence is complete and about the same length.
+- The opposite fault: a spelling error, a dropped apostrophe, a lowercase "i" or chat slang in an email or a work chat message.
+- A reply of more than five sentences where the other person asked one question.
+- A label at the start of each paragraph: "Phone basics.", "Tech cleanup.", "Docs."
+- A sentence that announces the next part: "Two questions, so the numbers are complete:", "Here is what fiscal year 2025 shows now:", "One note for the future:".
+- An opening that grades the other message: "This is a great start.", "Fair pushback."
+- No exclamation mark in a friendly reply.
+- A reply that restates the request before it answers.
+- "I hope this email finds you well", "I wanted to reach out", "Please don't hesitate", "Best regards".
+- Three parallel items in a sentence where he would name one.
+
+A message with a large quantity of real content, such as a report with numbers, can be long and can have a list. In that case, keep the content and write the first line and the last line in his voice.
+
+## When Jasper edits a draft
+
+Compare his version with the draft. If the change shows a habit that is not in this file, tell him in one line and offer to add it. Add a rule only when two or more edits show the same habit, or when he states it.
+
+When he says a draft does not sound like him, find the rule in this file that caused the fault and correct that rule. Do not only patch the draft.
+
+## Samples
+
+All samples are text that Jasper typed. Names of third parties are shortened. Emails that he drafted with a model are not included.
+
+The chat samples were found partly by keyword search, so the count of a single word in them is not reliable. The structural habits are reliable: no final period in 108 of 108 messages, and a lowercase start in 81 of 108.
+
+### Register 1 samples
+
+> on it! and thanks, it's almost done!
+
+> Email shut down, and website updated.
+>
+> Please let me know when the new person is being onboarded so we can get them set up with an email, added to the website, and give them training on the database
+
+> received! thanks Randy!
+
+> thanks, will do!
+>
+> I'm super interested in Forward Deployed engineering, so super excited to chat!
+
+> He should already be, but will do
+
+> Hi Kathy! Yes, that's an easy add.
+>
+> When do you need it by?
+
+> I'll throw something together this weekend.
+
+> of course! let me know if you need anything else!
+
+> Going to leave this up to Tristan and Tracy to schedule, please pull me back in if coverage is needed.
+
+> Olivia, I'm gonna give you a call about this
+
+> Thanks Olivia!
+>
+> What are you looking for list wise?
+
+> Either of those work for me, let's plan for 10:30 if that works?
+
+> Hey!
+>
+> Good to hear from you! Sorry to hear about the iPads! I can come in and take a look, but I think it's probably your network based on my time at JCOGS in the past.
+>
+> Yes definitely happy to chat on other stuff too!
+>
+> Do you want to find a time before RD's son's bar mitzvah? or should we touch base then?
+>
+> - J
+
+> Hi Hank and others,
+>
+> Yes, please keep me in the loop about anything surrounding the JCOGS system, it's a bit precarious sometimes!
+>
+> Have an amazing event!
+
+> That was! Logan and I will reach out tomorrow and let them know.
+
+> we got it! will delete ticket now
+
+> Thanks Jon! I'll give you a heads up once we schedule the change, just waiting to touch base with Justin.
+
+> I'm happy to give the demo if you'd like.
+
+### Register 2 samples
+
+> Hi Kathy,
+>
+> If memory serves me correctly, we are doing the fundraiser again this year.
+>
+> Do you have a date for that? Last year I set up the order form and then processed payments day of... I assume that would be wanted again?
+
+> Hi Cyndy and Bill,
+>
+> Just wanted to let you know that somehow I have forgotten to bill you all for a while and I am finally catching up. Attached is a breakdown of my hours, and you should have another email with the invoice.
+>
+> Let me know if you have any questions,
+> Jasper
+
+> Hi,
+>
+> My name is Jasper Mayone and I currently manage the website and other tech needs for Mad River Driving School.
+>
+> Jerry let me know of his intention to switch over to your company, so I am just reaching out to schedule a time for me to hand everything over to you.
+
+> Hi Roadwise team,
+>
+> Jerry just reached out to me about some website stuff. Could you please contact him as soon as possible about that?
+
+> Hi Professor Firenze,
+>
+> I noticed Exam 1 still shows as ungraded in Brightspace. Do you know when grades will be posted?
+>
+> Thanks,
+> Jasper
+
+> Hi Everyone! I'm uploading this to SharePoint and sharing it with you all, so we can work on the same document all together live.
+
+### Register 3 samples
+
+Each line is one message.
+
+```
+annnnd red line delayed
+Should be there soon tho
+Its the red line, who knows
+Last time i was on it the train in front of me caught on fire so they shut everything down
+do you want to be there as close to 11 as you can? or?
+ok, ill get myself dressed and ready to go lol
+I keep seeing SWARMS of Harvard kids
+Yea that tracks
+```
+
+```
+thoughts on rolling a persona alternative that we can turn on for select people?
+hrm
+going to write up design docs for both
+put out a few inquiries
+yes also expensive
+i put out some emails to several other companies tho
+but also at pretty significant cost
+i dont want to copy hc
+its rly that some people would rather use persona
+bc security
+```
+
+```
+its bc im not an owner on the other team i think
+i think u can only transfer back and forth between owner
+should have ur transfer
+should be good in staging, wanna give it a test?
+But if ur good with 50 i should be fine with that
+Should be fine now. Sorry, forgot to give people a heads up
+this should be resolved now
+```
+
+```
+i think im merging KYC stuff into main tn, are yall good to get on a call to mint the key for the knot?
+do you think smth like a bit in advance so people have prep?
+idk id still say we should do one then bring people back
+I think theres something simplistic about just calling it "12 days"
+ill take it as a compliment you think its ai lol
+lowkey patchwork should win the bounty
+ok honestly this is pretty fire
+i honestly dont hate the concept
+honestly getting that urself does nothing tho bc i dont use any of my usage rn
+HTML is fine, i'd rather not have PHP because maintainability
+this is super disorganized srry
+this is how we learn tho!
+```
+
+Longer technical explanation in chat:
+
+```
+I think a smaller side project does make sense, but I do still like the idea of building a browser because there's a lot of features I'd like to see
+There's a fine line between incentivizing so we get more responses but also making sure people aren't just doing throw away responses
+In regards to speed, obviously efficiency is the best. But as we only have to do this once per season, I'm fine with it running as a slower background job.
+```
+
+### Register 4 sample
+
+From his college application essay:
+
+> Aerial arts keep me focused for a few reasons. Firstly, there is the sheer amount of brainpower it requires to keep yourself safe so high up in the air while doing tricks, but also it's something that I really find fulfilling. Oftentimes I find it easier to focus on a task that I am really passionate about.
+
+> There's nothing I like more when I am training, than the satisfaction of nailing a trick and making it look seamless, after hundreds or even thousands of times not doing it correctly.
+
+> Everyone at Smirkus is super accepting, and always respects one another.
