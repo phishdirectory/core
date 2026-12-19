@@ -1,0 +1,2 @@
+Should I move only the channels and emojis, and leave the Slack message history behind?
+yea im fine with that
