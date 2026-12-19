@@ -35,7 +35,9 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
 
   def without_network(&block)
     sweep = Struct.new(:x) { def sweep(_domain) = { "A" => [ "76.76.21.21" ] } }.new(nil)
-    Report::DnsSweepService.stub(:new, ->(**) { sweep }, &block)
+    Report::DnsSweepService.stub(:new, ->(**) { sweep }) do
+      Phish::RdapRecord.stub(:fetch, nil) { Whois.stub(:whois, nil, &block) }
+    end
   end
 
   test "a case that already went out gets the platform's submission queued" do
@@ -96,5 +98,29 @@ class Report::HostingRematchServiceTest < ActiveJob::TestCase
     assert_includes picked, on_platform
     assert_not_includes picked, own_domain
     assert_not_includes picked, closed
+  end
+
+  test "a started case whose job was never queued is started on the next run" do
+    report_case = case_for(tenant)
+    report_case.add_submission!(@vercel)
+
+    added = without_network { @service.rematch!(report_case) }
+
+    assert_empty added
+    assert_enqueued_with job: Report::ProcessCaseJob, args: [ report_case.id ]
+  end
+
+  test "a discarded site is not reported" do
+    report_case = case_for(tenant)
+    report_case.reportable.discard
+
+    assert_empty without_network { @service.rematch!(report_case) }
+  end
+
+  test "a verdict below the reporting threshold is not reported" do
+    report_case = case_for(tenant)
+    report_case.reportable.verdict.update!(confidence_score: 0.1)
+
+    assert_empty without_network { @service.rematch!(report_case) }
   end
 end

@@ -203,9 +203,10 @@ class Report::DomainLookupTest < ActiveSupport::TestCase
     assert_equal platform, lookup.matched_hosting_contact
   end
 
-  test "the registered domain ignores the subdomains and platform suffixes" do
+  test "the registered domain drops subdomains and keeps a tenant's own label" do
     assert_equal "example.co.uk", Report::DomainLookup.registered_domain("a.b.example.co.uk")
-    assert_equal "vercel.app", Report::DomainLookup.registered_domain("1nstagram.vercel.app")
+    assert_equal "1nstagram.vercel.app", Report::DomainLookup.registered_domain("x.1nstagram.vercel.app")
+    assert_equal "paypal-verify.us.com", Report::DomainLookup.registered_domain("login.paypal-verify.us.com")
   end
 
   test "a host on a platform's shared domain is a tenant" do
@@ -224,13 +225,13 @@ class Report::DomainLookupTest < ActiveSupport::TestCase
     assert_nil lookup.matched_hosting_contact
   end
 
-  test "the site's own name only names a hosting contact" do
-    create_test_abuse_contact(contact_type: :registrar, priority: 10, hostname_patterns: [ "dns-only.example" ])
-    host = create_test_abuse_contact(ip_ranges: [ "24.144.64.0/22" ])
-    lookup = lookup_for(domain: "evil-#{SecureRandom.hex(3)}.dns-only.example", a_records: [ "24.144.65.10" ])
+  test "the site's own name matches a platform filed under any contact type" do
+    cloudflare = create_test_abuse_contact(name: "Cloudflare", contact_type: :registrar, priority: 10,
+                                           hostname_patterns: [ "pages.dev" ])
+    lookup = lookup_for(domain: "evil-#{SecureRandom.hex(3)}.pages.dev", a_records: [ "172.66.0.1" ])
 
     lookup.match_contacts!
 
-    assert_equal host, lookup.matched_hosting_contact
+    assert_equal cloudflare, lookup.matched_hosting_contact
   end
 end

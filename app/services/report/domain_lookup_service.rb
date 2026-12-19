@@ -21,15 +21,11 @@ module Report
     private
 
     # The registry only knows the registered domain, so "a.b.example.com" is
-    # looked up as "example.com". A host on a platform's shared domain, such
-    # as "x.vercel.app", gets no lookup: the registry record names the
-    # platform's own registrar, who cannot act on one of its tenants.
+    # looked up as "example.com". A host under a private suffix is looked up
+    # as itself: "x.us.com" is a real registration, while "x.vercel.app" is
+    # unknown to the registry and gets nothing, never the record of Vercel's
+    # own "vercel.app".
     def registration(domain)
-      if Report::DomainLookup.platform_tenant?(domain)
-        log_info("#{domain} is a tenant of a hosting platform, skipping the registry")
-        return nil
-      end
-
       registered = Report::DomainLookup.registered_domain(domain)
       result = lookup_rdap(registered) || lookup_whois(registered)
       log_info("No registration data found for #{registered}") unless result
@@ -150,7 +146,9 @@ module Report
       lookup.assign_attributes(attrs)
       begin
         lookup.match_contacts!
-      rescue ActiveRecord::RecordNotUnique
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+        raise if e.is_a?(ActiveRecord::RecordInvalid) && !e.record.errors.of_kind?(:domain, :taken)
+
         # Another job saved this domain first: update its row instead.
         lookup = Report::DomainLookup.find_by!(domain: domain)
         lookup.assign_attributes(attrs)

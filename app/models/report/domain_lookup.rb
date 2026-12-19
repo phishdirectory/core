@@ -19,21 +19,19 @@ class Report::DomainLookup < ApplicationRecord
   end
 
   # The name the registry holds: "a.b.example.co.uk" is "example.co.uk".
-  # Private suffixes such as "vercel.app" are ignored, because the registry
-  # only knows the platform's own domain.
+  # A host under a private suffix keeps its own label: "x.vercel.app" and
+  # "x.us.com" are looked up as themselves, never as the platform's domain.
   def self.registered_domain(domain)
-    PublicSuffix.domain(domain, ignore_private: true) || domain
+    PublicSuffix.domain(domain) || domain
   rescue PublicSuffix::Error
     domain
   end
 
-  # Whether the host sits under a platform's shared domain ("x.vercel.app",
-  # "x.github.io"), from the private section of the Public Suffix List.
-  # That section also holds a few resold names such as "uk.com", whose
-  # tenants then get no registrar report. The registry has no record of
-  # those tenants either, so nothing is lost.
+  # Whether the host sits under a shared suffix from the private section of
+  # the Public Suffix List: a platform ("x.vercel.app", "x.pages.dev") or a
+  # resold name ("x.us.com").
   def self.platform_tenant?(domain)
-    PublicSuffix.domain(domain) != registered_domain(domain)
+    PublicSuffix.domain(domain) != PublicSuffix.domain(domain, ignore_private: true)
   rescue PublicSuffix::Error
     false
   end
@@ -44,9 +42,9 @@ class Report::DomainLookup < ApplicationRecord
 
   # Hosting is matched strongest signal first:
   #
-  #   0. The host's own name, against hosting contacts only. A page on
-  #      "x.vercel.app" is served by Vercel, and its addresses and records
-  #      often do not say so.
+  #   0. The host's own name. A page on "x.vercel.app" is served by Vercel,
+  #      and its addresses and records often do not say so. Any contact
+  #      type counts, because Cloudflare (pages.dev) is filed as a registrar.
   #   1. CNAME and reverse lookups name the platform or machine serving the
   #      page. A site on platform hosting resolves to a shared anycast address
   #      that belongs to a CDN, so these are often the only records that name
@@ -61,7 +59,7 @@ class Report::DomainLookup < ApplicationRecord
   def match_contacts!
     self.matched_registrar_contact = Report::AbuseContact.find_for_registrar(registrar_name)
     self.matched_hosting_contact =
-      Report::AbuseContact.contact_type_hosting.find_for_hostnames([ domain ], globs: false) ||
+      Report::AbuseContact.find_for_hostnames([ domain ], globs: false) ||
       Report::AbuseContact.find_for_hostnames(serving_hostnames) ||
       Report::AbuseContact.find_for_ip(resolved_addresses) ||
       Report::AbuseContact.find_for_hostnames(nameserver_hostnames)
