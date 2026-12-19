@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_014GhTakXbken1SxGywDPPyr",
+  "agent_id": "a00d40e5285aeb0a3",
+  "subagent_type": "general-purpose",
+  "task_description": "Sonnet review skip fix",
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 83991,
+    "cache_read_tokens": 309594,
+    "output_tokens": 2704,
+    "api_call_count": 5
+  },
+  "started_at": "2026-12-19T18:07:26.956-05:00",
+  "completed_at": "2026-12-19T18:07:51.191775-05:00"
+}

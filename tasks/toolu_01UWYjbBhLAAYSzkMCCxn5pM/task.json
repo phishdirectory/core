@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01UWYjbBhLAAYSzkMCCxn5pM",
+  "agent_id": "aa93ecb41bb4c1ab9",
+  "subagent_type": "general-purpose",
+  "task_description": "Opus review skip fix",
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 92080,
+    "cache_read_tokens": 754620,
+    "output_tokens": 6619,
+    "api_call_count": 10
+  },
+  "started_at": "2026-12-19T18:07:26.955973-05:00",
+  "completed_at": "2026-12-19T18:08:36.132626-05:00"
+}
