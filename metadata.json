@@ -1,0 +1,58 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA84TM674ENGM341PKK5NB15",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-feedback-docs",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "app/models/mcp_feedback.rb",
+    "app/models/user.rb",
+    "app/services/mcp_tools.rb",
+    "app/services/mcp_tools/base_tool.rb",
+    "app/services/mcp_tools/feedback.rb",
+    "app/services/mcp_tools/server.rb",
+    "db/migrate/20261219220000_create_mcp_feedbacks.rb",
+    "db/schema.rb",
+    "test/integration/mcp_endpoint_test.rb",
+    "test/services/mcp_tools/feedback_test.rb",
+    "test/services/mcp_tools/output_schemas_test.rb",
+    "test/services/mcp_tools/server_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 13606,
+    "cache_read_tokens": 2051546,
+    "output_tokens": 8717,
+    "api_call_count": 10,
+    "subagent_tokens": {
+      "input_tokens": 260,
+      "cache_creation_tokens": 509103,
+      "cache_read_tokens": 23718034,
+      "output_tokens": 97109,
+      "api_call_count": 128
+    }
+  },
+  "redaction": {
+    "replacements": 58,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 30,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
