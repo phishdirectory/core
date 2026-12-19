@@ -27,12 +27,12 @@
   <p class="text-secondary mb-4">
     In claude.ai or the Claude desktop app, add phish.directory as a custom connector:
   </p>
-  <ol class="list-decimal pl-6 space-y-2 mb-8 font-light">
-    <li>Open <strong>Settings</strong>, then <strong>Connectors</strong>.</li>
-    <li>Select <strong>Add custom connector</strong>.</li>
-    <li>Type the name <code class="<%= code %>">phish.directory</code> and the URL <code class="<%= code %>">https://phish.directory/mcp</code>. Then select <strong>Add</strong>.</li>
-    <li>Select <strong>Connect</strong>. Sign in to phish.directory if you are not signed in.</li>
-    <li>On the consent page, select <strong>Allow</strong>. The page always grants <code class="<%= code %>">check</code>.</li>
+  <ol class="space-y-2 mb-8 font-light">
+    <li>1. Open <strong>Settings</strong>, then <strong>Connectors</strong>.</li>
+    <li>2. Select <strong>Add custom connector</strong>.</li>
+    <li>3. Type the name <code class="<%= code %>">phish.directory</code> and the URL <code class="<%= code %>">https://phish.directory/mcp</code>. Then select <strong>Add</strong>.</li>
+    <li>4. Select <strong>Connect</strong>. Sign in to phish.directory if you are not signed in.</li>
+    <li>5. On the consent page, select <strong>Allow</strong>. The page always grants <code class="<%= code %>">check</code>.</li>
   </ol>
 
   <h2 class="text-xl font-medium mt-10 mb-3" id="connect-claude-code">Connect Claude Code</h2>
@@ -131,10 +131,10 @@
 
   <section id="logging">
     <h2 class="text-xl font-medium mt-10 mb-3">What we record</h2>
-    <ul class="space-y-2 mb-8 font-light">
+    <ul class="space-y-2 mb-4 font-light">
       <% [
         ["Each request", "We store one API request record with your account, the AI client, the tool name, the intent and the request body with secrets removed. Admins use it to find problems and to improve the tools."],
-        ["Feedback reports", "When the AI client calls pd_feedback, we store its report: the category, the tool, a summary, the details and the intent. Admins of phish.directory read the reports."],
+        ["Feedback reports", "When the AI client calls the pd_feedback tool, we store its report: the category, the tool, a summary, the details and the intent. Admins of phish.directory read the reports."],
         ["Checked values", "We store each value that a tool checks, as we do when you check a value on the website or with the API."]
       ].each do |label, detail| %>
         <li class="flex items-start gap-3">
