@@ -1,0 +1,5 @@
+- Database: postgres/phish_directory_production.dump is 276 MB. Its checksum matches the SHA256SUMS file that was saved with the backup. It holds this app's schema at an older version, and every one of its migrations is still in the repo.
+- Uploaded files: home.tar.zst holds the server checkout server/pd-core. That includes its storage/ folder, with 308 uploaded files in it.
+- Keys: the archive also holds that server's config/credentials/production.key and production.yml.enc. I compared their hashes with the copies in your local checkout, and both match. I did not read the key itself. So the keys we have now are the ones the old production used, and they should be able to decrypt the encrypted fields in the dump.
+
+great
