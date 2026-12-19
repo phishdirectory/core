@@ -37,6 +37,20 @@ class McpTools::ResolveCaseTest < ActiveSupport::TestCase
     assert_equal @admin.pd_id, @case.versions.last.whodunnit
   end
 
+  test "a replayed answer after the change does nothing" do
+    question = McpTools::ResolveCase.call(server_context: mcp_modern_context(@admin), case_id: @case.public_id)
+    context = -> { mcp_modern_context(@admin, input_responses: mcp_confirmation("accept"), request_state: question.request_state) }
+    first = McpTools::ResolveCase.call(server_context: context.call, case_id: @case.public_id)
+    assert_not first.error?, mcp_text(first)
+    versions = @case.versions.count
+
+    result = McpTools::ResolveCase.call(server_context: context.call, case_id: @case.public_id)
+
+    assert result.error?
+    assert_includes mcp_text(result), "its status is resolved"
+    assert_equal versions, @case.versions.count
+  end
+
   test "a case that the state machine does not let resolve gets its status" do
     @case.update_columns(status: "pending")
 
