@@ -1,0 +1,11 @@
+<task-notification>
+<task-id>a220e0ce6054690bf</task-id>
+<tool-use-id>toolu_01F7WxfNyzRmMU4Kd8gHeawh</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core--claude-worktrees-glistening-zooming-lagoon/adfce490-e421-4564-ab26-5a3cb1b96977/tasks/a220e0ce6054690bf.output</output-file>
+<status>completed</status>
+<summary>Agent "Sonnet adversarial review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>This agent's report was delivered to you as a message from "a220e0ce6054690bf" (its SubagentHandback call). Read it there; it is not repeated here.
+</result>
+<usage><subagent_tokens>99009</subagent_tokens><tool_uses>8</tool_uses><duration_ms>53888</duration_ms></usage>
+</task-notification>
