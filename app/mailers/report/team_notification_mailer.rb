@@ -19,16 +19,16 @@ module Report
       mail(subject: env_subject("[Manual Review Required] #{@domain} - Case #{@case.case_number}"))
     end
 
-    # A web form stopped confirming submissions, so the report has to be
-    # submitted by hand and the handler fixed.
-    def web_form_failure
+    # A web form or vendor API turned the report down until its attempts ran
+    # out, so the report has to be sent by hand and the handler fixed.
+    def delivery_failure
       @submission = params[:submission]
       @case = @submission.case
       @contact = @submission.abuse_contact
       @error = params[:error]
       @domain = @case.domain_name
 
-      mail(subject: env_subject("[Web Form Failed] #{@contact.name} - Case #{@case.case_number}"))
+      mail(subject: env_subject("[Report Failed] #{@contact.name} - Case #{@case.case_number}"))
     end
 
     def case_escalated

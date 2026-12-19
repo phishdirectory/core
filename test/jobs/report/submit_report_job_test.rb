@@ -81,8 +81,8 @@ class Report::SubmitReportJobTest < ActiveJob::TestCase
   end
 
   test "a web form that fails for good alerts the team" do
-    contact = create_test_abuse_contact(name: "Vercel", method: :web_form, email: nil,
-                                        web_form_url: "https://vercel.example/abuse")
+    contact = create_test_abuse_contact(name: "GoDaddy", method: :web_form, email: nil,
+                                        web_form_url: "https://godaddy.example/abuse")
     submission = create_test_submission(@case, contact)
     submission.update!(attempts: submission.max_attempts - 1)
 

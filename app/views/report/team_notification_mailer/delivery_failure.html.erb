@@ -1,11 +1,14 @@
-<h1 style="margin: 0 0 20px; font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; color: #3d3b4f;">Web form submission failed</h1>
+<h1 style="margin: 0 0 20px; font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; color: #3d3b4f;">Report submission failed</h1>
 
-<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">An automated web form submission has failed and requires manual intervention.</p>
+<p style="margin: 0 0 16px; font-size: 14px; color: #3d3b4f;">An automated report has failed for good and needs a person.</p>
 
 <h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Contact details</h2>
 <ul style="margin: 0 0 16px; padding-left: 20px; font-size: 14px; color: #3d3b4f;">
   <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Contact:</strong> <%= @contact.name %></li>
+  <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Sent by:</strong> <%= @contact.method.humanize %></li>
+<% if @contact.web_form_url.present? %>
   <li style="margin: 0 0 4px;"><strong style="font-weight: 500;">Web form URL:</strong> <a href="<%= @contact.web_form_url %>" style="color: #b01840; text-decoration: underline; word-break: break-all;"><%= @contact.web_form_url %></a></li>
+<% end %>
 </ul>
 
 <h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Case details</h2>
@@ -22,10 +25,9 @@
 
 <h2 style="margin: 24px 0 8px; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #555368;">Action required</h2>
 <ol style="margin: 0 0 16px; padding-left: 20px; font-size: 14px; color: #3d3b4f;">
-  <li style="margin: 0 0 4px;">Visit the web form URL above</li>
-  <li style="margin: 0 0 4px;">Manually submit the phishing report for this domain</li>
+  <li style="margin: 0 0 4px;">Submit the phishing report by hand, at the web form URL above if there is one</li>
   <li style="margin: 0 0 4px;">Update the submission status in the admin panel</li>
-  <li style="margin: 0 0 4px;">If the form has changed, update the web form handler</li>
+  <li style="margin: 0 0 4px;">If the vendor changed its form or API, update the handler</li>
 </ol>
 
 <% if @contact.notes.present? %>

@@ -7,22 +7,47 @@ module Report
     # Handler => patterns in the contact name that select it.
     HANDLERS = {
       "cleandns" => [ "cleandns" ],
+      "cloudflare" => [ "cloudflare" ],
       "google_safe_browsing" => [ "google safe" ],
       "phishtank" => [ "phishtank" ],
       "urlscan" => [ "urlscan" ],
       "fishfish" => [ "fishfish", "yuri" ],
       "phish_report" => [ "phish.report", "phish report" ],
-      "otx" => [ "otx", "alienvault" ]
+      "otx" => [ "otx", "alienvault" ],
+      "netcraft" => [ "netcraft" ],
+      "spamhaus" => [ "spamhaus" ],
+      "crdf" => [ "crdf" ],
+      "chainpatrol" => [ "chainpatrol" ]
     }.freeze
 
+    SPAMHAUS_URL = "https://submit.spamhaus.org/portal/api/v1/"
+
+    # Vendors we report to only once we hold their key. Until then their
+    # contacts are skipped, like a form with no handler. A missing key for
+    # any other handler is a failure, so the team hears about it.
+    OPTIONAL_HANDLERS = %w[spamhaus crdf chainpatrol].freeze
+
+    class NotConfigured < ServiceError; end
+
     def deliver
-      handler = abuse_contact.handler_in(HANDLERS) || "generic"
+      # A contact can pin "generic" in web_form_fields to keep its own
+      # api_endpoint when its name also matches a vendor handler.
+      handler = abuse_contact.handler_in(HANDLERS.merge("generic" => [])) || "generic"
       log_info("Submitting #{handler} report to #{abuse_contact.name}")
 
       reference = with_error_handling { send("submit_#{handler}") }
       submission.update!(submission_reference: reference.to_s) if reference.present?
 
       :sent
+    rescue NotConfigured => e
+      raise unless OPTIONAL_HANDLERS.include?(handler)
+
+      log_info("Skipping #{abuse_contact.name}: #{e.message}")
+      :skipped
+    end
+
+    def permanently_failed(error)
+      Report::TeamNotificationMailer.with(submission: submission, error: error.message).delivery_failure.deliver_later
     end
 
     # The statuses CleanDNS reports for a submission, or nil when there is
@@ -40,7 +65,7 @@ module Report
     def api_key_for(*providers)
       key = abuse_contact.api_key.presence ||
             providers.lazy.filter_map { |provider| Rails.application.credentials.dig(provider, :api_key) }.first
-      raise ServiceError, "#{abuse_contact.name} API key not configured" if key.blank?
+      raise NotConfigured, "#{abuse_contact.name} API key not configured" if key.blank?
 
       key
     end
@@ -53,7 +78,27 @@ module Report
       response.body
     rescue Faraday::Error => e
       submission.record_response!(status_code: e.response_status, body: e.response_body) if e.response
-      raise
+      # A refusal says why in its body: keep that as the error, so the team
+      # reads "token lacks permission" and not only "403".
+      raise unless e.is_a?(Faraday::ClientError) && !e.is_a?(Faraday::TooManyRequestsError)
+
+      raise ServiceError, "#{abuse_contact.name} refused the report (#{e.response_status}): #{vendor_errors(e.response_body)}"
+    end
+
+    # The error text vendors put in a JSON body: Cloudflare's errors[].message,
+    # or a message or error field.
+    def vendor_errors(body)
+      # raise_error runs before the JSON parser, so a refusal's body is
+      # still a string here.
+      body = JSON.parse(body) if body.is_a?(String)
+      return body.to_s.truncate(300) unless body.is_a?(Hash)
+
+      messages = Array(body["errors"] || body["details"]).map { |error| error.is_a?(Hash) ? error["message"] : error }
+      messages << body["message"] if messages.empty?
+      messages << body["error"] if messages.compact_blank.empty?
+      messages.compact_blank.join(", ").presence || "no reason given"
+    rescue JSON::ParserError
+      body.to_s.truncate(300)
     end
 
     # Accepts trusted reporter reports in its X-ARF dialect and forwards them
@@ -71,6 +116,48 @@ module Report
       Report::CheckCleandnsStatusJob.set(wait: Report::CheckCleandnsStatusJob::INTERVAL).perform_later(submission.id)
 
       response.dig("reports", 0, "id") || response["id"] if response.is_a?(Hash)
+    end
+
+    # https://developers.cloudflare.com/api/abuse-reports/methods/create/
+    #
+    # Sent as our own account, so each report shows under "Submitted by your
+    # account" in the dashboard. The token needs "Account > Trust and Safety:
+    # Edit". The host learns who reported; the site owner, who here is the
+    # phisher, does not.
+    def submit_cloudflare
+      account_id = cloudflare_credentials[:account_id]
+      raise NotConfigured, "Cloudflare account_id not configured" if account_id.blank?
+
+      conn = connection(base_url: Phish::CloudflareRadarService::BASE_URL, headers: { "Authorization" => "Bearer #{cloudflare_abuse_token}" })
+      response = post(conn, "accounts/#{account_id}/abuse-reports/abuse_phishing", {
+        act: "abuse_phishing",
+        name: Report::Identity::ORG,
+        company: Report::Identity::ORG,
+        email: report_case.email_address,
+        email2: report_case.email_address,
+        urls: payload.target_url,
+        justification: report_text.truncate(5000),
+        host_notification: "send",
+        owner_notification: "send-anon"
+      })
+
+      raise ServiceError, "Cloudflare rejected report: #{vendor_errors(response)}" if response.is_a?(Hash) && response["success"] == false
+
+      # The report id is abuse_rand; result only says "success".
+      response["abuse_rand"].presence if response.is_a?(Hash)
+    end
+
+    # The contact's own key wins over the account token in credentials, which
+    # the Radar services use too.
+    def cloudflare_abuse_token
+      token = abuse_contact.api_key.presence || cloudflare_credentials[:api_token]
+      raise NotConfigured, "Cloudflare API token not configured" if token.blank?
+
+      token
+    end
+
+    def cloudflare_credentials
+      Rails.application.credentials.cloudflare || {}
     end
 
     # https://developers.google.com/safe-browsing/v4/submission-api
@@ -165,7 +252,7 @@ module Report
     # Adds the indicator to our AlienVault OTX pulse.
     def submit_otx
       otx = Phish::OtxService.new(logger: logger)
-      raise ServiceError, "OTX not configured" unless otx.configured?
+      raise NotConfigured, "OTX not configured" unless otx.configured?
 
       role = Phish::OtxService.role_for_classification(payload.classification)
       result = payload.url.present? ? otx.add_url(payload.url, role: role) : otx.add_domain(payload.domain, role: role)
@@ -173,6 +260,69 @@ module Report
 
       submission.record_response!(status_code: 200, body: result)
       nil
+    end
+
+    # https://report.netcraft.com/api/v3 takes reports without a key.
+    def submit_netcraft
+      conn = connection(base_url: "https://report.netcraft.com")
+      response = post(conn, "/api/v3/report/urls", {
+        email: report_case.email_address,
+        reason: report_text.truncate(4000),
+        urls: [ { url: payload.target_url } ]
+      })
+
+      response["uuid"] if response.is_a?(Hash)
+    end
+
+    # https://submit.spamhaus.org/api/ wants one of its own threat codes. A
+    # duplicate answers 208, which still means Spamhaus has the report.
+    def submit_spamhaus
+      conn = connection(base_url: SPAMHAUS_URL, headers: { "Authorization" => "Bearer #{api_key_for(:spamhaus)}" })
+      kind = payload.url.present? ? "url" : "domain"
+      response = post(conn, "submissions/add/#{kind}", {
+        threat_type: spamhaus_phishing_code(conn, kind),
+        reason: report_text.truncate(3999),
+        source: { object: kind == "url" ? payload.target_url : payload.domain }
+      })
+
+      response["id"] if response.is_a?(Hash)
+    end
+
+    def spamhaus_phishing_code(conn, kind)
+      types = Array(get(conn, "lookup/threats-types"))
+      match = types.find { |type| type["code"].to_s.include?("phish") && [ "*", kind ].include?(type["type"]) }
+      raise ServiceError, "Spamhaus lists no phishing threat type for #{kind}" unless match
+
+      match["code"]
+    end
+
+    # https://threatcenter.crdf.fr/api/doc/ (v2). The submission id is the
+    # idempotency key, so a retry after a timeout cannot file twice.
+    def submit_crdf
+      conn = connection(
+        base_url: "https://threatcenter.crdf.fr",
+        headers: { "Authorization" => "Bearer #{api_key_for(:crdf)}", "Idempotency-Key" => "pd-#{submission.id}" }
+      )
+      response = post(conn, "/api/v2/submissions", { urls: [ payload.target_url ] })
+
+      raise ServiceError, "CRDF rejected report: #{response['message']}" if response.is_a?(Hash) && response["error"]
+
+      response.dig("data", "ref") if response.is_a?(Hash)
+    end
+
+    # https://chainpatrol.com/docs/external-api/creating-reports. The key
+    # must have read and write access.
+    def submit_chainpatrol
+      conn = connection(base_url: "https://app.chainpatrol.io", headers: { "X-API-KEY" => api_key_for(:chainpatrol) })
+      response = post(conn, "/api/v2/report/create", {
+        title: "Phishing: #{payload.domain.presence || payload.target_url}".truncate(200),
+        description: report_text,
+        contactInfo: report_case.email_address,
+        externalSubmissionLink: report_case.public_url,
+        assets: [ { content: payload.target_url, status: "BLOCKED" } ]
+      })
+
+      response["id"] if response.is_a?(Hash)
     end
 
     # Any other REST endpoint, posted at api_endpoint. web_form_fields can set
