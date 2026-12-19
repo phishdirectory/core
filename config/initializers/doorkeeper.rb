@@ -4,9 +4,18 @@ Doorkeeper.configure do
   # Change the ORM that doorkeeper will use (requires ORM extensions installed).
   orm :active_record
 
+  # Doorkeeper's controllers inherit from this, so they get current_user and
+  # store_location_for_redirect. The default (ActionController::Base) has
+  # neither, and /oauth/authorize raised NameError.
+  base_controller "ApplicationController"
+
   # This block will be called to check whether the resource owner is authenticated or not.
+  # A signed-out person comes back to the consent page after login.
   resource_owner_authenticator do
-    current_user || redirect_to(login_path)
+    next current_user if current_user
+
+    store_location_for_redirect
+    redirect_to(login_path)
   end
 
   # Restrict access to the admin web interface
