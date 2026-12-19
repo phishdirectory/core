@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>be1r33awv</task-id>
+<tool-use-id>toolu_01TLmr1koh7491345diWoJ1E</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/4cf86b0c-d20b-4d3d-8f55-01d3ea901ecf/tasks/be1r33awv.output</output-file>
+<status>completed</status>
+<summary>Background command "Run a free-model reviewer on the change" completed (exit code 0)</summary>
+</task-notification>
