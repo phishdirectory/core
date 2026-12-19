@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bp0fcr815</task-id>
+<tool-use-id>toolu_014sWdp1H3R4TQyYs6pwTySG</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/4cf86b0c-d20b-4d3d-8f55-01d3ea901ecf/tasks/bp0fcr815.output</output-file>
+<status>completed</status>
+<summary>Background command "Run reviewer Seat A" completed (exit code 0)</summary>
+</task-notification>
