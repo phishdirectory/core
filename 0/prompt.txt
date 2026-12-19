@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bi5ugs48x</task-id>
+<tool-use-id>toolu_0161PoVWZfkR7GQ17ntooxFG</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp-dev-projects-phishdirectory-core/266f3728-8690-44b4-8ccc-073d24d3139b/tasks/bi5ugs48x.output</output-file>
+<status>completed</status>
+<summary>Background command "ssh -o BatchMode=yes 10.20.3.74 'sudo systemctl start phish-directory-db-dump.service; echo dump-rc=$?; sudo ls -l /var/lib/phish-directory/dumps; sudo systemctl start restic-backups-varlib.service; echo restic-rc=$?; systemctl show restic-backups-varlib.service -p Result -p ExecMainStatus' 2&gt;&amp;1 | tail -12" completed (exit code 0)</summary>
+</task-notification>
