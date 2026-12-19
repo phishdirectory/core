@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01T4PT4mpBMpc5GzqagXkjyx",
+  "agent_id": "ac9e8450cd6b19dac",
+  "subagent_type": "general-purpose",
+  "task_description": "Build MCP PR 6 staff tools",
+  "token_usage": {
+    "input_tokens": 118,
+    "cache_creation_tokens": 222328,
+    "cache_read_tokens": 10085058,
+    "output_tokens": 63525,
+    "api_call_count": 57
+  },
+  "started_at": "2026-12-19T17:24:54.473151-05:00",
+  "completed_at": "2026-12-19T17:36:18.751875-05:00"
+}
