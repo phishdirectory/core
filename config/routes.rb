@@ -235,6 +235,12 @@ Rails.application.routes.draw do
 
     # Monitoring
     resources :api_requests, only: [ :index, :show ]
+    # Reports from MCP agents (pd_feedback), resolved a group at a time
+    resources :mcp_feedbacks, only: [ :index, :show ] do
+      collection do
+        post :resolve
+      end
+    end
     resources :webhook_deliveries, only: [ :index, :show ] do
       member do
         post :retry

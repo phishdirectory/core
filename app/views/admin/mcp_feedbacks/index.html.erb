@@ -1,0 +1,81 @@
+<% content_for :title, "MCP feedback" %>
+
+<%= render "admin/shared/index_header",
+      title: "MCP feedback",
+      subtitle: "Reports from MCP agents about the tools, grouped by problem. Agent text is shown as plain text.",
+      counts: [
+        { label: "open", count: @open_count, tone: :neutral },
+        { label: "blocked the agent", count: @blocked_count, tone: :warning }
+      ] %>
+
+<div class="p-7">
+  <div class="mb-4">
+    <%= render "admin/shared/filter_tabs", param: :category,
+          options: [ [ "All", nil ] ] + McpFeedback::CATEGORIES.map { |category| [ category.humanize, category ] } %>
+  </div>
+
+  <%= form_with url: admin_mcp_feedbacks_path, method: :get, class: "flex items-center gap-2 mb-6" do |form| %>
+    <%= form.hidden_field :category, value: @category %>
+    <%= form.label :tool, "Tool", class: "label-mono" %>
+    <%= form.select :tool,
+          options_for_select([ [ "Any tool", "" ], [ "Whole server", Admin::McpFeedbacksController::WHOLE_SERVER ] ] + @tools.map { |tool| [ tool, tool ] }, @tool),
+          {}, class: "field max-w-xs" %>
+    <%= form.submit "Filter", class: "btn btn-outline cursor-pointer" %>
+    <% if @tool.present? || @category.present? %>
+      <%= link_to "Clear", admin_mcp_feedbacks_path, class: "btn btn-ghost" %>
+    <% end %>
+  <% end %>
+
+  <% if @groups.any? %>
+    <div class="panel overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Problem</th>
+              <th>Tool</th>
+              <th class="text-right">Open reports</th>
+              <th>Newest</th>
+              <th class="text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @groups.each do |group| %>
+              <% report = @newest[group.fingerprint] %>
+              <tr data-fingerprint="<%= group.fingerprint %>">
+                <td>
+                  <div class="flex items-center gap-2">
+                    <%= render "shared/badge", label: report.category.humanize, tone: report.category == "error" ? :danger : :info %>
+                    <% if group.any_blocked %>
+                      <%= render "shared/badge", label: "Blocked", tone: :warning %>
+                    <% end %>
+                  </div>
+                  <p class="text-sm mt-1 break-words"><%= report.summary %></p>
+                  <code class="text-xs text-secondary font-mono"><%= group.fingerprint %></code>
+                </td>
+                <td class="font-mono text-xs"><%= report.tool || "whole server" %></td>
+                <td class="text-right font-mono tabular-nums" data-count><%= group.reports_count %></td>
+                <td class="text-secondary"><%= time_ago_in_words(group.newest_at) %> ago</td>
+                <td class="text-right">
+                  <div class="flex items-center justify-end gap-2">
+                    <%= link_to "View", admin_mcp_feedback_path(report), class: "btn btn-outline btn-sm" %>
+                    <%= button_to "Mark resolved", resolve_admin_mcp_feedbacks_path,
+                          params: { fingerprint: group.fingerprint }, method: :post,
+                          class: "btn btn-outline btn-sm cursor-pointer" %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mt-6"><%= render "shared/pagination", collection: @groups %></div>
+  <% else %>
+    <div class="panel py-2">
+      <%= render "shared/empty_state", title: "No open reports",
+            subtitle: "Agents send reports with the pd_feedback tool. A resolved problem shows again when an agent reports it again." %>
+    </div>
+  <% end %>
+</div>
