@@ -59,6 +59,32 @@ class McpTools::CursorTest < ActiveSupport::TestCase
     end
   end
 
+  test "a time key out of the range of the database is a tool error" do
+    [ "300000-01-01T00:00:00.000000Z", "-4800-01-01T00:00:00.000000Z", "10000-01-01T00:00:00Z",
+      "2026-13-40T00:00:00Z" ].each do |key|
+      error = assert_raises(McpTools::ToolError, key) { page(cursor: McpTools::Cursor.encode(key, @rows.first.id)) }
+      assert_includes error.message, "next_cursor"
+    end
+  end
+
+  test "a text key with a NUL character is a tool error" do
+    cursor = McpTools::Cursor.encode("slug\u0000x", @rows.first.id)
+
+    error = assert_raises(McpTools::ToolError) do
+      McpTools::Cursor.page(Iok::Indicator.kept, column: :slug, order: :asc, cursor: cursor)
+    end
+    assert_includes error.message, "next_cursor"
+  end
+
+  test "a key that is not UTF-8 is a tool error" do
+    cursor = Base64.urlsafe_encode64(%(["a\xFFb","#{@rows.first.id}"]).b, padding: false)
+
+    error = assert_raises(McpTools::ToolError) do
+      McpTools::Cursor.page(Iok::Indicator.kept, column: :slug, order: :asc, cursor: cursor)
+    end
+    assert_includes error.message, "next_cursor"
+  end
+
   test "the limit is 20 by default and at most 50" do
     assert_equal 20, McpTools::Cursor.limit(nil)
     assert_equal 50, McpTools::Cursor.limit(500)

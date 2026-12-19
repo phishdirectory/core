@@ -17,6 +17,11 @@ module McpTools
 
     UUID = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
 
+    # The years of a time key. encode writes the time of a row, so a key
+    # outside these years is not one that it made. Postgres refuses some of
+    # them (year 300000, 4801 BC), and that must not be an internal error.
+    YEARS = 1..9999
+
     # The limit input of a list tool.
     LIMIT_INPUT = {
       type: "integer", minimum: 1, maximum: MAX_LIMIT,
@@ -35,11 +40,13 @@ module McpTools
     # The key and the ID of a cursor. Raises a ToolError when the cursor is
     # not one that encode made.
     def decode(cursor)
-      key, id = JSON.parse(Base64.urlsafe_decode64(cursor.to_s))
+      key, id = JSON.parse(Base64.urlsafe_decode64(cursor.to_s).force_encoding(Encoding::UTF_8))
       raise ToolError, INVALID unless key.is_a?(String) && id.is_a?(String) && id.match?(UUID)
+      # Postgres refuses a NUL character or bytes that are not UTF-8 in a text value.
+      raise ToolError, INVALID if !key.valid_encoding? || key.include?("\u0000")
 
       [ key, id ]
-    rescue ArgumentError, JSON::ParserError, TypeError, NoMethodError
+    rescue ArgumentError, EncodingError, JSON::ParserError, TypeError, NoMethodError
       raise ToolError, INVALID
     end
 
@@ -77,7 +84,10 @@ module McpTools
     def parse_key(model, column, key)
       return key unless model.type_for_attribute(column.to_s).type == :datetime
 
-      Time.iso8601(key)
+      time = Time.iso8601(key)
+      raise ToolError, INVALID unless YEARS.cover?(time.utc.year)
+
+      time
     rescue ArgumentError
       raise ToolError, INVALID
     end
