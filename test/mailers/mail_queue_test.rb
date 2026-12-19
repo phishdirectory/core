@@ -2,8 +2,8 @@
 
 require "test_helper"
 
-# config/solid_queue.yml gives the emails queue its own worker, so a user who
-# waits for a link does not wait behind the phish checks.
+# The emails queue comes before the phish checks in the first worker of
+# config/queue.yml, so a user who waits for a link does not wait behind them.
 class MailQueueTest < ActiveSupport::TestCase
   test "every mailer delivers later on the emails queue" do
     Rails.application.eager_load!

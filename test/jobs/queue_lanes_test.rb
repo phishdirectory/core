@@ -17,6 +17,16 @@ class QueueLanesTest < ActiveSupport::TestCase
     assert_includes @fast_lane["queues"], FishFishSyncJob.new.queue_name
   end
 
+  test "every job runs in the first worker or is a report or a retry" do
+    Rails.application.eager_load!
+    lanes = @fast_lane["queues"] + %w[reports low_priority]
+
+    ApplicationJob.descendants.each do |job|
+      queue = job.new.queue_name
+      assert_includes lanes, queue, "#{job.name} runs in #{queue}, which only the second worker takes"
+    end
+  end
+
   test "the second worker runs every queue" do
     assert_equal "*", @catch_all["queues"]
   end

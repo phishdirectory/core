@@ -38,7 +38,7 @@ bin/ci                              # Run all checks
 - **User Auth**: Magic links only (passwordless) → `User::Session` records
 - **API Auth**: User keys (`pdat_*` prefix) or service keys (no prefix)
 - **Encryption**: Lockbox for at-rest encryption, BlindIndex for searchable encrypted fields
-- **Background Jobs**: Solid Queue with 5 priority levels (critical → low_priority)
+- **Background Jobs**: Solid Queue, two workers over seven queues (see Job Queues)
 - **State Machines**: AASM for User, Service, Service::Key states
 - **Soft Deletes**: Discard gem via `SoftDeletable` concern
 - **Audit Logging**: Paper Trail for model changes
