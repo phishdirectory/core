@@ -1,0 +1,3 @@
+2. Run bin/rails credentials:edit --environment production. Add discord: { bot_token: <token>, guild_id: "1583882291351003299", report_channel_id: "1583896110253088928", phishing_feed_channel_id: "1583906449535406210" }.
+
+can u do this? the token is ni my pasteboard
