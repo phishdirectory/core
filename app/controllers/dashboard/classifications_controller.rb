@@ -5,19 +5,28 @@ module Dashboard
     before_action :require_trusted!
     before_action :set_classifiable, only: [ :show, :create, :mark_clean, :skip ]
 
-    # Scam categories exist for web content only.
-    CLASSIFIABLE_KINDS = %w[domain url].freeze
+    # The dashboard keeps its own text for each refusal of the model.
+    CLASSIFICATION_REFUSALS = {
+      already_classified: "You have already classified this item",
+      not_classifiable: "This item cannot be classified (not phishing or suspicious)",
+      marked_clean: Classifiable::REFUSAL_MESSAGES[:marked_clean]
+    }.freeze
+
+    MARK_CLEAN_REFUSALS = {
+      not_suspicious: "Only suspicious items can be marked as clean",
+      already_marked_clean: "This item has already been marked as clean"
+    }.freeze
 
     # GET /dashboard/classifications
     # Shows the classification queue for the current user
     def index
-      @queue = classification_queue
-      @next_item = next_item
+      @queue = review_queue.items(limit: 10)
+      @next_item = review_queue.next_item
       @my_recent_classifications = current_user.scam_classifications
         .includes(:classifiable)
         .order(created_at: :desc)
         .limit(10)
-      @stats = classification_stats
+      @stats = review_queue.stats
     end
 
     # GET /dashboard/classifications/:type/:id
@@ -36,15 +45,12 @@ module Dashboard
     # POST /dashboard/classifications/:type/:id
     # Submit a classification
     def create
-      if @classifiable.classified_by?(current_user)
-        flash[:alert] = "You have already classified this item"
-        redirect_to next_or_index
-        return
-      end
-
-      unless @classifiable.classifiable?
-        flash[:alert] = "This item cannot be classified (not phishing or suspicious)"
-        redirect_to next_or_index
+      refusal = @classifiable.classification_refusal_for(current_user)
+      if refusal
+        flash[:alert] = CLASSIFICATION_REFUSALS.fetch(refusal)
+        # A marked-clean item has always gone through the redirect of a
+        # submitted form, so it keeps the "finish" button.
+        redirect_to(refusal == :marked_clean ? after_submit_path : next_or_index)
         return
       end
 
@@ -60,25 +66,15 @@ module Dashboard
         flash[:alert] = e.message
       end
 
-      # Redirect based on which button was clicked
-      if params[:commit] == "finish"
-        redirect_to dashboard_classifications_path
-      else
-        redirect_to next_or_index
-      end
+      redirect_to after_submit_path
     end
 
     # POST /dashboard/classifications/:type/:id/mark_clean
     # Mark a suspicious item as clean (staff override)
     def mark_clean
-      unless @classifiable.verdict&.suspicious?
-        flash[:alert] = "Only suspicious items can be marked as clean"
-        redirect_to next_or_index
-        return
-      end
-
-      if @classifiable.marked_clean?
-        flash[:alert] = "This item has already been marked as clean"
+      refusal = @classifiable.mark_clean_refusal
+      if refusal
+        flash[:alert] = MARK_CLEAN_REFUSALS.fetch(refusal)
         redirect_to next_or_index
         return
       end
@@ -86,12 +82,7 @@ module Dashboard
       @classifiable.mark_as_clean!(user: current_user)
       flash[:success] = "Item marked as clean"
 
-      # Redirect based on which button was clicked
-      if params[:commit] == "finish"
-        redirect_to dashboard_classifications_path
-      else
-        redirect_to next_or_index
-      end
+      redirect_to after_submit_path
     end
 
     # POST /dashboard/classifications/:type/:id/skip
@@ -115,36 +106,24 @@ module Dashboard
       type = params[:type]
       id = params[:id]
 
-      unless CLASSIFIABLE_KINDS.include?(type)
+      unless Review::Queue::CLASSIFIABLE_KINDS.include?(type)
         raise ActiveRecord::RecordNotFound, "Unknown classifiable type: #{type}"
       end
 
       @classifiable = Phish::Observable.kind(type).find_by_public_id!(id)
     end
 
-    def classifiable_models = CLASSIFIABLE_KINDS.map { |kind| Phish::Observable.kind(kind) }
-
-    def classification_queue
-      classifiable_models.flat_map { |model| model.classification_queue_for(current_user, limit: 5).to_a }
-                         .sort_by(&:created_at).first(10)
+    def review_queue
+      @review_queue ||= Review::Queue.new(current_user)
     end
 
-    def classification_stats
-      {
-        total_domains_pending: Phish::Domain.needs_classification.count,
-        total_urls_pending: Phish::Url.needs_classification.count,
-        my_classifications_today: current_user.scam_classifications.where("created_at >= ?", Time.current.beginning_of_day).count,
-        my_total_classifications: current_user.scam_classifications.count
-      }
-    end
-
-    # Domains come before URLs.
-    def next_item
-      classifiable_models.lazy.filter_map { |model| model.classification_queue_for(current_user, limit: 1).first }.first
+    # Redirect based on which button was clicked.
+    def after_submit_path
+      params[:commit] == "finish" ? dashboard_classifications_path : next_or_index
     end
 
     def next_or_index
-      item = next_item
+      item = review_queue.next_item
       if item
         dashboard_classification_path(type: item.class.kind, id: item.public_id)
       else

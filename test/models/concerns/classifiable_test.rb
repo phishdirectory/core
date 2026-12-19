@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class ClassifiableTest < ActiveSupport::TestCase
+  setup do
+    @user = create_test_user(access_level: :trusted)
+  end
+
+  def domain_with(classification)
+    domain = Phish::Domain.create!(domain: "item-#{SecureRandom.hex(4)}.com")
+    domain.update!(verdict: Verdict.create!(classification: classification, confidence_score: 0.9))
+    domain
+  end
+
+  def category
+    Scam.taxonomy_for_select.first[:value]
+  end
+
+  test "a dangerous item that nobody classified has no classification refusal" do
+    assert_nil domain_with("phishing").classification_refusal_for(@user)
+    assert_nil domain_with("suspicious").classification_refusal_for(@user)
+  end
+
+  test "an item that this person classified is refused" do
+    domain = domain_with("phishing")
+    domain.add_classification!(user: @user, category: category)
+
+    assert_equal :already_classified, domain.classification_refusal_for(@user)
+    assert_nil domain.classification_refusal_for(create_test_user(access_level: :trusted))
+  end
+
+  test "an item that is not phishing or suspicious is refused" do
+    assert_equal :not_classifiable, domain_with("clean").classification_refusal_for(@user)
+  end
+
+  test "an item that was marked clean is refused" do
+    domain = domain_with("suspicious")
+    domain.mark_as_clean!(user: @user)
+
+    assert_equal :marked_clean, domain.classification_refusal_for(@user)
+  end
+
+  test "add_classification! raises with the message of the refusal" do
+    domain = domain_with("clean")
+
+    error = assert_raises(ArgumentError) { domain.add_classification!(user: @user, category: category) }
+    assert_equal Classifiable::REFUSAL_MESSAGES[:not_classifiable], error.message
+  end
+
+  test "a suspicious item that is not marked clean has no clean-mark refusal" do
+    assert_nil domain_with("suspicious").mark_clean_refusal
+  end
+
+  test "an item that is not suspicious cannot be marked clean" do
+    assert_equal :not_suspicious, domain_with("phishing").mark_clean_refusal
+  end
+
+  test "an item that is already marked clean cannot be marked again" do
+    domain = domain_with("suspicious")
+    domain.mark_as_clean!(user: @user)
+
+    assert_equal :already_marked_clean, domain.mark_clean_refusal
+    error = assert_raises(ArgumentError) { domain.mark_as_clean!(user: @user) }
+    assert_equal Classifiable::REFUSAL_MESSAGES[:already_marked_clean], error.message
+  end
+end
