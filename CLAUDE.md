@@ -308,3 +308,8 @@ How this app applies it (`app/assets/tailwind/application.css`):
 - Use Paper Trail for audit logging
 - Use Tailwind CSS for styling, with the Seamrail tokens above
 - Use Discard (`discard`/`undiscard`) for soft deletes
+
+<!-- entire-agent:begin -->
+Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
+@.entire/agent-guide.md
+<!-- entire-agent:end -->
