@@ -116,6 +116,33 @@ class Report::Case < ApplicationRecord
     end
   end
 
+  # Escalates the case for a staff member and emails the team.
+  #
+  # @return [Boolean] false when the case cannot be escalated
+  def escalate_by!(user)
+    return false unless may_escalate?
+
+    escalate!
+    Report::TeamNotificationMailer.with(case: self, reason: "Manual escalation by #{user.pd_id}")
+      .case_escalated
+      .deliver_later
+    true
+  end
+
+  # Sends a failed submission of this case again. PaperTrail whodunnit
+  # records who asked for it.
+  #
+  # @raise [ActiveRecord::RecordNotFound] when the submission is not of this case
+  # @return [Boolean] false when the submission cannot be retried
+  def retry_submission_by!(submission_public_id)
+    submission = submissions.find_by_public_id!(submission_public_id)
+    return false unless submission.may_retry_submission?
+
+    submission.retry_submission!
+    Report::SubmitReportJob.perform_later(submission.id)
+    true
+  end
+
   # Takes the recipients of an inbound email.
   def self.find_by_address(addresses)
     case_number = Array(addresses).lazy.filter_map { |address| address.to_s[INBOUND_ADDRESS, 1] }.first
