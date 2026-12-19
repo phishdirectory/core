@@ -1,0 +1,28 @@
+<pasted_content id="b11b">
+remus …/core  main =󰏗?1⇣2 mise unhealthy  v3.4.13
+❯ pull
+error: Pulling is not possible because you have unmerged files.
+hint: Fix them up in the work tree, and then use 'git add/rm <file>'
+hint: as appropriate to mark resolution and make a commit.
+fatal: Exiting because of an unresolved conflict.
+
+remus …/core  main =󰏗?1⇣2 mise unhealthy  v3.4.13
+❯ s
+On branch main
+Your branch is behind 'origin/main' by 2 commits, and can be fast-forwarded.
+  (use "git pull" to update your local branch)
+
+Unmerged paths:
+  (use "git restore --staged <file>..." to unstage)
+  (use "git add <file>..." to mark resolution)
+        both modified:   config/credentials/production.yml.enc
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+        .claude/worktrees/glistening-zooming-lagoon/
+
+no changes added to commit (use "git add" and/or "git commit -a")
+
+remus …/core  main =󰏗?1⇣2 mise unhealthy  v3.4.13
+❯
+</pasted_content id="b11b">
