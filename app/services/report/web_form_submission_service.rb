@@ -11,11 +11,7 @@ module Report
     # Handler => patterns in the contact name that select it. Namecheap has
     # none on purpose: its form has a CAPTCHA, so it is reported by hand.
     HANDLERS = {
-      "godaddy" => [ "godaddy" ],
-      "porkbun" => [ "porkbun" ],
-      "namesilo" => [ "namesilo" ],
-      "hostinger" => [ "hostinger" ],
-      "vercel" => [ "vercel" ]
+      "godaddy" => [ "godaddy" ]
     }.freeze
 
     def deliver
@@ -73,51 +69,6 @@ module Report
         type_into(browser, 'input[name="url"]', payload.target_url)
         type_into(browser, 'input[name="email"]', report_case.email_address)
         type_into(browser, 'textarea[name="details"]', report_text)
-        browser.at_css('button[type="submit"]')&.click
-      end
-    end
-
-    # https://porkbun.com/abuse
-    def submit_porkbun
-      submit_form([ "Thank you", "submitted" ]) do |browser|
-        type_into(browser, 'input[name="domain"]', payload.domain)
-        type_into(browser, 'input[name="email"]', report_case.email_address)
-        browser.at_css('select[name="type"]')&.select("phishing")
-        type_into(browser, 'textarea[name="message"]', report_text)
-        browser.at_css('button[type="submit"]')&.click
-      end
-    end
-
-    # https://new.namesilo.com/phishing_report.php
-    def submit_namesilo
-      submit_form([ "Thank you", "submitted" ]) do |browser|
-        type_into(browser, 'input[name="domain"]', payload.domain)
-        type_into(browser, 'input[name="url"]', payload.target_url)
-        type_into(browser, 'input[name="email"]', report_case.email_address)
-        type_into(browser, 'textarea[name="comments"]', report_text)
-        browser.at_css('button[type="submit"], input[type="submit"]')&.click
-      end
-    end
-
-    # https://www.hostinger.com/report-abuse
-    def submit_hostinger
-      submit_form([ "Thank you", "received" ]) do |browser|
-        type_into(browser, 'input[name="domain"]', payload.domain)
-        type_into(browser, 'input[name="url"]', payload.target_url)
-        type_into(browser, 'input[name="email"]', report_case.email_address)
-        browser.at_css('select[name="type"]')&.select("Phishing")
-        type_into(browser, 'textarea[name="description"]', report_text)
-        browser.at_css('button[type="submit"]')&.click
-      end
-    end
-
-    # https://vercel.com/abuse
-    def submit_vercel
-      submit_form([ "Thank you", "received" ]) do |browser|
-        type_into(browser, 'input[name="url"]', payload.target_url)
-        type_into(browser, 'input[name="email"]', report_case.email_address)
-        browser.at_css('select[name="category"]')&.select("Phishing")
-        type_into(browser, 'textarea[name="description"]', report_text)
         browser.at_css('button[type="submit"]')&.click
       end
     end
