@@ -38,6 +38,19 @@ class Report::FishfishSubmissionTest < ActiveSupport::TestCase
                  "Case #{@case.case_number}: #{@case.public_url}", reason
   end
 
+  test "reports go to the phish.directory thread" do
+    submission = create_test_submission(@case, @contact)
+    request = stub_request(:post, "https://yuri.bots.lostluma.dev/phish/report")
+      .with { |req| JSON.parse(req.body)["thread"] == "phish.directory" }
+      .to_return(status: 200, body: { accepted: true }.to_json, headers: { "Content-Type" => "application/json" })
+
+    not_listed = Object.new
+    def not_listed.check_domain(_) = nil
+    Phish::FishFishService.stub(:new, not_listed) { Report::ApiSubmissionService.new(submission).deliver }
+
+    assert_requested request
+  end
+
   test "the reason fits a Discord embed field" do
     assert_operator reason.size, :<=, 1024
   end
