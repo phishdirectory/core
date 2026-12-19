@@ -75,6 +75,8 @@ module Admin
       # once. Reports already sent keep the old link.
       def rotate_public_link
         @case.rotate_public_token!
+        # PaperTrail skips the token, so this line is the record of who replaced it.
+        Rails.logger.info("[PublicLink] replaced case=#{@case.case_number} by=#{current_user.pd_id}")
 
         redirect_to admin_report_case_path(@case),
                     notice: "Public link replaced. The old link no longer works."
