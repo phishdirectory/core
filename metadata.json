@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA84YBAMB0QKP5MATCJNP19G",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-feedback-docs",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "app/controllers/admin/mcp_feedbacks_controller.rb",
+    "app/helpers/navigation_helper.rb",
+    "app/views/admin/mcp_feedbacks/index.html.erb",
+    "app/views/admin/mcp_feedbacks/show.html.erb",
+    "config/routes.rb",
+    "test/integration/admin_mcp_feedbacks_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 8819,
+    "cache_read_tokens": 430038,
+    "output_tokens": 1910,
+    "api_call_count": 2,
+    "subagent_tokens": {
+      "input_tokens": 134,
+      "cache_creation_tokens": 102313,
+      "cache_read_tokens": 11298012,
+      "output_tokens": 52124,
+      "api_call_count": 67
+    }
+  },
+  "redaction": {
+    "replacements": 58,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 30,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
