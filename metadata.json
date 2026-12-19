@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.14.0",
+  "checkpoint_id": "01MA84HVBNKY5NVXPNJWSK9FNX",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-endpoint",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "app/models/verdict.rb",
+    "app/services/phish/scoring.rb",
+    "test/services/phish/scoring_evidence_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 722,
+    "cache_creation_tokens": 1029634,
+    "cache_read_tokens": 68433381,
+    "output_tokens": 270731,
+    "api_call_count": 331,
+    "subagent_tokens": {
+      "input_tokens": 906,
+      "cache_creation_tokens": 2003032,
+      "cache_read_tokens": 43565134,
+      "output_tokens": 354467,
+      "api_call_count": 447
+    }
+  },
+  "redaction": {
+    "replacements": 58,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 4,
+      "entropy": 30,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
