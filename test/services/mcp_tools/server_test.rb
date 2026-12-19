@@ -27,8 +27,13 @@ class McpTools::ServerTest < ActiveSupport::TestCase
     assert_includes McpTools::Server::INSTRUCTIONS, "retry_after_seconds"
   end
 
-  test "tools/list gives the four check tools" do
-    assert_equal %w[pd_check pd_check_bulk pd_get_verdict pd_whois], tools_list[:tools].map { |tool| tool[:name] }.sort
+  test "the instructions say where feedback goes" do
+    assert_includes McpTools::Server::INSTRUCTIONS, "pd_feedback"
+    assert_includes McpTools::Server::INSTRUCTIONS, "phish.directory admins read"
+  end
+
+  test "tools/list gives the four check tools and pd_feedback" do
+    assert_equal %w[pd_check pd_check_bulk pd_feedback pd_get_verdict pd_whois], tools_list[:tools].map { |tool| tool[:name] }.sort
   end
 
   test "tools/list has private cache hints of five minutes" do
@@ -55,6 +60,8 @@ class McpTools::ServerTest < ActiveSupport::TestCase
     end
     assert_equal true, annotations["pd_get_verdict"][:readOnlyHint]
     assert_equal({ readOnlyHint: true, openWorldHint: true }, annotations["pd_whois"].slice(:readOnlyHint, :openWorldHint))
+    assert_equal({ readOnlyHint: false, destructiveHint: false },
+                 annotations["pd_feedback"].slice(:readOnlyHint, :destructiveHint))
   end
 
   test "the check tools carry no scope sentence" do

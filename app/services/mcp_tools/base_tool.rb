@@ -12,8 +12,9 @@ module McpTools
   #
   # Every tool takes an optional intent argument (INTENT_SCHEMA): one or two
   # sentences from the agent on why it calls the tool. The input schema of
-  # each tool gets it, perform never sees it, and McpController records it
-  # with the request (api_requests.mcp_intent).
+  # each tool gets it, perform never sees it as an argument (the tool reads
+  # it as #intent), and McpController records it with the request
+  # (api_requests.mcp_intent).
   #
   # Errors: a McpTools::ToolError, a record that is not found and a record
   # that is not valid become a tool result with isError and a message that
@@ -110,11 +111,12 @@ module McpTools
           return error_response("Your account level cannot use #{tool_name}.")
         end
 
+        intent = arguments[:intent] || arguments["intent"]
         arguments = arguments.except(:intent, "intent")
         unknown = arguments.keys.map(&:to_s) - argument_names
         raise ToolError, unknown_arguments_message(unknown) if unknown.any?
 
-        tool = new(user, server_context: server_context)
+        tool = new(user, server_context: server_context, intent: intent.is_a?(String) ? intent : nil)
         data = tool.perform(**arguments.symbolize_keys)
         content = [ { type: "text", text: data.to_json } ]
         tool.notes(data).each { |note| content << { type: "text", text: note } }
@@ -160,11 +162,14 @@ module McpTools
       end
     end
 
-    attr_reader :user, :server_context
+    # intent: the intent argument of the call. perform does not get it as an
+    # argument; a tool that stores it (pd_feedback) reads it here.
+    attr_reader :user, :server_context, :intent
 
-    def initialize(user, server_context: nil)
+    def initialize(user, server_context: nil, intent: nil)
       @user = user
       @server_context = server_context
+      @intent = intent
     end
 
     def perform(**)

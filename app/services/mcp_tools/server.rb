@@ -27,7 +27,8 @@ module McpTools
       change anything, ask the person. When a tool answers that a scope is missing, stop and tell the person
       how to add it; do not retry. phish.directory records each call with your account, the tool and the
       intent argument. Give every call an intent: one or two sentences on why you call it, with no names or
-      other personal details.
+      other personal details. When a tool fails or a result looks wrong, report it with pd_feedback;
+      phish.directory admins read the reports.
     TEXT
 
     MAX_INSTRUCTIONS_LENGTH = 2_048
