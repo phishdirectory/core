@@ -336,7 +336,7 @@ GEM
       activesupport (>= 8.0)
     pghero (4.1.0)
       activerecord (>= 7.2)
-    phonelib (0.10.27)
+    phonelib (0.11.2)
     postmark (1.25.1)
       json
     postmark-rails (0.22.1)
