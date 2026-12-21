@@ -113,7 +113,7 @@ GEM
     blind_index (2.8.1)
       activesupport (>= 7.2)
       argon2-kdf (>= 1)
-    bootsnap (1.26.0)
+    bootsnap (1.27.0)
       msgpack (~> 1.5)
     brakeman (8.1.1)
       racc
@@ -285,7 +285,7 @@ GEM
       railties (>= 7.1)
       stimulus-rails
       turbo-rails
-    msgpack (1.8.7)
+    msgpack (1.8.8)
     net-http (0.9.1)
       uri (>= 0.11.1)
     net-imap (0.6.6)
