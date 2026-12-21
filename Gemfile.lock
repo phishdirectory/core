@@ -135,7 +135,7 @@ GEM
       bigdecimal
       rexml
     crass (1.0.10)
-    csv (3.3.6)
+    csv (3.3.7)
     date (3.5.1)
     debug (1.11.1)
       irb (~> 1.10)
@@ -197,7 +197,7 @@ GEM
     fugit (1.13.0)
       et-orbi (~> 1.4)
       raabro (~> 1.4)
-    geocoder (1.8.6)
+    geocoder (1.8.7)
       base64 (>= 0.1.0)
       csv (>= 3.0.0)
     globalid (1.4.0)
