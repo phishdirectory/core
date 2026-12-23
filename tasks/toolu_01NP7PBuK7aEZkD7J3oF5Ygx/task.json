@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01NP7PBuK7aEZkD7J3oF5Ygx",
+  "agent_id": "a9ffb1c76549550e9",
+  "subagent_type": "general-purpose",
+  "task_description": "Opus review tool names",
+  "token_usage": {
+    "input_tokens": 0,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 0,
+    "output_tokens": 0,
+    "api_call_count": 0
+  },
+  "started_at": "2026-12-19T18:16:01.779325-05:00",
+  "completed_at": "2026-12-19T18:49:45.89173-05:00"
+}

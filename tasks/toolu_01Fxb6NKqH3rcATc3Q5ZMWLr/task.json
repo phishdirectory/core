@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Fxb6NKqH3rcATc3Q5ZMWLr",
+  "agent_id": "ae645787ff785f43c",
+  "subagent_type": "general-purpose",
+  "task_description": "Sonnet review tool names",
+  "token_usage": {
+    "input_tokens": 0,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 0,
+    "output_tokens": 0,
+    "api_call_count": 0
+  },
+  "started_at": "2026-12-19T18:16:01.779344-05:00",
+  "completed_at": "2026-12-19T18:49:46.068199-05:00"
+}

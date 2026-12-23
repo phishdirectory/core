@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01NzCBhgxBekWGuNK4G7Wo4d",
+  "agent_id": "a0e0dde230b6879b5",
+  "subagent_type": "claude-code-guide",
+  "task_description": "Claude Code elicitation in SDK mode",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 116964,
+    "cache_read_tokens": 549119,
+    "output_tokens": 3785,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-19T18:03:01.968213-05:00",
+  "completed_at": "2026-12-19T18:49:45.669001-05:00"
+}
