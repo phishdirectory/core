@@ -1,0 +1,87 @@
+<task-notification>
+<task-id>bvpdvvd2q</task-id>
+<tool-use-id>toolu_01KH9xvA79V32LJnrXgnLp1k</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp--t3-worktrees-core-t3-26bef187-57857fd35dc7675d/5a136f7c-da8f-42b4-af1e-85af78b857cd/tasks/bvpdvvd2q.output</output-file>
+<status>completed</status>
+<summary>Background command "Run Seat A reviewer" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>a137bd355c929bc27</task-id>
+<tool-use-id>toolu_01NHQPYp9zbZJWNEMj2MCDdQ</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp--t3-worktrees-core-t3-26bef187-57857fd35dc7675d/5a136f7c-da8f-42b4-af1e-85af78b857cd/tasks/a137bd355c929bc27.output</output-file>
+<status>completed</status>
+<summary>Agent "Sonnet adversarial review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>No high or medium findings. The fix works and is safe to merge. There are three low points and one deploy note.
+
+**Low**
+
+1. **The test comment and commit message give the wrong cause**
+   - Where: `/Users/jsp/.t3/worktrees/core/t3-26bef187-57857fd35dc7675d/test/services/rate_limitable_test.rb:115-116`, and the same sentence in the commit body.
+   - They say a check "may spend up to `OVERALL_TIMEOUT` of a 60 second window" before the hand-back.
+   - That cannot happen. `release` runs inside `reserve_rate_limit!` (`rate_limitable.rb:75`), before `yield`, so no vendor call separates the claim from the hand-back.
+   - Scenario: someone debugs a later limiter fault, trusts this text and looks for slow checks. The real causes are a window that ends during the few cache round trips between claim and hand-back, or an eviction.
+   - Fix: replace the timeout clause with that. The issue comment makes the same claim.
+
+2. **A hand-back on a missing counter leaves it at -1**
+   - Where: `app/services/concerns/rate_limitable.rb:107`.
+   - Scenario: the minute counter is gone when `k` refused calls hand back. The counter is re-created at `-k` with a full 60 second period, so that window admits `limit + k` calls. For VirusTotal that is 5 or more instead of 4.
+   - This only reaches the vendor if the refusing hourly or daily window resets within that period, so the effect is very small.
+   - Optional fix: delete the key when `decrement` returns a negative value.
+
+3. **No test covers Solid Cache, which production uses**
+   - Where: `test/services/rate_limitable_test.rb`, which runs on `MemoryStore` only.
+   - Scenario: a `solid_cache` update changes how `decrement` treats a missing key, and every test still passes.
+   - Fix: add one test against `:solid_cache_store` that checks a re-created counter has an `expires_at`.
+
+**Deploy note (not a defect in the diff)**
+
+The fix does not repair a counter that already has no expiry, because `increment` keeps the nil value. I confirmed this on `MemoryStore`. The issue already says so. A counter poisoned between the manual delete on 2026-12-23 and this deploy, including by old containers during the rollout, stays stuck. After the deploy, check the `rate_limit:*` entries for a nil `expires_at` and delete any you find.
+
+**What I checked**
+
+- **Tests:** all 8 tests in `rate_limitable_test.rb` pass. I did not run the full suite.
+- **Setup:** this worktree had no test database and no blind index key. I used dummy keys and a temporary database, `pd_review176_tmp`, which I dropped afterwards.
+- **The new test catches the bug:** with `expires_in` removed from `release`, it fails with `Expected -1 to be nil`.
+- **Solid Cache 1.0.10:** on a missing key, `decrement` without `expires_in` stores -1 with no expiry. With `expires_in: 60` it stores -1 with an expiry.
+- **Callers:** nothing else in `app/` or `lib/` defines or calls `release`, so its new argument shape breaks nothing.
+- **Other counters:** I found no other `increment` or `decrement` on `Rails.cache` in `app/`, `lib/` or `config/`.
+
+I edited no repo files.
+
+Score: 9/10</result>
+<usage><subagent_tokens>108579</subagent_tokens><tool_uses>9</tool_uses><duration_ms>179054</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bcbxrznl3</task-id>
+<tool-use-id>toolu_01DGzjVoq68epu6QzTKGwFoH</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp--t3-worktrees-core-t3-26bef187-57857fd35dc7675d/5a136f7c-da8f-42b4-af1e-85af78b857cd/tasks/bcbxrznl3.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait and check reviewer output files" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bwbee9c5j</task-id>
+<tool-use-id>toolu_01UwTnfMKppyjNQyvEtRrFKc</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp--t3-worktrees-core-t3-26bef187-57857fd35dc7675d/5a136f7c-da8f-42b4-af1e-85af78b857cd/tasks/bwbee9c5j.output</output-file>
+<status>completed</status>
+<summary>Background command "Run Seat A fallback on Gemini" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bea2aff8p</task-id>
+<tool-use-id>toolu_01RhihzLBaV8tc3c45pwoiXR</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jsp--t3-worktrees-core-t3-26bef187-57857fd35dc7675d/5a136f7c-da8f-42b4-af1e-85af78b857cd/tasks/bea2aff8p.output</output-file>
+<status>completed</status>
+<summary>Background command "Run Seat A second fallback on OpenRouter" completed (exit code 0)</summary>
+</task-notification>

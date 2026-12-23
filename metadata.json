@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MAJFTKNTVHF3MJAS3CH1SH75",
+  "strategy": "manual-commit",
+  "branch": "jaspermayone/176-rate-limit-counter-never-expires",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "app/services/concerns/rate_limitable.rb",
+    "test/services/rate_limitable_test.rb"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 98,
+    "cache_creation_tokens": 55519,
+    "cache_read_tokens": 13110123,
+    "output_tokens": 30567,
+    "api_call_count": 49,
+    "subagent_tokens": {
+      "input_tokens": 20,
+      "cache_creation_tokens": 84482,
+      "cache_read_tokens": 892990,
+      "output_tokens": 7574,
+      "api_call_count": 9
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 70,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 4,
+      "entropy": 167,
+      "key_context": 2,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01NHQPYp9zbZJWNEMj2MCDdQ",
+  "agent_id": "a137bd355c929bc27",
+  "subagent_type": "general-purpose",
+  "task_description": "Sonnet adversarial review",
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 84482,
+    "cache_read_tokens": 892990,
+    "output_tokens": 7574,
+    "api_call_count": 9
+  },
+  "started_at": "2026-12-23T17:04:34.574905-05:00",
+  "completed_at": "2026-12-23T17:07:33.559863-05:00"
+}
