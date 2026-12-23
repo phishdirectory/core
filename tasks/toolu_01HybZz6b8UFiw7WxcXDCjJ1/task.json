@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01HybZz6b8UFiw7WxcXDCjJ1",
+  "agent_id": "ad5d050ba0071d4de",
+  "subagent_type": "general-purpose",
+  "task_description": "Sonnet review of credential fix",
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 82289,
+    "cache_read_tokens": 308674,
+    "output_tokens": 1405,
+    "api_call_count": 5
+  },
+  "started_at": "2026-12-19T18:29:48.194328-05:00",
+  "completed_at": "2026-12-19T18:30:04.657388-05:00"
+}
