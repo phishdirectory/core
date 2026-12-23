@@ -81,7 +81,7 @@ module RateLimitable
         )
       end
 
-      claimed << rate_limit_key(name, action)
+      claimed << [ rate_limit_key(name, action), config[:period] ]
     end
   end
 
@@ -97,8 +97,23 @@ module RateLimitable
     end
   end
 
-  def release(keys)
-    keys.each { |key| Rails.cache.decrement(key, 1) }
+  # Hands back the slots a refused call already claimed. Each one carries the
+  # period of its window, because a cache store re-creates a counter that is
+  # gone with the options it is given: without an expiry the new counter never
+  # expires, and from then on the window can only grow and refuse every call,
+  # whatever the vendor's quota says. On 2026-12-20 that locked eight vendors
+  # out of production for good.
+  #
+  # A counter that is gone comes back negative, and with a fresh period from
+  # that moment rather than the remainder of the window that ended, so that
+  # window admits one more call for each hand-back that straddled the expiry.
+  # For a released :daily window, as EmailRep and Pulsedive have, that lasts a
+  # day. It is left as it is, because no patch here is exact: deleting the
+  # counter races with a claim made in between, and compensating with an
+  # increment cannot tell a stale hand-back from a real one. Issue #180 carries
+  # the fix, which is to put the window in the key.
+  def release(claimed)
+    claimed.each { |key, period| Rails.cache.decrement(key, 1, expires_in: period) }
   end
 
   def rate_limit_key(limit_name, action)
